@@ -585,4 +585,7 @@ test('ĐĐ14: thuật ngữ — giao hội cạnh, góc định hướng, cự l
     assert.match(app, /\| H \(MSL\): \$\{\(appBluetoothRtk\.rtkData\.alt \|\| 0\)\.toFixed\(3\)\}/);
     assert.match(html, /id="rtkVn2kCoord"[^>]*>X: -- \| Y: -- \| H \(MSL\): --</);
     assert.ok(!/\| Z: --/.test(app + html));
+    // ĐĐ9 (phần nhãn): HRMS/VRMS = HDOP × hằng số là ước lượng, không phải sai số đo → ghi "≈" + chú thích
+    assert.match(app, /hrmsEl\.innerText = appBluetoothRtk\.rtkData\.hrms \? `≈ ± /);
+    assert.match(html, /id="rtkHrms" title="Ước lượng từ HDOP/);
 });

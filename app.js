@@ -17072,8 +17072,9 @@ const appBluetoothRtk = {
 
         if (solTypeEl) solTypeEl.innerText = appBluetoothRtk.rtkData.solType;
         if (satCountEl) satCountEl.innerText = `${appBluetoothRtk.rtkData.satCount} SVs`;
-        if (hrmsEl) hrmsEl.innerText = appBluetoothRtk.rtkData.hrms ? `± ${appBluetoothRtk.rtkData.hrms} mm` : '± -- mm';
-        if (vrmsEl) vrmsEl.innerText = appBluetoothRtk.rtkData.vrms ? `± ${appBluetoothRtk.rtkData.vrms} mm` : '± -- mm';
+        // HRMS/VRMS hiện là ƯỚC LƯỢNG từ HDOP × hệ số theo loại nghiệm (chưa đọc $GxGST) → ghi "≈", không như số đo.
+        if (hrmsEl) hrmsEl.innerText = appBluetoothRtk.rtkData.hrms ? `≈ ± ${appBluetoothRtk.rtkData.hrms} mm` : '± -- mm';
+        if (vrmsEl) vrmsEl.innerText = appBluetoothRtk.rtkData.vrms ? `≈ ± ${appBluetoothRtk.rtkData.vrms} mm` : '± -- mm';
         if (vn2kEl) {
             if (appBluetoothRtk.rtkData.vn2kX) {
                 // GGA trường 9: độ cao so với mực nước biển theo geoid của máy thu — không phải cao độ Hòn Dấu
