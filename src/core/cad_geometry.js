@@ -303,6 +303,35 @@ const CadGeometryEngine = {
         return null;
     },
 
+    /**
+     * Tìm cặp cạnh không kề nhau cắt nhau / chạm nhau / chồng thẳng hàng của đa giác khép kín.
+     * @returns {number[]|null} [i, j] chỉ số cạnh (cạnh i: đỉnh i → i+1) hoặc null nếu đa giác đơn.
+     */
+    findSelfIntersection(points) {
+        if (!points || points.length < 4) return null;
+        const n = points.length, EPS = 1e-9;
+        const orient = (a, b, c) => {
+            const v = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+            const scale = Math.max(1, Math.abs(b.x - a.x) + Math.abs(b.y - a.y)) * Math.max(1, Math.abs(c.x - a.x) + Math.abs(c.y - a.y));
+            return Math.abs(v) <= EPS * scale ? 0 : (v > 0 ? 1 : -1);
+        };
+        const onSeg = (a, b, c) => Math.min(a.x, b.x) - 1e-9 <= c.x && c.x <= Math.max(a.x, b.x) + 1e-9 &&
+            Math.min(a.y, b.y) - 1e-9 <= c.y && c.y <= Math.max(a.y, b.y) + 1e-9;
+        const cross = (p1, p2, p3, p4) => {
+            const o1 = orient(p1, p2, p3), o2 = orient(p1, p2, p4), o3 = orient(p3, p4, p1), o4 = orient(p3, p4, p2);
+            if (o1 !== o2 && o3 !== o4) return true;
+            return (o1 === 0 && onSeg(p1, p2, p3)) || (o2 === 0 && onSeg(p1, p2, p4)) ||
+                (o3 === 0 && onSeg(p3, p4, p1)) || (o4 === 0 && onSeg(p3, p4, p2));
+        };
+        for (let i = 0; i < n; i++) {
+            for (let j = i + 2; j < n; j++) {
+                if (i === 0 && j === n - 1) continue; // cạnh đầu và cạnh cuối kề nhau
+                if (cross(points[i], points[(i + 1) % n], points[j], points[(j + 1) % n])) return [i, j];
+            }
+        }
+        return null;
+    },
+
     // TÁCH THỬA ĐẤT: Chia đa giác khép kín thành 2 đa giác con qua đường cắt 2 điểm
     splitPolygon(polygonPoints, cutP1, cutP2) {
         if (!polygonPoints || polygonPoints.length < 3) {
@@ -332,6 +361,8 @@ const CadGeometryEngine = {
                     hits.push({
                         edgeIndex: i,
                         t: hit.t,
+                        rawX: hit.x,
+                        rawY: hit.y,
                         x: parseFloat(hit.x.toFixed(3)),
                         y: parseFloat(hit.y.toFixed(3)),
                         lat,
@@ -350,7 +381,17 @@ const CadGeometryEngine = {
             };
         }
 
-        // Lấy 2 giao điểm đầu tiên (sắp xếp theo thứ tự cạnh)
+        // Đường cắt giao ranh > 2 điểm (thửa lõm: chữ U, chữ L…): ghép cặp giao điểm theo thứ tự cạnh sẽ tạo
+        // thửa con tự cắt và diện tích sai (thửa chữ U 700 m² ra 100 + 600). Chưa có phép boolean đầy đủ → TỪ CHỐI.
+        if (hits.length > 2) {
+            return {
+                success: false,
+                code: 'MULTI_CROSSING',
+                intersections: hits,
+                error: `Đường cắt cắt ranh thửa nhiều lần (${hits.length} giao điểm) — tách từng phần: đặt đường cắt chỉ cắt ranh đúng 2 điểm.`
+            };
+        }
+
         hits.sort((h1, h2) => h1.edgeIndex - h2.edgeIndex || h1.t - h2.t);
         const hit1 = hits[0];
         const hit2 = hits[1];
@@ -388,6 +429,24 @@ const CadGeometryEngine = {
         const areaB = this.calculateArea(polyB);
         const perimA = this.calculatePerimeter(polyA, true);
         const perimB = this.calculatePerimeter(polyB, true);
+
+        // Kiểm tra bắt buộc: thửa con không tự cắt và ΣS_con = S_mẹ (< 0.01 m²). Tính trên giao điểm CHƯA làm tròn
+        // để phần làm tròn 1 mm của tọa độ giao điểm không gây báo lỗi giả.
+        const raw = poly => poly.map(p => (p.rawX !== undefined ? { x: p.rawX, y: p.rawY } : p));
+        const badA = this.findSelfIntersection(polyA), badB = this.findSelfIntersection(polyB);
+        if (badA || badB) {
+            const which = badA ? 'A' : 'B', pair = badA || badB;
+            return { success: false, code: 'CHILD_SELF_INTERSECT',
+                error: `Thửa con ${which} tự cắt (cạnh ${pair[0] + 1} và cạnh ${pair[1] + 1}) — không tách. Hãy tách từng phần.` };
+        }
+        const areaParent = this.calculateArea(polygonPoints);
+        const diff = Math.abs(this.calculateArea(raw(polyA)) + this.calculateArea(raw(polyB)) - areaParent);
+        if (diff >= 0.01) {
+            return { success: false, code: 'AREA_MISMATCH',
+                error: `Tổng diện tích thửa con lệch thửa mẹ ${diff.toFixed(3)} m² (≥ 0.01 m²) — không tách. Kiểm tra lại đường cắt.` };
+        }
+        [polyA, polyB].forEach(poly => poly.forEach(p => { delete p.rawX; delete p.rawY; }));
+        delete hit1.rawX; delete hit1.rawY; delete hit2.rawX; delete hit2.rawY;
 
         return {
             success: true,
