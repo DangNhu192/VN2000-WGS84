@@ -19770,6 +19770,9 @@ const appGis = {
     }
 };
 
+// Dãy tỷ lệ bản đồ địa chính / trích đo dùng cho chế độ tỷ lệ "Tự động" của bản in (PDF/PNG/SVG/DXF dùng chung)
+const CAD_STANDARD_SCALES = [200, 500, 1000, 2000, 5000, 10000, 25000, 50000];
+
 // ================= 10. BỘ CÔNG CỤ VẼ MẶT BẰNG CÔNG TRÌNH CAD MINI (NHÓM 3.5) =================
 // Tích hợp chuẩn thiết kế TCVN & kiểm soát chất lượng từ vn-autocad-skill
 const appCadTool = {
@@ -36269,12 +36272,10 @@ const appCadTool = {
         const reqScaleX = (spanCadX / (W_map_mm * targetFill)) * 1000;
         const reqScaleY = (spanCadY / (H_map_mm * targetFill)) * 1000;
         const rawScale = Math.max(reqScaleX, reqScaleY);
-        const standardScales = [
-            20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500,
-            600, 750, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 10000,
-            25000, 50000, 100000
-        ];
-        let autoSuggestedScale = 500;
+        // Chế độ "Tự động" chỉ chọn trong dãy tỷ lệ bản đồ địa chính / trích đo (TT 26/2024/TT-BTNMT): 1:200 … 1:10 000,
+        // mở rộng 1:25 000, 1:50 000 khi khu đo quá lớn. Tỷ lệ lẻ (1:750, 1:1200…) chỉ dùng khi người dùng chọn "Tùy chỉnh".
+        const standardScales = CAD_STANDARD_SCALES;
+        let autoSuggestedScale = standardScales[standardScales.length - 1];
         for (const sc of standardScales) {
             if (rawScale <= sc) {
                 autoSuggestedScale = sc;
@@ -36282,7 +36283,7 @@ const appCadTool = {
             }
         }
         if (rawScale > standardScales[standardScales.length - 1]) {
-            autoSuggestedScale = Math.ceil(rawScale / 1000) * 1000;
+            autoSuggestedScale = Math.ceil(rawScale / 50000) * 50000;
         }
 
         if (isAuto) {
@@ -36328,17 +36329,9 @@ const appCadTool = {
         const H_title = H_title_mm * S;
         const YtitleTop = Yin0 + H_title;
 
-        // Khoảng cách dấu chữ thập lưới tọa độ (km / m)
-        let gridInterval = 50;
-        if (scaleVal >= 50000) gridInterval = 5000;
-        else if (scaleVal >= 25000) gridInterval = 2500;
-        else if (scaleVal >= 10000) gridInterval = 1000;
-        else if (scaleVal >= 5000) gridInterval = 500;
-        else if (scaleVal >= 2000) gridInterval = 200;
-        else if (scaleVal >= 1000) gridInterval = 100;
-        else if (scaleVal >= 500) gridInterval = 50;
-        else if (scaleVal >= 200) gridInterval = 20;
-        else gridInterval = 10;
+        // Lưới tọa độ luôn 100 mm trên giấy (10 cm × mẫu số tỷ lệ): 1:500 → 50 m, 1:1000 → 100 m, 1:750 (tùy chỉnh) → 75 m
+        const gridInterval = scaleVal / 10;   // = 0.1 m × mẫu số (chia 10 để tránh sai số dấu phẩy động 0.1·200 = 20.000000000000004)
+        const isStandardScale = CAD_STANDARD_SCALES.includes(scaleVal);
 
         // Kiểm tra xem thửa đất có nằm trọn vẹn trong vùng bản đồ không
         const fits = (spanCadX <= W_map * 0.95 && spanCadY <= H_map * 0.95);
@@ -36352,7 +36345,7 @@ const appCadTool = {
             spanCadX, spanCadY, Cx, Cy,
             X0, Y0, Xin0, Yin0, Xin1, Yin1,
             Xpanel0, H_title_mm, H_title, YtitleTop,
-            gridInterval, fits
+            gridInterval, isStandardScale, fits
         };
     },
 
@@ -36379,9 +36372,9 @@ const appCadTool = {
                 <div style="background: rgba(14, 165, 233, 0.15); border: 1px solid rgba(56, 189, 248, 0.45); padding: 7px 10px; border-radius: 6px; color: #38bdf8; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <span>⚡</span>
-                        <span><b>Tự động tối ưu:</b> Đã chọn tỷ lệ chuẩn <b>1:${L.scaleVal}</b> trên khổ ${paperNameStr} (Ranh đất: ${L.spanCadX.toFixed(1)}×${L.spanCadY.toFixed(1)}m | Vùng vẽ: ${L.W_map.toFixed(1)}×${L.H_map.toFixed(1)}m)</span>
+                        <span><b>Tự động:</b> Đã chọn tỷ lệ <b>1:${L.scaleVal}</b> trên khổ ${paperNameStr} (Ranh đất: ${L.spanCadX.toFixed(1)}×${L.spanCadY.toFixed(1)}m | Vùng vẽ: ${L.W_map.toFixed(1)}×${L.H_map.toFixed(1)}m)</span>
                     </div>
-                    <span style="background: rgba(56,189,248,0.2); padding: 2px 8px; border-radius: 4px; color: #e0f2fe; font-size: 11px;">Chuẩn kỹ thuật (To, rõ ~85% khung nhìn)</span>
+                    <span style="background: rgba(56,189,248,0.2); padding: 2px 8px; border-radius: 4px; color: #e0f2fe; font-size: 11px;">Dãy tỷ lệ địa chính · lưới 10 cm trên giấy</span>
                 </div>
             `;
         } else if (L.fits) {
@@ -36391,6 +36384,7 @@ const appCadTool = {
                         <span>✅</span>
                         <span><b>Vừa vặn tuyệt đối:</b> Tỷ lệ 1:${L.scaleVal} trên khổ ${paperNameStr} (Ranh đất: ${L.spanCadX.toFixed(1)}×${L.spanCadY.toFixed(1)}m | Vùng vẽ: ${L.W_map.toFixed(1)}×${L.H_map.toFixed(1)}m)</span>
                     </div>
+                    ${L.isStandardScale ? '' : `<span style="color:#facc15;">⚠️ Tỷ lệ tùy chỉnh ngoài dãy địa chính (1:200 … 1:10 000)</span>`}
                 </div>
             `;
         } else {
@@ -37222,6 +37216,10 @@ const appCadTool = {
         const fmtLabel = { pdf: 'PDF', png: 'PNG', image: 'ảnh', svg: 'SVG' }[target] || 'PDF';
 
         if (!opts.basemap && target !== 'preview') showToast(`⏳ Đang kết xuất bản vẽ ${fmtLabel} khổ ${meta.paper} tỷ lệ 1:${L.scaleVal}...`);
+        // Ranh vượt khung bản đồ ở tỷ lệ đã chọn: phần ngoài khung bị cắt (không tràn lề, bảng, khung tên) — báo rõ để đổi tỷ lệ/khổ giấy
+        if (!L.fits && !opts.basemap && target !== 'preview') {
+            showToast(`⚠️ Ranh đất vượt khung bản đồ khổ ${L.paperLabel || meta.paper} ở tỷ lệ 1:${L.scaleVal}: phần ngoài khung sẽ bị cắt. Khuyến nghị 1:${L.autoSuggestedScale} hoặc khổ giấy lớn hơn.`, true);
+        }
 
         // Độ phân giải thích ứng theo kích thước khổ giấy (tránh tràn RAM Canvas trên web/mobile)
         // A0 (1189mm): 3.5 px/mm (~4161x2943 px ~ 12MP)
@@ -37274,9 +37272,11 @@ const appCadTool = {
 
         // Tọa độ CAD -> Canvas (Gốc CAD Y hướng lên, Canvas Y hướng xuống)
         const pxPerMeter = pxPerMm / S;
-        const toCvX = (cadX) => Math.round((cadX - L.X0) * pxPerMeter);
-        const toCvY = (cadY) => Math.round(H_px - (cadY - L.Y0) * pxPerMeter);
-        const toCvDist = (cadDist) => Math.round(cadDist * pxPerMeter);
+        // SVG là vector: giữ 2 số lẻ (0.0025 mm ở 4 px/mm) thay vì làm tròn số nguyên (lưới 0.25 mm = 0.5 m ở 1:2000)
+        const cvRound = (target === 'svg') ? (v => Math.round(v * 100) / 100) : Math.round;
+        const toCvX = (cadX) => cvRound((cadX - L.X0) * pxPerMeter);
+        const toCvY = (cadY) => cvRound(H_px - (cadY - L.Y0) * pxPerMeter);
+        const toCvDist = (cadDist) => cvRound(cadDist * pxPerMeter);
 
         // 1. Nền giấy trắng
         ctx.fillStyle = '#ffffff';
@@ -37413,7 +37413,12 @@ const appCadTool = {
             }
         }
 
-        // 7. Vẽ các thửa đất (Parcel)
+        // 7. Vẽ các thửa đất (Parcel) — cắt (clip) theo khung bản đồ trong: nét, nhãn, chú thích không tràn qua lề,
+        // nhãn lưới, cột bảng và khung tên (SVG: svgcanvas ghi thành <clipPath>). Khôi phục trước bước 8.
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(inX0, inY0, panelLineX - inX0, inH);
+        ctx.clip();
         selectedShapes.forEach((shape, shapeIdx) => {
             const rawPts = shape.vertices || [];
             const pts = rawPts.map((p, i) => this._normalizeVertex(p, i)).filter(p => isFinite(p.x) && isFinite(p.y) && p.x > 1000);
@@ -37767,6 +37772,8 @@ const appCadTool = {
                 }
             });
         }
+
+        ctx.restore();   // hết vùng cắt khung bản đồ (mở ở bước 7)
 
         // 8. Bảng Kê Bên Phải & Khung Tên TCVN
         const pX = toCvX(L.Xpanel0);
@@ -41219,7 +41226,7 @@ const appI18n = {
         "BƯỚC 2: TỈ LỆ BẢN ĐỒ & KHỔ GIẤY (ÁP DỤNG KHI XUẤT CAD / PDF / PNG)": "STEP 2: MAP SCALE & PAPER SIZE (FOR CAD / PDF / PNG)",
         "Tỷ lệ Tự động": "Auto Scale",
         "Tỉ lệ xuất bản đồ:": "Map Export Scale:",
-        "⚡ Tự động tối ưu (To, rõ &amp; đẹp nhất)": "⚡ Auto-optimize (Largest & clearest fit)",
+        "⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)": "⚡ Auto (cadastral scale series 1:200 – 1:10,000)",
         "1:500 (1mm = 0.5m - Hoàn công, Đô thị)": "1:500 (1mm = 0.5m - As-built, Urban)",
         "1:1.000 (1mm = 1.0m - Địa chính chuẩn)": "1:1,000 (1mm = 1.0m - Cadastral Standard)",
         "1:2.000 (1mm = 2.0m - Tuyến, Quy hoạch)": "1:2,000 (1mm = 2.0m - Alignment, Master Plan)",
@@ -42517,7 +42524,6 @@ const appI18n = {
         "Tổng diện tích xuất:": "Total Export Area:",
         "2. KHỔ GIẤY & TỶ LỆ IN ẤN THỰC ĐỊA:": "2. PAPER SIZE & FIELD DRAWING SCALE:",
         "Tỷ lệ bản vẽ:": "Ty le drawing:",
-        "⚡ Tự động tối ưu (To, rõ & đẹp nhất)": "⚡ automatically toi uu (To, ro & dep nhat)",
         "1:50 (Thửa rất nhỏ, chi tiết)": "1:50 (Very small parcel, high detail)",
         "1:100 (Thửa nhỏ, chi tiết cao)": "1:100 (Small parcel, high detail)",
         "1:150 (Thửa nhỏ, phóng to)": "1:150 (Small parcel, zoomed)",

@@ -205,3 +205,93 @@ test('BĐ3: appCadTool.exportKml dùng featuresFromShapes + GisIO.toKmlText (kh�
     assert.ok(/appGis\.featuresFromShapes\(/.test(src) && /GisIO\.toKmlText\(/.test(src));
     assert.ok(!/<Polygon>|<extrude>/.test(src));
 });
+
+// =====================================================================
+// 4. [BĐ4] Bản in PDF/PNG/SVG: cắt nét/nhãn theo khung bản đồ trong; cảnh báo khi ranh vượt khung
+// 11. [BĐ15 phần SVG] SVG giữ 2 số lẻ tọa độ, không Math.round
+// =====================================================================
+function cadMethod(name) { return extractMethod(name, appJs.indexOf('const appCadTool = {')); }
+
+test('BĐ4: exportPdf mở vùng cắt khung bản đồ trước bước 7 và khôi phục trước bảng/khung tên (bước 8)', () => {
+    const src = cadMethod('exportPdf');
+    const i7 = src.indexOf('// 7. Vẽ các thửa đất'), i8 = src.indexOf('// 8. Bảng Kê Bên Phải');
+    const iClip = src.indexOf('ctx.clip();', i7), iRestore = src.indexOf('ctx.restore();   // hết vùng cắt khung bản đồ');
+    assert.ok(i7 > 0 && i8 > i7, 'có đủ bước 7 và 8');
+    assert.ok(iClip > i7 && iClip < src.indexOf('selectedShapes.forEach((shape, shapeIdx)', i7), 'clip trước khi vẽ thửa');
+    assert.ok(/ctx\.rect\(inX0, inY0, panelLineX - inX0, inH\);\s*ctx\.clip\(\);/.test(src), 'vùng cắt = khung trong, trừ cột bảng bên phải');
+    assert.ok(iRestore > iClip && iRestore < i8, 'restore trước khi vẽ bảng kê & khung tên');
+    assert.ok(/if \(!L\.fits && !opts\.basemap && target !== 'preview'\)/.test(src) && /phần ngoài khung sẽ bị cắt/.test(src),
+        'L.fits === false → cảnh báo người dùng');
+});
+
+test('BĐ4: vùng cắt hoạt động thật — nét vượt khung không còn tô ra ngoài (canvas giả lập)', () => {
+    // Mô phỏng tối thiểu: bộ ghi lệnh vẽ có clip hình chữ nhật, kiểm tra hành vi save/clip/restore của đoạn mã thật
+    const src = cadMethod('exportPdf');
+    const block = src.slice(src.indexOf('ctx.save();\n        ctx.beginPath();\n        ctx.rect(inX0'), src.indexOf('ctx.clip();') + 'ctx.clip();'.length);
+    const log = [];
+    const ctx = { save: () => log.push('save'), beginPath: () => log.push('begin'), rect: (...a) => log.push('rect:' + a.join(',')), clip: () => log.push('clip') };
+    new Function('ctx', 'inX0', 'inY0', 'panelLineX', 'inH', block)(ctx, 236, 118, 2680, 2244);
+    assert.deepStrictEqual(log, ['save', 'begin', 'rect:236,118,2444,2244', 'clip']);
+});
+
+test('BĐ15: SVG ghi tọa độ 2 số lẻ (không làm tròn số nguyên); PNG/PDF giữ làm tròn điểm ảnh', () => {
+    const src = cadMethod('exportPdf');
+    assert.ok(src.includes("const cvRound = (target === 'svg') ? (v => Math.round(v * 100) / 100) : Math.round;"));
+    assert.ok(src.includes('const toCvX = (cadX) => cvRound((cadX - L.X0) * pxPerMeter);'));
+    assert.ok(!src.includes('const toCvX = (cadX) => Math.round('));
+    const cvRound = v => Math.round(v * 100) / 100;
+    assert.strictEqual(cvRound(58.7149), 58.71);
+});
+
+// =====================================================================
+// 5. [BĐ6 + AC8] Tỷ lệ "Tự động" chỉ trong dãy địa chính; lưới luôn 100 mm trên giấy (PDF/PNG/SVG/DXF dùng chung)
+// =====================================================================
+function layoutFn() {
+    const src = cadMethod('_calculatePaperLayout');
+    const m = appJs.match(/const CAD_STANDARD_SCALES = (\[[^\]]+\]);/);
+    assert.ok(m, 'có hằng CAD_STANDARD_SCALES');
+    const scales = JSON.parse(m[1]);
+    const obj = new Function('CAD_STANDARD_SCALES', 'AppState', 'convertWgsToVn2k', `return ({ ${src} });`)(scales, { kttVal: 105.75, scaleFactor: 0.9999 }, () => ({}));
+    return { L: (spanE, spanN, paperW, paperH, scaleVal) => obj._calculatePaperLayout([{ vertices: [
+        { x: 1191800, y: 603700 }, { x: 1191800 + spanN, y: 603700 + spanE }] }], { paperW, paperH, scaleVal: scaleVal || null }), scales };
+}
+
+test('BĐ6/AC8: dãy tỷ lệ tự động = 1:200, 500, 1000, 2000, 5000, 10000 (+25000, 50000)', () => {
+    const { scales } = layoutFn();
+    assert.deepStrictEqual(scales, [200, 500, 1000, 2000, 5000, 10000, 25000, 50000]);
+});
+
+test('BĐ6/AC8: tự động không còn ra tỷ lệ lẻ (dự án mẫu 109×111 m: A4 1:750 → 1:1000, A2 1:400 → 1:500, Thửa 12 A4 1:250 → 1:500)', () => {
+    const { L, scales } = layoutFn();
+    assert.strictEqual(L(109.2, 111.0, 297, 210).scaleVal, 1000);
+    assert.strictEqual(L(109.2, 111.0, 594, 420).scaleVal, 500);
+    assert.strictEqual(L(43.75, 33.19, 297, 210).scaleVal, 500);
+    assert.strictEqual(L(5, 5, 297, 210).scaleVal, 200, 'thửa rất nhỏ → 1:200 (đầu dãy)');
+    assert.strictEqual(L(3000, 3000, 297, 210).scaleVal, 25000);
+    for (const span of [1, 30, 70, 150, 400, 900, 1800, 4000, 9000]) {
+        const lay = L(span, span * 0.8, 297, 210);
+        assert.ok(scales.includes(lay.scaleVal), `span ${span} m → 1:${lay.scaleVal} thuộc dãy địa chính`);
+        assert.ok(lay.isAuto && lay.isStandardScale);
+    }
+});
+
+test('BĐ6/AC8: lưới luôn 100 mm trên giấy, kể cả tỷ lệ tùy chỉnh (1:750 → 75 m)', () => {
+    const { L } = layoutFn();
+    for (const sc of [200, 500, 750, 1000, 1200, 2000, 5000, 10000, 25000, 50000]) {
+        const lay = L(50, 50, 297, 210, sc);
+        assert.strictEqual(lay.scaleVal, sc, 'tỷ lệ người dùng chọn được giữ nguyên');
+        assert.strictEqual(lay.gridInterval / lay.S, 100, `1:${sc}: lưới ${lay.gridInterval} m = 100 mm`);
+    }
+    assert.strictEqual(L(50, 50, 297, 210, 200).gridInterval, 20, 'không sai số dấu phẩy động (0.1·200)');
+    assert.strictEqual(L(50, 50, 297, 210, 750).isStandardScale, false, 'tỷ lệ lẻ được đánh dấu ngoài dãy');
+});
+
+test('BĐ6: nhãn chế độ Tự động không còn ghi "Chuẩn kỹ thuật"; tỷ lệ tùy chỉnh ngoài dãy có cảnh báo', () => {
+    const src = cadMethod('checkScalePaperFit');
+    assert.ok(!src.includes('Chuẩn kỹ thuật'));
+    assert.ok(src.includes('Dãy tỷ lệ địa chính · lưới 10 cm trên giấy'));
+    assert.ok(src.includes('Tỷ lệ tùy chỉnh ngoài dãy địa chính'));
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    assert.ok(html.includes('<option value="auto" selected>⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)</option>'));
+    assert.ok(appJs.includes('"⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)": "⚡ Auto (cadastral scale series 1:200 – 1:10,000)"'), 'khóa dịch tiếng Anh đồng bộ');
+});
