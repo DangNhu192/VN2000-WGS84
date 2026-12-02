@@ -2471,7 +2471,9 @@ const appNav = window.appNav = {
 
         const pName = AppState.provinceName || (isEn ? 'Custom CM' : 'Tùy chỉnh');
         if (provEl) provEl.innerText = `${pName} (${dmsStr} ⇄ ${decStr}°)`;
-        if (muiEl) muiEl.innerText = isEn ? `Zone ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})` : `Múi ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})`;
+        // Múi 6°: chiếu theo kinh tuyến giữa múi UTM (105°/111°/117°), không theo KTT tỉnh → ghi rõ "Múi 48 (KTT 105°)".
+        const zone6Lbl = (AppState.muiVal === 6 && typeof zoneDisplayLabel === 'function') ? zoneDisplayLabel(kttVal, 6, isEn) : '';
+        if (muiEl) muiEl.innerText = zone6Lbl ? `${zone6Lbl} (k0 = ${AppState.scaleFactor})` : (isEn ? `Zone ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})` : `Múi ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})`);
 
         // Cập nhật chip hiển thị KTT ở màn hình chuyển đổi
         const tfDms = document.getElementById('tfKttDmsText');
@@ -2486,10 +2488,16 @@ const appNav = window.appNav = {
             // Thanh tiêu đề điện thoại chỉ còn ~120 px: ưu tiên KTT + múi; tên tỉnh ở chú thích và màn hình Cài đặt.
             // Biểu tượng 📍 vẽ bằng CSS (::before) để màn hẹp bỏ được mà vẫn đủ chỗ cho số KTT + múi.
             // Múi chiếu nằm trong span riêng: chip hẹp (màn con có nút ◀) thì ẩn múi, giữ nguyên số KTT thay vì cắt giữa chừng.
+            if (zone6Lbl) {
+                const cm6 = effectiveCentralMeridian(kttVal, 6);
+                headChip.innerHTML = `<span class="hk-cm">${escapeHtml(cm6 + '°')}</span><span class="hk-zone">&nbsp;· ${isEn ? 'zone' : 'múi'} ${escapeHtml(String(utmZoneNumber(cm6)))}</span>`;
+                headChip.title = isEn ? `${shortProv}: ${zone6Lbl}, k0 = 0.9996 — tap to change` : `${shortProv}: ${zone6Lbl}, k0 = 0.9996 — chạm để đổi`;
+            } else {
             headChip.innerHTML = `<span class="hk-cm">${escapeHtml(dmsStr)}</span><span class="hk-zone">&nbsp;· ${escapeHtml(String(AppState.muiVal))}°</span>`;
             headChip.title = isEn
                 ? `${shortProv}: CM ${dmsStr}, zone ${AppState.muiVal}° — tap to change`
                 : `${shortProv}: KTT ${dmsStr}, múi ${AppState.muiVal}° — chạm để đổi`;
+            }
         }
 
         // Cập nhật chip trên Dashboard
@@ -2517,7 +2525,7 @@ const appNav = window.appNav = {
             const kttLabel = isEn ? 'CM' : 'KTT';
             const zoneLabel = isEn ? 'Zone' : 'Múi';
             const subTitleTooltip = isEn ? 'Click to change Province & Central Meridian' : 'Nhấp để đổi Tỉnh thành & Kinh tuyến trục';
-            subTitleEl.innerHTML = `<span class="header-geodetic-pill" onclick="appModal.openUnifiedSettings('ktt')" title="${subTitleTooltip}">📍 ${AppState.provinceName} • ${kttLabel} ${dmsStr} (${decStr}°) • ${zoneLabel} ${AppState.muiVal}° ▾</span>`;
+            subTitleEl.innerHTML = `<span class="header-geodetic-pill" onclick="appModal.openUnifiedSettings('ktt')" title="${subTitleTooltip}">📍 ${AppState.provinceName} • ${zone6Lbl ? zone6Lbl : `${kttLabel} ${dmsStr} (${decStr}°) • ${zoneLabel} ${AppState.muiVal}°`} ▾</span>`;
         }
 
         if (typeof appDashboard !== 'undefined') {
@@ -3292,7 +3300,9 @@ const appTransform = {
         document.getElementById('btnMui6').classList.toggle('active', mui === 6);
         appNav.updateBanner();
         appSettings.save();
-        showToast(`Đã chọn Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
+        showToast(mui === 6 && typeof zoneDisplayLabel === 'function'
+            ? `Đã chọn ${zoneDisplayLabel(AppState.kttVal, 6)} — k0 = 0.9996, chiếu theo kinh tuyến giữa múi UTM, không theo KTT tỉnh`
+            : `Đã chọn Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
     },
 
     onProvinceChange() {
@@ -3360,8 +3370,9 @@ const appTransform = {
         }
 
         // Cảnh báo nếu kinh độ lệch xa kinh tuyến trục
-        if (Math.abs(lng - AppState.kttVal) > 2.5) {
-            showToast(`⚠️ Lưu ý: Kinh độ (${lng.toFixed(2)}°) lệch nhiều so với KTT (${AppState.kttVal.toFixed(2)}°)!`, true);
+        const cmUsed = typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(AppState.kttVal, AppState.muiVal) : AppState.kttVal;
+        if (Math.abs(lng - cmUsed) > (AppState.muiVal === 6 ? 3.5 : 2.5)) {
+            showToast(`⚠️ Lưu ý: Kinh độ (${lng.toFixed(2)}°) lệch nhiều so với KTT (${cmUsed.toFixed(2)}°)!`, true);
         }
 
         try {
@@ -6124,7 +6135,9 @@ const appTransformMap = {
         const btn6 = document.getElementById('btnSheetMui6');
         if (btn3) btn3.classList.toggle('active', mui === 3);
         if (btn6) btn6.classList.toggle('active', mui === 6);
-        showToast(`⚙️ Đã chuyển sang Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
+        showToast(mui === 6 && typeof zoneDisplayLabel === 'function'
+            ? `⚙️ Đã chuyển sang ${zoneDisplayLabel(AppState.kttVal, 6)} (k0 = 0.9996)`
+            : `⚙️ Đã chuyển sang Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
         if (this.pickedSinglePoint) {
             this.executeSingleConvert('auto');
         }
@@ -13144,7 +13157,10 @@ function doGet(e) {
             summaryEl.innerHTML = `✓ Nhận diện được <b>${parsed.length}</b> mốc | Kiểu: <span style="color: #38bdf8;">${parsed[0].coordTypeInferred}</span>`;
         }
         if (kttInfoEl) {
-            kttInfoEl.innerText = `KTT: ${opts.kttStr} (Múi ${opts.muiVal}°) - ${opts.provName}`;
+            // Múi 6°: phép đổi chiếu theo 105°/111°/117° (effectiveCentralMeridian), ghi rõ "Múi 48 (KTT 105°)".
+            kttInfoEl.innerText = (opts.muiVal === 6 && typeof zoneDisplayLabel === 'function')
+                ? `${zoneDisplayLabel(opts.ktt, 6)} - ${opts.provName}`
+                : `KTT: ${opts.kttStr} (Múi ${opts.muiVal}°) - ${opts.provName}`;
         }
 
         let html = '';
@@ -19557,9 +19573,10 @@ const appGis = {
         const idx = parseInt(selValue, 10);
         if (!isNaN(idx) && typeof VN_PROVINCES !== 'undefined' && VN_PROVINCES[idx]) {
             const p = VN_PROVINCES[idx];
-            return { ktt: p.ktt, k0, deg: p.deg, min: p.min, name: p.name, provinceIndex: idx, changed: true };
+            // cm: kinh tuyến giữa thực dùng (múi 6° → 105°/111°/117°); các hàm đổi tọa độ tự áp theo k0.
+            return { ktt: p.ktt, k0, cm: (typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(p.ktt, mui) : p.ktt), deg: p.deg, min: p.min, name: p.name, provinceIndex: idx, changed: true };
         }
-        return { ktt: AppState.kttVal, k0: AppState.scaleFactor, deg: AppState.kttDeg, min: AppState.kttMin, name: AppState.provinceName, changed: false };
+        return { ktt: AppState.kttVal, k0: AppState.scaleFactor, cm: (typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(AppState.kttVal, AppState.muiVal) : AppState.kttVal), deg: AppState.kttDeg, min: AppState.kttMin, name: AppState.provinceName, changed: false };
     },
 
     // Nạp tệp GIS theo KTT của tỉnh khác thì phải đồng bộ KTT toàn dự án,

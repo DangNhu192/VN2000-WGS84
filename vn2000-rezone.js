@@ -131,7 +131,10 @@
             const parsed = typeof parseKttString === 'function' ? parseKttString(custom.value) : null;
             ktt = parsed ? parsed.decimal : NaN;
         }
-        return { ktt, zone: Number(byId(prefix + 'Zone').value) === 6 ? 6 : 3 };
+        const zone = Number(byId(prefix + 'Zone').value) === 6 ? 6 : 3;
+        // Múi 6° chiếu theo kinh tuyến giữa múi UTM (105°/111°/117°), không theo KTT tỉnh.
+        if (zone === 6 && Number.isFinite(ktt) && typeof root.effectiveCentralMeridian === 'function') ktt = root.effectiveCentralMeridian(ktt, 6);
+        return { ktt, zone };
     }
 
     function fillSelect(sel, value) {

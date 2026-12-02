@@ -400,6 +400,43 @@ function parseCoordinateNumber(str) {
 }
 
 /**
+ * Kinh tuyến giữa THỰC DÙNG để chiếu theo múi.
+ * - Múi 3° (k0 = 0.9999): KTT tỉnh (TT 973/2001/TT-TCĐC).
+ * - Múi 6° (k0 = 0.9996): kinh tuyến giữa múi UTM 105° (múi 48), 111° (múi 49), 117° (múi 50) — KHÔNG ghép
+ *   k0 = 0.9996 với KTT tỉnh (phép chiếu đó không phải VN-2000/UTM chuẩn, lệch ΔY hàng chục km).
+ *   Chọn múi theo KTT tỉnh: < 108° → 105°, < 114° → 111°, còn lại 117°.
+ * @param {number} kttVal KTT tỉnh (độ thập phân)
+ * @param {number} mui 3 | 6
+ */
+function effectiveCentralMeridian(kttVal, mui) {
+    const k = Number(kttVal);
+    if (Number(mui) !== 6 || !Number.isFinite(k)) return k;
+    return k < 108 ? 105 : (k < 114 ? 111 : 117);
+}
+
+/** Số hiệu múi UTM của kinh tuyến giữa múi 6° (105° → 48, 111° → 49, 117° → 50). */
+function utmZoneNumber(cm) {
+    return Math.round((Number(cm) + 183) / 6);
+}
+
+/**
+ * Nhãn múi chiếu cho giao diện: "Múi 3° (KTT 105°45')" hoặc "Múi 48 (KTT 105°)" khi múi 6°.
+ * @param {number} kttVal KTT tỉnh; @param {number} mui 3 | 6; @param {boolean} [isEn]
+ */
+function zoneDisplayLabel(kttVal, mui, isEn) {
+    const cm = effectiveCentralMeridian(kttVal, mui);
+    const d = Math.floor(cm + 1e-9), m = Math.round((cm - d) * 60);
+    const cmStr = m ? `${d}°${String(m).padStart(2, '0')}'` : `${d}°`;
+    if (Number(mui) === 6) return isEn ? `Zone ${utmZoneNumber(cm)} (CM ${cmStr})` : `Múi ${utmZoneNumber(cm)} (KTT ${cmStr})`;
+    return isEn ? `Zone 3° (CM ${cmStr})` : `Múi 3° (KTT ${cmStr})`;
+}
+
+// k0 = 0.9996 là múi 6° → luôn chiếu theo kinh tuyến giữa múi UTM (một chỗ dùng chung cho mọi phép đổi).
+function kttForScale(ktt, k0) {
+    return Math.abs(Number(k0) - 0.9996) < 1e-9 ? effectiveCentralMeridian(ktt, 6) : ktt;
+}
+
+/**
  * Hàm tính chuyển WGS84 -> VN2000
  * @param {number} lat Vĩ độ WGS84
  * @param {number} lng Kinh độ WGS84
@@ -408,6 +445,7 @@ function parseCoordinateNumber(str) {
  * @returns {{ X: number, Y: number }} X (Bắc ~ 7 chữ số), Y (Đông ~ 6 chữ số)
  */
 function convertWgsToVn2k(lat, lng, ktt, k0 = 0.9999) {
+    ktt = kttForScale(ktt, k0);
     const coord = new CoordLatLong(lat, lng, 0, ModCS.Datum_WGS84);
     coord.toVN2000();
     const proj = new ProjTransverseMercator(
@@ -433,6 +471,7 @@ function convertWgsToVn2k(lat, lng, ktt, k0 = 0.9999) {
  * @returns {{ lat: number, lng: number }} Vĩ độ & Kinh độ WGS84
  */
 function convertVn2kToWgs(X, Y, ktt, k0 = 0.9999) {
+    ktt = kttForScale(ktt, k0);
     const proj = new ProjTransverseMercator(
         ModCS.Ellipsoid_WGS84.SemiMajorAxis,
         ModCS.Ellipsoid_WGS84.SemiMinorAxis,
@@ -460,6 +499,8 @@ function convertVn2kToVn2k(X, Y, srcKtt, srcK0, dstKtt, dstK0) {
     const a = ModCS.Ellipsoid_WGS84.SemiMajorAxis, b = ModCS.Ellipsoid_WGS84.SemiMinorAxis;
     const values = [X, Y, srcKtt, srcK0, dstKtt, dstK0];
     if (!values.every(v => typeof v === 'number' && Number.isFinite(v)) || srcK0 <= 0 || dstK0 <= 0) return null;
+    srcKtt = kttForScale(srcKtt, srcK0);
+    dstKtt = kttForScale(dstKtt, dstK0);
     const geo = new ProjTransverseMercator(a, b, srcK0, srcKtt, 0, 0, 500000.0).inverse(X, Y);
     const out = new ProjTransverseMercator(a, b, dstK0, dstKtt, 0, 0, 500000.0).forward(geo.lat, geo.lng);
     if (!Number.isFinite(out.X) || !Number.isFinite(out.Y)) return null;
@@ -901,6 +942,9 @@ if (typeof module !== 'undefined' && module.exports) {
         convertWgsToVn2k,
         convertVn2kToWgs,
         convertVn2kToVn2k,
+        effectiveCentralMeridian,
+        utmZoneNumber,
+        zoneDisplayLabel,
         normalizeSurveyPoints,
         parseHeaderedTable,
         mapHeaderColumns,
