@@ -19774,9 +19774,6 @@ const appGis = {
     }
 };
 
-// Dãy tỷ lệ bản đồ địa chính / trích đo dùng cho chế độ tỷ lệ "Tự động" của bản in (PDF/PNG/SVG/DXF dùng chung)
-const CAD_STANDARD_SCALES = [200, 500, 1000, 2000, 5000, 10000, 25000, 50000];
-
 // Số thửa ghi trên bản vẽ (PDF/PNG/SVG/DXF): ký hiệu khối người dùng đặt; chưa đặt thì lấy số trong tên khối
 // ("Thửa 12" → "12", "Thửa đất số 7a" → "7a", "15" → "15"); không có số thửa mới dùng số thứ tự khối.
 function cadParcelNumber(shape, idx) {
@@ -36321,7 +36318,8 @@ const appCadTool = {
         const rawScale = Math.max(reqScaleX, reqScaleY);
         // Chế độ "Tự động" chỉ chọn trong dãy tỷ lệ bản đồ địa chính / trích đo (TT 26/2024/TT-BTNMT): 1:200 … 1:10 000,
         // mở rộng 1:25 000, 1:50 000 khi khu đo quá lớn. Tỷ lệ lẻ (1:750, 1:1200…) chỉ dùng khi người dùng chọn "Tùy chỉnh".
-        const standardScales = CAD_STANDARD_SCALES;
+        // (hằng đặt ngay trong hàm để các bộ kiểm thử cắt riêng hàm này vẫn chạy được)
+        const standardScales = [200, 500, 1000, 2000, 5000, 10000, 25000, 50000];
         let autoSuggestedScale = standardScales[standardScales.length - 1];
         for (const sc of standardScales) {
             if (rawScale <= sc) {
@@ -36378,7 +36376,7 @@ const appCadTool = {
 
         // Lưới tọa độ luôn 100 mm trên giấy (10 cm × mẫu số tỷ lệ): 1:500 → 50 m, 1:1000 → 100 m, 1:750 (tùy chỉnh) → 75 m
         const gridInterval = scaleVal / 10;   // = 0.1 m × mẫu số (chia 10 để tránh sai số dấu phẩy động 0.1·200 = 20.000000000000004)
-        const isStandardScale = CAD_STANDARD_SCALES.includes(scaleVal);
+        const isStandardScale = standardScales.includes(scaleVal);
 
         // Kiểm tra xem thửa đất có nằm trọn vẹn trong vùng bản đồ không
         const fits = (spanCadX <= W_map * 0.95 && spanCadY <= H_map * 0.95);

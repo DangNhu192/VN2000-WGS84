@@ -248,10 +248,10 @@ test('BĐ15: SVG ghi tọa độ 2 số lẻ (không làm tròn số nguyên); P
 // =====================================================================
 function layoutFn() {
     const src = cadMethod('_calculatePaperLayout');
-    const m = appJs.match(/const CAD_STANDARD_SCALES = (\[[^\]]+\]);/);
-    assert.ok(m, 'có hằng CAD_STANDARD_SCALES');
+    const m = src.match(/const standardScales = (\[[^\]]+\]);/);
+    assert.ok(m, 'dãy tỷ lệ tự động khai báo ngay trong _calculatePaperLayout (hàm tự chứa, không phụ thuộc hằng toàn cục)');
     const scales = JSON.parse(m[1]);
-    const obj = new Function('CAD_STANDARD_SCALES', 'AppState', 'convertWgsToVn2k', `return ({ ${src} });`)(scales, { kttVal: 105.75, scaleFactor: 0.9999 }, () => ({}));
+    const obj = new Function('AppState', 'convertWgsToVn2k', `return ({ ${src} });`)({ kttVal: 105.75, scaleFactor: 0.9999 }, () => ({}));
     return { L: (spanE, spanN, paperW, paperH, scaleVal) => obj._calculatePaperLayout([{ vertices: [
         { x: 1191800, y: 603700 }, { x: 1191800 + spanN, y: 603700 + spanE }] }], { paperW, paperH, scaleVal: scaleVal || null }), scales };
 }
