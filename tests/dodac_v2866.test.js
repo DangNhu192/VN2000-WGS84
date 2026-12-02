@@ -147,6 +147,37 @@ function loadApp() {
 }
 const el = id => global.document.getElementById(id);
 
+// Cắt nguyên văn method của một object trong app.js (appCadTool… không được export) để chạy trong sandbox.
+const APP_SRC = read('app.js');
+function extractMethod(objName, name) {
+    const from = APP_SRC.indexOf(`const ${objName} = {`);
+    if (from < 0) throw new Error('Không tìm thấy ' + objName);
+    const start = APP_SRC.indexOf('\n    ' + name + '(', from);
+    if (start < 0) throw new Error('Không tìm thấy method: ' + name);
+    let pd = 0, pc = -1;
+    for (let j = APP_SRC.indexOf('(', start); j < APP_SRC.length; j++) {
+        if (APP_SRC[j] === '(') pd++;
+        else if (APP_SRC[j] === ')') { pd--; if (pd === 0) { pc = j; break; } }
+    }
+    const open = APP_SRC.indexOf('{', pc);
+    let depth = 0;
+    for (let j = open; j < APP_SRC.length; j++) {
+        if (APP_SRC[j] === '{') depth++;
+        else if (APP_SRC[j] === '}') { depth--; if (depth === 0) return APP_SRC.slice(start + 1, j + 1); }
+    }
+    throw new Error('Ngoặc nhọn không cân bằng: ' + name);
+}
+function sandboxObj(objName, methods, env = {}, extra = '') {
+    const base = Object.assign({}, g, {
+        AppState: { kttVal: 105.75, kttDeg: 105, kttMin: 45, muiVal: 3, scaleFactor: 0.9999, formatType: 0 },
+        showToast: () => {}, triggerHaptic: () => {}, escapeHtml: s => String(s),
+        document: { getElementById: () => null }
+    }, env);
+    const names = Object.keys(base);
+    const src = methods.map(m => extractMethod(objName, m)).join(',\n');
+    return new Function(...names, `return ({ ${src}${extra ? ',' + extra : ''} });`)(...names.map(n => base[n]));
+}
+
 // ---------------------------------------------------------------- ĐĐ4
 function pitVolume(rectW, rectL, h, m) {
     const { appElevationProfile } = loadApp();
@@ -243,4 +274,109 @@ test('ĐĐ5: hố đào — m = 0 (vách đứng có cừ) không bị thay bằ
     const st = pitVolume(10, 20, 3, 0);
     assert.equal(st.m, 0);
     assert.equal(st.vDao.toFixed(3), (10 * 20 * 3).toFixed(3), 'V = F·h = 600 m³');
+});
+
+// ---------------------------------------------------------------- ĐĐ6 (+ĐĐ10, ĐĐ12)
+test('ĐĐ6: formatLatLong làm tròn trên tổng số giây/phút (có nhớ), không ra 60″ / 60′', () => {
+    assert.equal(g.formatLatLong(10.99999999999, 2), `11° 0' 0.0000"`);
+    assert.equal(g.formatLatLong(10.99999999999, 1), `11° 0.000000'`);
+    assert.equal(g.formatLatLong(105.74999999999, 2), `105° 45' 0.0000"`);
+    assert.equal(g.formatLatLong(10.9999999, 2), `10° 59' 59.9996"`);  // cũ: 10° 59' 60.00"
+    assert.equal(g.formatLatLong(10.9999999, 1), `10° 59.999994'`);    // cũ: 10° 60.0000'
+    assert.equal(g.formatLatLong(10.776, 0), '10.77600000°');
+    assert.equal(g.formatLatLong(-10.5, 2), `-10° 30' 0.0000"`);
+    for (let i = 0; i < 5000; i++) {
+        const v = 8 + Math.random() * 16;
+        assert.ok(!/ 60\.0+'|' 60\.0+"/.test(g.formatLatLong(v, 1) + g.formatLatLong(v, 2)), String(v));
+    }
+});
+
+test('ĐĐ6: đổi VN→WGS, định dạng, đọc lại, đổi WGS→VN — sai mặt bằng ≤ 5 mm ở cả 3 kiểu (cũ: 7.6 / 12.9 / 21.3 cm)', () => {
+    let seed = 7;
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const worst = [0, 0, 0];
+    for (let i = 0; i < 2000; i++) {
+        const X = 950000 + rnd() * 1600000, Y = 350000 + rnd() * 300000, ktt = 103 + rnd() * 5;
+        const w = g.convertVn2kToWgs(X, Y, ktt, 0.9999);
+        for (const t of [0, 1, 2]) {
+            const lat = g.parseCoordinateNumber(g.formatLatLong(w.lat, t));
+            const lng = g.parseCoordinateNumber(g.formatLatLong(w.lng, t));
+            const v = g.convertWgsToVn2k(lat, lng, ktt, 0.9999);
+            worst[t] = Math.max(worst[t], Math.hypot(v.X - X, v.Y - Y));
+        }
+    }
+    worst.forEach((e, t) => assert.ok(e < 0.005, `kiểu ${t}: sai ${(e * 1000).toFixed(1)} mm`));
+});
+
+test('ĐĐ12: góc định hướng có nhớ — geodesy.calculateDistanceAndAzimuth và bảng cạnh MiniCAD (azFormatted)', () => {
+    const a = (45 + 59 / 60 + 59.97 / 3600) * Math.PI / 180;
+    const r = g.calculateDistanceAndAzimuth(0, 0, 100 * Math.cos(a), 100 * Math.sin(a));
+    assert.deepEqual([r.dDeg, r.dMin, r.dSec], [46, 0, 0], 'cũ: 45° 59\' 60.0"');
+    const r2 = g.calculateDistanceAndAzimuth(0, 0, 100, -1e-9);
+    assert.deepEqual([r2.dDeg, r2.dMin, r2.dSec], [0, 0, 0], '359°59\'59.99…" → 0°00\'00.0"');
+
+    const appCadTool = sandboxObj('appCadTool', ['calculateAreaAndPerimeter', '_normalizeVertex']);
+    const az = (45 + 59 / 60 + 59.7 / 3600) * Math.PI / 180;
+    const A = { name: 'A', x: 1191800, y: 603700 };
+    const B = { name: 'B', x: A.x + 100 * Math.cos(az), y: A.y + 100 * Math.sin(az) };
+    const st = appCadTool.calculateAreaAndPerimeter([A, B], 'polyline');
+    assert.equal(st.edges[0].azFormatted, `46°00'00"`, 'cũ: 45°59\'60"');
+
+    const C = require('../assistant-core.js');
+    assert.equal(C.fmtAzimuth(45 + 59 / 60 + 59.97 / 3600), `46°00'00.0"`);
+});
+
+// ---------------------------------------------------------------- ĐĐ11
+test('ĐĐ11: checkPolygonSelfIntersection bắt hình số 8, đỉnh chạm cạnh, cạnh chồng thẳng hàng; bỏ qua vòng khép GIS', () => {
+    const chk = pts => g.checkPolygonSelfIntersection(P(pts)).val;
+    assert.equal(chk([[0, 0], [10, 10], [10, 0], [0, 10]]).hasSelfIntersection, true, 'hình số 8');
+    // Đỉnh (5,0) chạm giữa cạnh 1-2 (bản cũ so sánh ">" nghiêm ngặt nên bỏ sót)
+    const touch = chk([[0, 0], [10, 0], [10, 10], [5, 0], [0, 10]]);
+    assert.equal(touch.hasSelfIntersection, true, 'đỉnh chạm cạnh');
+    // Cạnh 4-5 chồng thẳng hàng lên cạnh 1-2
+    assert.equal(chk([[0, 0], [10, 0], [10, 10], [6, 0], [3, 0], [0, 10]]).hasSelfIntersection, true, 'cạnh chồng');
+    // Không báo nhầm: vòng khép kín (đỉnh cuối = đỉnh đầu) và đỉnh trùng liên tiếp
+    assert.equal(chk([[0, 0], [10, 0], [10, 10], [0, 10], [0, 0]]).hasSelfIntersection, false);
+    assert.equal(chk([[0, 0], [10, 0], [10, 0], [10, 10], [0, 10]]).hasSelfIntersection, false);
+    // Tọa độ VN-2000 thật (cỡ 1e6) cũng không báo nhầm
+    assert.equal(chk([[1191800, 603700], [1191800.123, 603730.456], [1191840.789, 603730.001], [1191840.5, 603700.2]]).hasSelfIntersection, false);
+    // Số thứ tự cạnh trong cảnh báo theo đỉnh gốc
+    assert.match(chk([[0, 0], [10, 10], [10, 0], [0, 10], [0, 0]]).warning, /Cạnh \[1-2\] và cạnh \[3-4\]/);
+});
+
+test('ĐĐ11: Bài toán diện tích — ranh hình số 8 KHÔNG ra diện tích (cũ: S = 0.00 m²), báo cặp cạnh lỗi', () => {
+    const els = { boxAreaResult: { style: {} }, resAreaContent: { innerHTML: '' } };
+    const toasts = [];
+    const AppState = { boundaryPoints: P([[0, 0], [10, 10], [10, 0], [0, 10]]).map(p => ({ X: p.x, Y: p.y })) };
+    const geo = sandboxObj('appGeodesy', ['calcArea'], {
+        AppState, document: { getElementById: id => els[id] || null }, showToast: m => toasts.push(m)
+    });
+    // Công thức Gauss cho 0 vì hai thùy 25 m² triệt tiêu — chính là lỗi cũ
+    assert.equal(g.calculatePolygonAreaAndPerimeter(AppState.boundaryPoints).area, 0);
+    geo.calcArea();
+    assert.match(els.resAreaContent.innerHTML, /tự cắt — không tính diện tích/);
+    assert.match(els.resAreaContent.innerHTML, /Cạnh \[1-2\] và cạnh \[3-4\]/);
+    assert.ok(!/S = /.test(els.resAreaContent.innerHTML), 'không in diện tích');
+    assert.ok(toasts.some(t => /Không tính diện tích/.test(t)));
+    // Thửa hợp lệ vẫn tính bình thường
+    AppState.boundaryPoints = [{ X: 0, Y: 0 }, { X: 0, Y: 10 }, { X: 10, Y: 10 }, { X: 10, Y: 0 }];
+    geo.calcArea();
+    assert.match(els.resAreaContent.innerHTML, /S = 100\.00 m²/);
+});
+
+test('ĐĐ11: MiniCAD cảnh báo khối tự cắt khi lưu và khi mở xuất bản vẽ (không chặn vẽ)', () => {
+    const cad = sandboxObj('appCadTool', ['selfIntersectionReport']);
+    const rep = cad.selfIntersectionReport([
+        { name: 'Thửa 1', mode: 'polygon', vertices: P([[0, 0], [10, 10], [10, 0], [0, 10]]) },
+        { name: 'Thửa 2', mode: 'polygon', vertices: P([[0, 0], [10, 0], [10, 10], [0, 10]]) },
+        { name: 'Tuyến 1', mode: 'polyline', vertices: P([[0, 0], [10, 10], [10, 0], [0, 10]]) }
+    ]);
+    assert.deepEqual(rep.map(o => o.name), ['Thửa 1']);
+    assert.match(rep[0].warning, /Cạnh \[1-2\] và cạnh \[3-4\]/);
+    const save = extractMethod('appCadTool', 'saveAndStartNewShape');
+    assert.match(save, /this\.selfIntersectionReport\(\[this\.savedShapes\[this\.savedShapes\.length - 1\]\]\)/);
+    assert.match(save, /this\.savedShapes\.push\(/, 'vẫn lưu khối (không chặn)');
+    assert.match(extractMethod('appCadTool', 'openExportModal'), /selfIntersectionReport\(allShapes\)/);
+    // Nét vẽ đang vẽ dùng chung bộ kiểm tra geodesy (bắt cả chạm thẳng hàng)
+    assert.match(extractMethod('appCadTool', 'checkSelfIntersection'), /checkPolygonSelfIntersection\(pts\)/);
 });

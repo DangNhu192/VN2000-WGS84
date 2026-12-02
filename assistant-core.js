@@ -975,7 +975,8 @@
     function fmtDeg(v) { return Number(v).toFixed(7).replace('.', ',') + '°'; }
     function fmtKtt(deg, min) { return `${deg}°${String(min).padStart(2, '0')}'`; }
     function fmtAzimuth(a) {
-        const d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf), s = (mf - m) * 60;
+        // Làm tròn trên tổng số 0.1" rồi tách (có nhớ) để không ra …59'60.0"
+        const t = Math.round(a * 36000) % (360 * 36000), d = Math.floor(t / 36000), m = Math.floor((t % 36000) / 600), s = (t % 600) / 10;
         return `${d}°${String(m).padStart(2, '0')}'${s.toFixed(1).padStart(4, '0')}"`;
     }
 

@@ -13365,9 +13365,24 @@ const appGeodesy = {
             return;
         }
 
-        const res = calculatePolygonAreaAndPerimeter(AppState.boundaryPoints);
         const box = document.getElementById('boxAreaResult');
         const content = document.getElementById('resAreaContent');
+
+        // Ranh tự cắt (hình số 8, đỉnh chạm cạnh, cạnh chồng): công thức Gauss cho số SAI (các thùy triệt tiêu nhau)
+        // → không ra diện tích, chỉ báo cặp cạnh lỗi.
+        const selfX = typeof checkPolygonSelfIntersection === 'function' ? checkPolygonSelfIntersection(AppState.boundaryPoints) : null;
+        if (selfX && selfX.ok && selfX.val.hasSelfIntersection) {
+            content.innerHTML = `
+            <div style="color:#f87171; font-weight:800;">⛔ Ranh thửa tự cắt — không tính diện tích</div>
+            <div>${escapeHtml(selfX.val.warning)}</div>
+            <div style="color:#94a3b8; font-size:11.5px; margin-top:4px;">Sắp lại thứ tự đỉnh theo đường ranh (cùng chiều) rồi tính lại.</div>
+        `;
+            box.style.display = 'block';
+            showToast(`⛔ Không tính diện tích: ${selfX.val.warning.replace(/^⚠️\s*/, '')}`, true);
+            return;
+        }
+
+        const res = calculatePolygonAreaAndPerimeter(AppState.boundaryPoints);
 
         const ha = res.area / 10000.0;
 
@@ -24502,6 +24517,11 @@ const appCadTool = {
         const pts = this.vertices;
         const n = pts.length;
         if (n < 4) return false;
+        // Dùng chung bộ kiểm tra của geodesy.js (bắt cả đỉnh chạm cạnh, cạnh chồng thẳng hàng).
+        if (typeof checkPolygonSelfIntersection === 'function') {
+            const r = checkPolygonSelfIntersection(pts);
+            return !!(r && r.ok && r.val.hasSelfIntersection);
+        }
         for (let i = 0; i < n; i++) {
             const p1 = pts[i];
             const p2 = pts[(i + 1) % n];
@@ -24515,6 +24535,18 @@ const appCadTool = {
             }
         }
         return false;
+    },
+
+    /**
+     * Danh sách khối đa giác có ranh tự cắt (diện tích Gauss sai) để cảnh báo khi LƯU / XUẤT — không chặn vẽ.
+     * @returns {Array<{name:string, warning:string}>}
+     */
+    selfIntersectionReport(shapes) {
+        if (typeof checkPolygonSelfIntersection !== 'function') return [];
+        return (shapes || []).filter(s => s && s.mode === 'polygon' && Array.isArray(s.vertices) && s.vertices.length >= 4)
+            .map(s => ({ name: s.name || s.shortName || 'Khối', r: checkPolygonSelfIntersection(s.vertices) }))
+            .filter(o => o.r && o.r.ok && o.r.val.hasSelfIntersection)
+            .map(o => ({ name: o.name, warning: o.r.val.warning.replace(/^⚠️\s*/, '') }));
     },
 
     /**
@@ -25648,7 +25680,12 @@ const appCadTool = {
         if (panel) panel.style.display = 'block';
 
         triggerHaptic('success');
+        const selfX = typeof this.selfIntersectionReport === 'function' ? this.selfIntersectionReport([this.savedShapes[this.savedShapes.length - 1]]) : [];
+        if (selfX.length) {
+            showToast(`⚠️ Đã lưu khối "${chosenName}" nhưng ranh TỰ CẮT (${selfX[0].warning}) — diện tích không đúng, sửa đỉnh trước khi xuất.`, true);
+        } else {
         showToast(`✅ Đã lưu khối "${chosenName}"! Bắt đầu vẽ khối tiếp theo.`);
+        }
     },
 
     clearDrawing() {
@@ -27345,9 +27382,11 @@ const appCadTool = {
             // Tính phương vị trắc địa VN2000 (Azimuth từ trục X Bắc theo chiều kim đồng hồ)
             let azDeg = Math.atan2(dy, dx) * (180.0 / Math.PI);
             if (azDeg < 0) azDeg += 360.0;
-            const dDeg = Math.floor(azDeg);
-            const dMin = Math.floor((azDeg - dDeg) * 60);
-            const dSec = Math.round(((azDeg - dDeg) * 60 - dMin) * 60);
+            // Làm tròn trên tổng số giây rồi mới tách (có nhớ) — như formatAngleDMS: 45°59'59.7" → 46°00'00".
+            const azSecTotal = Math.round(azDeg * 3600) % (360 * 3600);
+            const dDeg = Math.floor(azSecTotal / 3600);
+            const dMin = Math.floor((azSecTotal % 3600) / 60);
+            const dSec = azSecTotal % 60;
 
             edges.push({
                 from: cur.name,
@@ -29336,6 +29375,11 @@ const appCadTool = {
         if (allShapes.length === 0) {
             showToast("⚠️ Chưa có cấu trúc hoặc mốc ranh nào để xuất bản vẽ!", true);
             return;
+        }
+        // Cảnh báo (không chặn) khối có ranh tự cắt: diện tích trong bảng / bản vẽ xuất ra sẽ sai.
+        const selfX = typeof this.selfIntersectionReport === 'function' ? this.selfIntersectionReport(allShapes) : [];
+        if (selfX.length) {
+            showToast(`⚠️ ${selfX.length} khối có ranh tự cắt, diện tích không đúng: ${selfX.slice(0, 3).map(o => `"${o.name}" (${o.warning})`).join('; ')}${selfX.length > 3 ? '…' : ''}`, true);
         }
 
         const modal = document.getElementById('modalCadExportConfig');

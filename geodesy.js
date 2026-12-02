@@ -339,32 +339,33 @@ VN_PROVINCES.push(...VN_PROVINCES_2025);
 /**
  * Định dạng tọa độ Lat / Long theo 3 kiểu hiển thị
  * @param {number} val 
- * @param {number} type 0: dd.dddddd°, 1: dd° mm.mmmm', 2: dd° mm' ss.ss"
+ * @param {number} type 0: dd.dddddddd° (8 số lẻ ≈ 1 mm), 1: dd° mm.mmmmmm' (6 số lẻ), 2: dd° mm' ss.ssss" (4 số lẻ ≈ 3 mm)
+ * Làm tròn trên TỔNG số phút/giây rồi mới tách độ-phút-giây (có nhớ) → không bao giờ ra 60.0000' hay 60.0000".
  */
 function formatLatLong(val, type = 0) {
-    if (isNaN(val) || val === null || val === undefined) return "";
+    if (val === null || val === undefined || isNaN(val)) return "";
     const sign = val < 0 ? "-" : "";
     const absVal = Math.abs(val);
 
-    if (type === 0) {
-        return sign + absVal.toFixed(6) + "°";
-    }
-
-    const deg = Math.floor(absVal);
-    const remainder = absVal - deg;
-
     if (type === 1) {
-        const min = remainder * 60.0;
-        return `${sign}${deg}° ${min.toFixed(4)}'`;
+        const U = 1e6;                                   // đơn vị: 1e-6 phút
+        const total = Math.round(absVal * 60 * U);
+        const deg = Math.floor(total / (60 * U));
+        const min = (total - deg * 60 * U) / U;
+        return `${sign}${deg}° ${min.toFixed(6)}'`;
     }
 
     if (type === 2) {
-        const min = Math.floor(remainder * 60.0);
-        const sec = (remainder * 60.0 - min) * 60.0;
-        return `${sign}${deg}° ${min}' ${sec.toFixed(2)}"`;
+        const U = 1e4;                                   // đơn vị: 1e-4 giây
+        const total = Math.round(absVal * 3600 * U);
+        const deg = Math.floor(total / (3600 * U));
+        const rest = total - deg * 3600 * U;
+        const min = Math.floor(rest / (60 * U));
+        const sec = (rest - min * 60 * U) / U;
+        return `${sign}${deg}° ${min}' ${sec.toFixed(4)}"`;
     }
 
-    return sign + absVal.toFixed(6) + "°";
+    return sign + absVal.toFixed(8) + "°";
 }
 
 /**
@@ -678,9 +679,11 @@ function calculateDistanceAndAzimuth(x1, y1, x2, y2) {
     let rad = Math.atan2(dY, dX);
     if (rad < 0) rad += 2 * Math.PI;
     const degTotal = rad * (180.0 / Math.PI);
-    const dDeg = Math.floor(degTotal);
-    const dMin = Math.floor((degTotal - dDeg) * 60.0);
-    const dSec = ((degTotal - dDeg) * 60.0 - dMin) * 60.0;
+    // Làm tròn trên tổng số 0.1" rồi tách (có nhớ): 45°59'59.97" → 46°00'00.0", không ra 59'60.0".
+    const tenths = Math.round(degTotal * 36000) % (360 * 36000);
+    const dDeg = Math.floor(tenths / 36000);
+    const dMin = Math.floor((tenths % 36000) / 600);
+    const dSec = (tenths % 600) / 10;
 
     let quarter = "";
     if (degTotal >= 0 && degTotal < 90) quarter = "Góc phần tư I (Đông - Bắc)";
@@ -786,35 +789,53 @@ function validateVn2kCoordinates(x, y) {
 }
 
 /**
- * Kiểm tra 2 đoạn thẳng AB và CD có cắt chéo nhau không (Cross Product Ray Test)
+ * Kiểm tra 2 đoạn thẳng AB và CD có cắt nhau không: cắt chéo thật, HOẶC chạm / chồng thẳng hàng
+ * (hướng = 0 và điểm nằm trên đoạn kia). Bản cũ dùng so sánh `>` nghiêm ngặt nên bỏ sót cạnh chồng, đỉnh chạm cạnh.
  */
 function doLineSegmentsIntersect(p1, p2, p3, p4) {
-    const ccw = (a, b, c) => (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x);
-    const isSamePoint = (a, b) => Math.abs(a.x - b.x) < 1e-7 && Math.abs(a.y - b.y) < 1e-7;
-    if (isSamePoint(p1, p3) || isSamePoint(p1, p4) || isSamePoint(p2, p3) || isSamePoint(p2, p4)) {
-        return false;
-    }
-    return (ccw(p1, p3, p4) !== ccw(p2, p3, p4)) && (ccw(p1, p2, p3) !== ccw(p1, p2, p4));
+    const orient = (a, b, c) => {
+        const v = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        const tol = 1e-9 * Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - a.x, c.y - a.y);
+        return Math.abs(v) <= tol ? 0 : (v > 0 ? 1 : -1);
+    };
+    const onSeg = (a, b, c) => c.x >= Math.min(a.x, b.x) - 1e-9 && c.x <= Math.max(a.x, b.x) + 1e-9 &&
+        c.y >= Math.min(a.y, b.y) - 1e-9 && c.y <= Math.max(a.y, b.y) + 1e-9;
+    const o1 = orient(p1, p2, p3), o2 = orient(p1, p2, p4), o3 = orient(p3, p4, p1), o4 = orient(p3, p4, p2);
+    if (o1 !== o2 && o3 !== o4) return true;
+    return (o1 === 0 && onSeg(p1, p2, p3)) || (o2 === 0 && onSeg(p1, p2, p4)) ||
+        (o3 === 0 && onSeg(p3, p4, p1)) || (o4 === 0 && onSeg(p3, p4, p2));
 }
 
 /**
- * Kiểm tra đa giác có bị tự cắt chéo (self-intersecting polygon) không
+ * Kiểm tra đa giác có bị tự cắt (cắt chéo, chạm hoặc chồng thẳng hàng) không.
+ * Bỏ đỉnh trùng liên tiếp và đỉnh cuối trùng đỉnh đầu (vòng khép kín kiểu GIS) trước khi xét; số thứ tự
+ * cạnh trong cảnh báo theo đỉnh gốc người dùng nhập.
  */
 function checkPolygonSelfIntersection(vertices) {
     if (!vertices || vertices.length < 4) return Ok({ hasSelfIntersection: false });
-    const n = vertices.length;
+    const xy = v => ({ x: Number(v.x ?? v.lng ?? v.X), y: Number(v.y ?? v.lat ?? v.Y) });
+    const same = (a, b) => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
+    const pts = [], orig = [];
+    vertices.forEach((v, k) => {
+        const p = xy(v);
+        if (pts.length && same(pts[pts.length - 1], p)) return;
+        pts.push(p); orig.push(k);
+    });
+    while (pts.length > 1 && same(pts[0], pts[pts.length - 1])) { pts.pop(); orig.pop(); }
+    const n = pts.length;
+    if (n < 4) return Ok({ hasSelfIntersection: false });
     for (let i = 0; i < n; i++) {
-        const p1 = { x: vertices[i].x ?? vertices[i].lng ?? vertices[i].X, y: vertices[i].y ?? vertices[i].lat ?? vertices[i].Y };
-        const p2 = { x: vertices[(i + 1) % n].x ?? vertices[(i + 1) % n].lng ?? vertices[(i + 1) % n].X, y: vertices[(i + 1) % n].y ?? vertices[(i + 1) % n].lat ?? vertices[(i + 1) % n].Y };
+        const p1 = pts[i], p2 = pts[(i + 1) % n];
         for (let j = i + 2; j < n; j++) {
             if (i === 0 && j === n - 1) continue; // Cạnh liền kề chia sẻ đỉnh đầu-cuối
-            const p3 = { x: vertices[j].x ?? vertices[j].lng ?? vertices[j].X, y: vertices[j].y ?? vertices[j].lat ?? vertices[j].Y };
-            const p4 = { x: vertices[(j + 1) % n].x ?? vertices[(j + 1) % n].lng ?? vertices[(j + 1) % n].X, y: vertices[(j + 1) % n].y ?? vertices[(j + 1) % n].lat ?? vertices[(j + 1) % n].Y };
+            const p3 = pts[j], p4 = pts[(j + 1) % n];
             if (doLineSegmentsIntersect(p1, p2, p3, p4)) {
+                const a1 = orig[i] + 1, a2 = orig[(i + 1) % n] + 1, b1 = orig[j] + 1, b2 = orig[(j + 1) % n] + 1;
                 return Ok({
                     hasSelfIntersection: true,
-                    intersectingSegments: [i, j],
-                    warning: `⚠️ Cạnh [${i + 1}-${((i + 1) % n) + 1}] và cạnh [${j + 1}-${((j + 1) % n) + 1}] tự cắt chéo nhau!`
+                    intersectingSegments: [orig[i], orig[j]],
+                    edgeLabels: [`${a1}-${a2}`, `${b1}-${b2}`],
+                    warning: `⚠️ Cạnh [${a1}-${a2}] và cạnh [${b1}-${b2}] tự cắt chéo nhau!`
                 });
             }
         }
