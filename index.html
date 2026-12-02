@@ -2304,7 +2304,7 @@
               <button type="button" class="cad-tab-btn" id="cadTabLayers" onclick="appCadTool.switchToolTab('layers')"
                 title="Trợ vẽ & Bắt điểm: OSNAP nam châm [F3], Dóng mở rộng, Khóa vuông góc ORTHO [F8], Bắt line [B], Thước DYN"><span class="cad-tab-icon">🧲</span><span class="cad-tab-text"> Snap</span></button>
               <button type="button" class="cad-tab-btn" id="cadTabLayersManager" onclick="appCadTool.openLayerManagerModal()"
-                title="Quản lý Lớp (Layer) chuẩn Thông tư 25/2014/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc"><span class="cad-tab-icon">📑</span><span class="cad-tab-text"> Lớp</span></button>
+                title="Quản lý Lớp (Layer) chuẩn Thông tư 26/2024/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc"><span class="cad-tab-icon">📑</span><span class="cad-tab-text"> Lớp</span></button>
               <button type="button" class="cad-tab-btn" id="cadTabData" onclick="appCadTool.switchToolTab('data')"
                 title="Quản lý dự án: Dự án mới, Nạp mốc, Quản lý khối, Nhập/Xuất DWG, PDF, Excel"><span class="cad-tab-icon">📁</span><span class="cad-tab-text"> File</span></button>
             </div>
@@ -2348,10 +2348,10 @@
 
           <!-- TAB 1: CÔNG CỤ VẼ HÌNH HỌC (DRAW) -->
           <div id="cadPanelDraw" class="cad-actions-row cad-collapsible-row active">
-            <!-- Pill chọn lớp vẽ hiện hành (Chuẩn Thông tư 25) -->
+            <!-- Pill chọn lớp vẽ hiện hành (Chuẩn Thông tư 26/2024) -->
             <div id="cadCurrentLayerPill" class="cad-proj-pill" onclick="appCadTool.openLayerManagerModal()"
               style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; font-weight: 700;"
-              title="Lớp vẽ hiện hành (Chuẩn TT 25/2014/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp">
+              title="Lớp vẽ hiện hành (Chuẩn TT 26/2024/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp">
               📑 <span id="cadCurrentLayerName" style="max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle;">Ranh thửa đất</span> ▾
             </div>
             <button id="btnCadModePoly" class="cad-btn active" onclick="appCadTool.setMode('polygon')"
@@ -4224,8 +4224,8 @@
             <div style="font-size: 12px; line-height: 1.6; color: #d6d3d1;">
               <div>• <b>Quyết định số 05/2007/QĐ-BTNMT:</b> Ngày 27/02/2007 của Bộ trưởng Bộ Tài nguyên và Môi trường về
                 việc ban hành sử dụng hệ quy chiếu và hệ tọa độ quốc gia VN-2000.</div>
-              <div>• <b>Thông tư số 25/2014/TT-BTNMT:</b> Ngày 19/05/2014 của Bộ Tài nguyên và Môi trường quy định về
-                bản đồ địa chính.</div>
+              <div>• <b>Thông tư số 26/2024/TT-BTNMT:</b> Ngày 26/11/2024 của Bộ Tài nguyên và Môi trường quy định kỹ thuật về
+                đo đạc lập bản đồ địa chính (hiệu lực từ 15/01/2025, thay Thông tư 25/2014/TT-BTNMT).</div>
               <div>• <b>Quy định kinh tuyến trục:</b> Ban hành bảng kinh tuyến trục cho 63 tỉnh/thành phố trực thuộc
                 Trung ương áp dụng trong đo vẽ bản đồ địa chính và đo đạc công trình.</div>
             </div>
@@ -7177,7 +7177,7 @@
             <div>
               <label style="font-size: 11px; color: #a8a29e; font-weight: 600; display: block; margin-bottom: 3px;">Tỉ lệ xuất bản đồ:</label>
               <select id="cadExportScale" class="app-select" style="height: 36px; font-size: 12.5px; font-weight: 700; width: 100%; border-radius: 6px; color: #93cc9c;" onchange="appCadTool.onExportSettingChange()" aria-label="Cad export scale">
-                <option value="auto" selected>⚡ Tự động tối ưu (To, rõ &amp; đẹp nhất)</option>
+                <option value="auto" selected>⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)</option>
                 <option value="50">1:50 (Thửa rất nhỏ, chi tiết)</option>
                 <option value="100">1:100 (Thửa nhỏ, chi tiết cao)</option>
                 <option value="200">1:200 (Thửa nhỏ, đô thị)</option>
@@ -7611,11 +7611,11 @@
     </div>
   </div>
 
-  <!-- ================= MODAL QUẢN LÝ LỚP (LAYER) CHUẨN THÔNG TƯ 25/2014/TT-BTNMT ================= -->
+  <!-- ================= MODAL QUẢN LÝ LỚP (LAYER) CHUẨN THÔNG TƯ 26/2024/TT-BTNMT ================= -->
   <div id="modalCadLayers" class="modal-overlay">
     <div class="modal-box" style="max-width: 540px; max-height: calc(var(--ui-avail-h) * 0.85); display: flex; flex-direction: column;">
       <div class="modal-title" style="flex: none;">
-        <span style="color: #93cc9c;">📑 Quản Lý Lớp (Layer) Chuẩn TT 25/2014/TT-BTNMT</span>
+        <span style="color: #93cc9c;">📑 Quản Lý Lớp (Layer) Chuẩn TT 26/2024/TT-BTNMT</span>
         <button class="btn-modal-close" onclick="appCadTool.closeLayerManagerModal()">✕</button>
       </div>
       <div style="font-size: 12px; color: #a8a29e; margin-bottom: 8px; flex: none;">

@@ -179,27 +179,82 @@ const GisIO = {
         const creator = escapeXml(options.creator || 'VN2000-PWA');
         let gpx = '<?xml version="1.0" encoding="UTF-8"?>\n';
         gpx += '<gpx version="1.1" creator="' + creator + '" xmlns="http://www.topografix.com/GPX/1/1">\n';
-        (features || []).forEach(f => {
-            if (f.kind === 'point') {
-                flatRings(f).forEach(p => {
-                    gpx += `  <wpt lat="${p.lat}" lon="${p.lng}">\n`;
-                    if (p.h) gpx += `    <ele>${p.h}</ele>\n`;
-                    gpx += `    <name>${escapeXml(f.name || '')}</name>\n`;
-                    if (f.note) gpx += `    <desc>${escapeXml(f.note)}</desc>\n`;
-                    gpx += '  </wpt>\n';
-                });
-            } else {
-                gpx += `  <trk>\n    <name>${escapeXml(f.name || '')}</name>\n    <trkseg>\n`;
-                flatRings(f).forEach(p => {
+        // Lược đồ GPX 1.1 (gpxType) là xsd:sequence metadata → wpt → rte → trk: ghi TOÀN BỘ wpt trước, rồi mới tới trk
+        const list = features || [];
+        list.filter(f => f.kind === 'point').forEach(f => {
+            flatRings(f).forEach(p => {
+                gpx += `  <wpt lat="${p.lat}" lon="${p.lng}">\n`;
+                if (p.h) gpx += `    <ele>${p.h}</ele>\n`;
+                gpx += `    <name>${escapeXml(f.name || '')}</name>\n`;
+                if (f.note) gpx += `    <desc>${escapeXml(f.note)}</desc>\n`;
+                gpx += '  </wpt>\n';
+            });
+        });
+        list.filter(f => f.kind !== 'point').forEach(f => {
+            gpx += `  <trk>\n    <name>${escapeXml(f.name || '')}</name>\n`;
+            // Ranh thửa: mỗi vòng một trkseg và khép kín (điểm cuối = điểm đầu)
+            (f.rings || []).forEach(ring => {
+                const pts = (ring || []).slice();
+                if (f.kind === 'polygon' && pts.length > 2 && !samePos(pts[0], pts[pts.length - 1])) pts.push(pts[0]);
+                gpx += '    <trkseg>\n';
+                pts.forEach(p => {
                     gpx += `      <trkpt lat="${p.lat}" lon="${p.lng}">\n`;
                     if (p.h) gpx += `        <ele>${p.h}</ele>\n`;
                     gpx += '      </trkpt>\n';
                 });
-                gpx += '    </trkseg>\n  </trk>\n';
-            }
+                gpx += '    </trkseg>\n';
+            });
+            gpx += '  </trk>\n';
         });
         gpx += '</gpx>\n';
         return gpx;
+    },
+
+    // KML 2.2: điểm → Point, tuyến → LineString, ranh → Polygon (vòng khép, vòng ngoài + lỗ). Mọi chữ qua escapeXml.
+    toKmlText(features, options = {}) {
+        let kml = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n';
+        kml += `<name>${escapeXml(options.name || 'VN2000-PWA')}</name>\n`;
+        kml += '<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\n';
+        kml += '<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle></Style>\n';
+        kml += '<Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>\n';
+        kml += this.toKmlPlacemarks(features);
+        kml += '</Document>\n</kml>\n';
+        return kml;
+    },
+
+    toKmlPlacemarks(features, options = {}) {
+        const c = p => `${round(p.lng, 8)},${round(p.lat, 8)},${round(p.h || 0, 3)}`;
+        let out = '';
+        (features || []).forEach(f => {
+            const name = escapeXml(f.name || '');
+            const desc = f.description != null ? f.description : f.note;
+            const head = `<Placemark>\n<name>${name}</name>\n` + (desc ? `<description>${escapeXml(desc)}</description>\n` : '');
+            if (f.kind === 'point') {
+                flatRings(f).forEach(p => {
+                    out += head + `<styleUrl>${options.pointStyle || '#pointStyle'}</styleUrl>\n<Point><coordinates>${c(p)}</coordinates></Point>\n</Placemark>\n`;
+                });
+                return;
+            }
+            const rings = (f.rings || []).filter(r => r && r.length);
+            if (!rings.length) return;
+            if (f.kind === 'polygon') {
+                const lr = ring => {
+                    const pts = ring.slice();
+                    if (!samePos(pts[0], pts[pts.length - 1])) pts.push(pts[0]);
+                    return `<LinearRing><coordinates>${pts.map(c).join(' ')}</coordinates></LinearRing>`;
+                };
+                out += head + `<styleUrl>${options.polyStyle || '#polyStyle'}</styleUrl>\n<Polygon><altitudeMode>clampToGround</altitudeMode>`
+                    + `<outerBoundaryIs>${lr(rings[0])}</outerBoundaryIs>`
+                    + rings.slice(1).map(r => `<innerBoundaryIs>${lr(r)}</innerBoundaryIs>`).join('')
+                    + '</Polygon>\n</Placemark>\n';
+                return;
+            }
+            const ls = ring => `<LineString><altitudeMode>clampToGround</altitudeMode><coordinates>${ring.map(c).join(' ')}</coordinates></LineString>`;
+            out += head + `<styleUrl>${options.lineStyle || '#lineStyle'}</styleUrl>\n`
+                + (rings.length > 1 ? `<MultiGeometry>${rings.map(ls).join('')}</MultiGeometry>` : ls(rings[0]))
+                + '\n</Placemark>\n';
+        });
+        return out;
     },
 
     toGeoJsonText(features, options = {}) {
@@ -220,9 +275,11 @@ const GisIO = {
                 }));
                 return;
             }
-            const ringCoords = (f.rings || []).map(ring => {
+            const ringCoords = (f.rings || []).map((ring, ri) => {
                 const pts = ring.map(p => [p.lng, p.lat, p.h || 0]);
                 if (f.kind === 'polygon' && pts.length && !sameXY(pts[0], pts[pts.length - 1])) pts.push(pts[0].slice());
+                // RFC 7946 §3.1.6: vòng ngoài ngược chiều kim đồng hồ (diện tích có dấu > 0), lỗ cùng chiều kim đồng hồ
+                if (f.kind === 'polygon' && pts.length >= 4 && ((ri === 0) !== (signedRingArea(pts) > 0))) pts.reverse();
                 return pts;
             });
             out.features.push({
@@ -245,6 +302,16 @@ function ringPointCount(rings) { return (rings || []).reduce((s, r) => s + ((r |
 function flatRings(f) { return (f && f.rings || []).reduce((all, r) => all.concat(r || []), []); }
 function isNum(v) { return v !== undefined && v !== null && v !== '' && isFinite(parseFloat(v)); }
 function sameXY(a, b) { return a[0] === b[0] && a[1] === b[1]; }
+function samePos(a, b) { return !!a && !!b && Number(a.lng) === Number(b.lng) && Number(a.lat) === Number(b.lat); }
+/** Diện tích có dấu (shoelace) của vòng [[x, y], …]: > 0 khi ngược chiều kim đồng hồ. */
+function signedRingArea(pts) {
+    let a = 0;
+    for (let i = 0, n = pts.length; i < n; i++) {
+        const p = pts[i], q = pts[(i + 1) % n];
+        a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a / 2;
+}
 function pos(lng, lat, h) { return { lng: Number(lng), lat: Number(lat), h: Number.isFinite(h) ? h : 0 }; }
 function pointFeature(h, lng, lat, name, note) {
     return { kind: 'point', name: name || 'Point', note: note || '', crs: 'wgs84', rings: [[pos(lng, lat, h)]] };
@@ -479,6 +546,12 @@ function geometryToWkt(f, precision, order) {
         return c.join(' ');
     };
     const list = (ring) => (ring || []).map(pt).join(', ');
+    // Vòng POLYGON phải khép (đỉnh cuối = đỉnh đầu) — GEOS / shapely / PostGIS từ chối vòng mở
+    const closed = (ring) => {
+        const r = (ring || []).slice();
+        if (r.length > 2 && pt(r[0]) !== pt(r[r.length - 1])) r.push(r[0]);
+        return list(r);
+    };
     if (f.kind === 'point') {
         const pts = flatRings(f);
         return pts.length > 1
@@ -486,7 +559,7 @@ function geometryToWkt(f, precision, order) {
             : 'POINT (' + (pt(pts[0] || pos(0, 0, 0))) + ')';
     }
     if (f.kind === 'polygon') {
-        return 'POLYGON ((' + (f.rings || []).map(list).join('), (') + '))';
+        return 'POLYGON ((' + (f.rings || []).map(closed).join('), (') + '))';
     }
     return (f.rings || []).length > 1
         ? 'MULTILINESTRING ((' + (f.rings || []).map(list).join('), (') + '))'
