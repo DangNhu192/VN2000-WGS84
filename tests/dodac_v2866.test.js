@@ -489,3 +489,67 @@ test('ĐĐ8: la bàn Android chỉ dùng deviceorientationabsolute khi có; alph
     listeners.deviceorientationabsolute[0]({ type: 'deviceorientation', alpha: 10, absolute: false });
     assert.equal(holder.compassHeading, 270);
 });
+
+// ---------------------------------------------------------------- ĐĐ13
+test('ĐĐ13: parseCoordinateNumber đọc số kiểu Việt Nam như parseNum của Đổi KTT/Múi', () => {
+    const cases = {
+        '1.191.842,445': 1191842.445,   // cũ: 1.191
+        '1191842,445': 1191842.445,
+        '1,191,842.445': 1191842.445,
+        '1.191.842': 1191842,
+        '1 191 842,445': 1191842.445,   // khoảng trắng ngăn nghìn (cũ: hiểu là độ-phút-giây)
+        '603.699,135': 603699.135,
+        '603.699': 603.699,             // MỘT nhóm chấm là dấu thập phân
+        '10.776': 10.776, '10,776': 10.776,
+        '10.5°N': 10.5,                 // cũ: 0
+        'N 10 30 15': 10 + 30 / 60 + 15 / 3600, // cũ: 0
+        '106°42\'00"Đ': 106.7, 'Bắc 21.0285': 21.0285, '10.5 S': -10.5, 'W 106.7': -106.7,
+        '10°46\'33,6"': 10.776, '105Đ45': 105.75, '-10 30 0': -10.5,
+        'abc': 0, '': 0, '10 75': 0
+    };
+    for (const [str, want] of Object.entries(cases)) {
+        assert.ok(Math.abs(g.parseCoordinateNumber(str) - want) < 1e-9, `${str} → ${g.parseCoordinateNumber(str)} (cần ${want})`);
+    }
+    // Cùng kết quả với parseNum của vn2000-rezone.js ở các mẫu chung
+    for (const t of ['1.191.900,123', '1191900,5', '603800.456']) assert.equal(g.parseCoordinateNumber(t), rz.parseNum(t));
+});
+
+function transformSandbox(vals) {
+    const els = {};
+    const mk = v => ({ value: v === undefined ? '' : v, innerText: '', style: {}, scrollIntoView() {} });
+    Object.entries(vals).forEach(([k, v]) => { els[k] = mk(v); });
+    const toasts = [];
+    const AppState = { kttVal: 105.75, muiVal: 3, scaleFactor: 0.9999, formatType: 0 };
+    const tf = sandboxObj('appTransform', ['wgsToVn2000', 'vn2000ToWgs'], {
+        AppState, document: { getElementById: id => els[id] || (els[id] = mk('')) },
+        showToast: m => toasts.push(m), appTransform: { updateConvertedResultBox() {} }
+    });
+    return { tf, els, toasts, AppState };
+}
+
+test('ĐĐ13: VN-2000 → WGS-84 đọc "1.191.842,445" đúng; ngoài miền thì báo lỗi rõ, không đổi', () => {
+    let s = transformSandbox({ txtVn2kX: '1.191.842,445', txtVn2kY: '603.699,135', txtSavePointName: 'A' });
+    s.tf.vn2000ToWgs();
+    assert.ok(Math.abs(s.AppState.lastConvertedPoint.lat - 10.776) < 1e-7, `lat=${s.AppState.lastConvertedPoint && s.AppState.lastConvertedPoint.lat}`);
+    assert.ok(Math.abs(s.AppState.lastConvertedPoint.lng - 106.7) < 1e-7);
+    // X đọc ra 1191.842 (dấu chấm thập phân) → ngoài miền → chặn với thông báo rõ
+    s = transformSandbox({ txtVn2kX: '1191.842', txtVn2kY: '603699.135', txtSavePointName: 'A' });
+    s.tf.vn2000ToWgs();
+    assert.equal(s.AppState.lastConvertedPoint, undefined, 'không đổi');
+    assert.ok(s.toasts.some(t => /Tọa độ VN-2000 ngoài miền hợp lệ: X = 1191\.842/.test(t)), s.toasts.join(' | '));
+});
+
+test('ĐĐ13: WGS-84 → VN-2000 đọc "10.5°N"/"N 10 30 15"; ngoài Việt Nam (gồm cả kiểm tra Hoàng Sa, Trường Sa) báo lỗi rõ', () => {
+    let s = transformSandbox({ txtWgsLat: 'N 10 46 33,6', txtWgsLng: '106.7°E', txtSavePointName: 'B' });
+    s.tf.wgsToVn2000();
+    assert.equal(s.els.txtVn2kX.value, '1191842.445');
+    assert.equal(s.els.txtVn2kY.value, '603699.135');
+    s = transformSandbox({ txtWgsLat: '1.5', txtWgsLng: '106.7', txtSavePointName: 'B' });
+    s.tf.wgsToVn2000();
+    assert.equal(s.AppState.lastConvertedPoint, undefined);
+    assert.ok(s.toasts.some(t => /Tọa độ WGS-84 ngoài miền hợp lệ/.test(t)));
+    // Trường Sa (8.65°B, 111.92°Đ) và Hoàng Sa (16.5°B, 112°Đ) thuộc Việt Nam — không bị coi là ngoài miền
+    assert.equal(g.validateWgsCoordinates(8.65, 111.92).val.isInsideVietnam, true);
+    assert.equal(g.validateWgsCoordinates(16.5, 112.0).val.isInsideVietnam, true);
+    assert.equal(g.validateWgsCoordinates(48.8566, 2.3522).val.isInsideVietnam, false);
+});

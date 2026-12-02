@@ -3369,6 +3369,15 @@ const appTransform = {
             showToast("🔄 Đã tự động đảo đúng vị trí Vĩ độ (B) và Kinh độ (L)!", true);
         }
 
+        // Kiểm tra miền giá trị: số đọc sai (vd. "10.5°N" trước đây ra 0) hoặc ngoài Việt Nam → báo lỗi rõ, không đổi.
+        if (typeof validateWgsCoordinates === 'function') {
+            const vw = validateWgsCoordinates(lat, lng);
+            if (!vw.ok || !vw.val.isInsideVietnam) {
+                showToast(`⛔ Tọa độ WGS-84 ngoài miền hợp lệ: B = ${lat}, L = ${lng} — cần trong phạm vi Việt Nam (6°–24°B, 102°–118°Đ). Kiểm tra lại số đã nhập.`, true);
+                return;
+            }
+        }
+
         // Cảnh báo nếu kinh độ lệch xa kinh tuyến trục
         const cmUsed = typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(AppState.kttVal, AppState.muiVal) : AppState.kttVal;
         if (Math.abs(lng - cmUsed) > (AppState.muiVal === 6 ? 3.5 : 2.5)) {
@@ -3434,6 +3443,15 @@ const appTransform = {
             document.getElementById('txtVn2kX').value = x.toFixed(3);
             document.getElementById('txtVn2kY').value = y.toFixed(3);
             showToast("🔄 Đã tự động đảo đúng vị trí X (Bắc ~ 7 số) và Y (Đông ~ 6 số)!", true);
+        }
+
+        // Kiểm tra miền giá trị VN-2000: "1.191.842,445" trước đây đọc thành 1.191 rồi vẫn đổi ra lat ≈ 0° mà không báo.
+        if (typeof validateVn2kCoordinates === 'function') {
+            const vv = validateVn2kCoordinates(x, y);
+            if (!vv.ok || !vv.val.isNormalVnRange) {
+                showToast(`⛔ Tọa độ VN-2000 ngoài miền hợp lệ: X = ${x}, Y = ${y} — cần X (Bắc) 500 000–3 000 000 m, Y (Đông) 100 000–900 000 m. Kiểm tra dấu chấm/phẩy ngăn nghìn và thứ tự X, Y.`, true);
+                return;
+            }
         }
 
         try {

@@ -369,35 +369,60 @@ function formatLatLong(val, type = 0) {
 }
 
 /**
- * Parse chuỗi tọa độ (hỗ trợ cả thập phân, độ-phút-giây, dấu phẩy, v.v.)
+ * Đọc MỘT số kiểu Việt Nam / quốc tế (cùng cách đọc với parseNum của vn2000-rezone.js, mở rộng):
+ *   "1.191.842,445" → 1191842.445 (chấm ngăn nghìn, phẩy thập phân) · "1.191.842" → 1191842
+ *   "1191842,445" / "10,776" → phẩy thập phân · "1,191,842.445" → phẩy ngăn nghìn, chấm thập phân
+ *   "603.699" / "10.776" → chấm thập phân (MỘT nhóm chấm không coi là ngăn nghìn).
+ * @returns {number} NaN khi không phải số.
+ */
+function parseLocaleNumber(token) {
+    let t = String(token === undefined || token === null ? '' : token).trim();
+    let neg = false;
+    if (/^[+-]/.test(t)) { neg = t[0] === '-'; t = t.slice(1); }
+    if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^\d{1,3}(\.\d{3}){2,}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t) || /^\d{1,3}(,\d{3}){2,}$/.test(t)) t = t.replace(/,/g, '');
+    else if (/^\d*,\d+$/.test(t)) t = t.replace(',', '.');
+    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(t)) return NaN;
+    return (neg ? -1 : 1) * Number(t);
+}
+
+/**
+ * Parse chuỗi tọa độ: số thập phân (kiểu VN "1.191.842,445" hoặc quốc tế), độ-phút / độ-phút-giây,
+ * ký hiệu bán cầu ở đầu hoặc cuối (N/S/E/W, B/Đ, Bắc/Nam/Đông/Tây: S, W, Nam, Tây → âm),
+ * số có khoảng trắng ngăn nghìn ("1 191 842,445").
+ * @returns {number} 0 khi không đọc được (giữ quy ước cũ của các nơi gọi).
  */
 function parseCoordinateNumber(str) {
-    if (!str) return 0;
+    if (str === null || str === undefined) return 0;
     let s = String(str).trim();
-    // Thay thế ký tự đặc biệt
-    s = s.replace(/°|'|"|″|′/g, " ").replace(/\s+/g, " ").trim();
-    const parts = s.split(" ");
-    if (parts.length === 1) {
-        const clean = parts[0].replace(/,/g, ".");
-        const val = parseFloat(clean);
-        return isNaN(val) ? 0 : val;
-    } else if (parts.length === 2) {
-        // Deg Min
-        const d = parseFloat(parts[0].replace(/,/g, "."));
-        const m = parseFloat(parts[1].replace(/,/g, "."));
-        if (isNaN(d) || isNaN(m)) return 0;
-        const sign = d < 0 ? -1 : 1;
-        return sign * (Math.abs(d) + m / 60.0);
-    } else if (parts.length >= 3) {
-        // Deg Min Sec
-        const d = parseFloat(parts[0].replace(/,/g, "."));
-        const m = parseFloat(parts[1].replace(/,/g, "."));
-        const sec = parseFloat(parts[2].replace(/,/g, "."));
-        if (isNaN(d) || isNaN(m) || isNaN(sec)) return 0;
-        const sign = d < 0 ? -1 : 1;
-        return sign * (Math.abs(d) + m / 60.0 + sec / 3600.0);
+    if (!s) return 0;
+    let sign = 1;
+    const hemi = { n: 1, b: 1, 'bắc': 1, e: 1, 'đ': 1, 'đông': 1, s: -1, nam: -1, w: -1, 'tây': -1 };
+    const lead = s.match(/^(bắc|nam|đông|tây|[nsewbđ])\.?(?=[\s\d+\-.]|$)/i);
+    if (lead && hemi[lead[1].toLowerCase()]) { sign = hemi[lead[1].toLowerCase()]; s = s.slice(lead[0].length).trim(); }
+    const tail = s.match(/(^|[^a-zà-ỹ])(bắc|nam|đông|tây|[nsewbđ])\.?$/i);
+    if (tail && hemi[tail[2].toLowerCase()]) { sign *= hemi[tail[2].toLowerCase()]; s = s.slice(0, s.length - tail[0].length + tail[1].length).trim(); }
+    s = s.replace(/(\d)\s*[dĐđoO](?=\s*\d)/g, "$1 ");     // 105Đ45, 10d46 (gõ thay ký hiệu độ)
+    s = s.replace(/[°º˚'′’"″”]/g, " ").replace(/\s+/g, " ").trim();
+    let parts = s ? s.split(" ") : [];
+    // "1 191 842,445": khoảng trắng ngăn nghìn (nhóm sau đúng 3 chữ số, nhóm thứ hai ≥ 60 nên không thể là phút)
+    if (parts.length >= 2 && /^[+-]?\d{1,3}$/.test(parts[0]) && parts.slice(1).every((p, i, a) => /^\d{3}$/.test(p) || (i === a.length - 1 && /^\d{3}[.,]\d+$/.test(p))) && parseInt(parts[1], 10) >= 60) {
+        parts = [parts.join('')];
     }
-    return 0;
+    let val = NaN;
+    if (parts.length === 1) {
+        val = parseLocaleNumber(parts[0]);
+    } else if (parts.length === 2 || parts.length === 3) {
+        // Độ Phút [Giây]
+        const d = parseLocaleNumber(parts[0]);
+        const m = parseLocaleNumber(parts[1]);
+        const sec = parts.length === 3 ? parseLocaleNumber(parts[2]) : 0;
+        if ([d, m, sec].every(Number.isFinite) && m >= 0 && m < 60 && sec >= 0 && sec < 60) {
+            const sg = (d < 0 || Object.is(d, -0) || /^-/.test(parts[0])) ? -1 : 1;
+            val = sg * (Math.abs(d) + m / 60.0 + sec / 3600.0);
+        }
+    }
+    return Number.isFinite(val) ? sign * val : 0;
 }
 
 /**
@@ -759,13 +784,13 @@ function validateWgsCoordinates(lat, lng) {
     if (numLng < -180 || numLng > 180) {
         return Err(`Kinh độ vượt dải hợp lệ [-180, 180]: ${numLng}`);
     }
-    // Cảnh báo phạm vi lãnh thổ Việt Nam (8°N - 24°N, 102°E - 110°E)
-    const isInsideVietnam = (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0);
+    // Phạm vi lãnh thổ & vùng biển Việt Nam, gồm cả Hoàng Sa (~112°Đ) và Trường Sa (~117°Đ, ~6.5°B)
+    const isInsideVietnam = (numLat >= 6.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 118.0);
     return Ok({
         lat: numLat,
         lng: numLng,
         isInsideVietnam,
-        warning: isInsideVietnam ? null : "⚠️ Tọa độ nằm ngoài phạm vi lãnh thổ Việt Nam (8° - 24°B, 102° - 110°Đ)."
+        warning: isInsideVietnam ? null : "⚠️ Tọa độ nằm ngoài phạm vi Việt Nam (6° - 24°B, 102° - 118°Đ)."
     });
 }
 
@@ -960,6 +985,7 @@ if (typeof module !== 'undefined' && module.exports) {
         parseKttString,
         formatLatLong,
         parseCoordinateNumber,
+        parseLocaleNumber,
         convertWgsToVn2k,
         convertVn2kToWgs,
         convertVn2kToVn2k,
