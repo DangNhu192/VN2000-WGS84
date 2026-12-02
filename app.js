@@ -12093,7 +12093,7 @@ function doGet(e) {
         let shapes = [];
         try { shapes = appCadTool.shapesFromTaggedPoints(pts.map(p => Object.assign({}, p)), curProj) || []; } catch (e) { shapes = []; }
         if (!shapes.length) return null;
-        shapes.forEach(sh => { sh.selected = true; });
+        shapes.forEach((sh, i) => { sh.selected = true; if (!sh.symbol) sh.symbol = cadParcelNumber(sh, i); });
         const paperKey = String(o.paperSize || 'A4-L').replace(/-L$/, '');
         const dims = EXPORT_PAPER_DIMS[paperKey] || EXPORT_PAPER_DIMS.A4;
         const sv = parseInt(o.scaleVal, 10);
@@ -19773,6 +19773,23 @@ const appGis = {
 // Dãy tỷ lệ bản đồ địa chính / trích đo dùng cho chế độ tỷ lệ "Tự động" của bản in (PDF/PNG/SVG/DXF dùng chung)
 const CAD_STANDARD_SCALES = [200, 500, 1000, 2000, 5000, 10000, 25000, 50000];
 
+// Số thửa ghi trên bản vẽ (PDF/PNG/SVG/DXF): ký hiệu khối người dùng đặt; chưa đặt thì lấy số trong tên khối
+// ("Thửa 12" → "12", "Thửa đất số 7a" → "7a", "15" → "15"); không có số thửa mới dùng số thứ tự khối.
+function cadParcelNumber(shape, idx) {
+    const sym = (shape && shape.symbol != null) ? String(shape.symbol).trim() : '';
+    if (sym) return sym;
+    const name = String((shape && shape.name) || '').normalize('NFC').trim();
+    const m = name.match(/(?:^|[\s,;(\-–])th[ửưu]a(?:\s+(?:đất|dat))?\s*(?:số|so)?\s*[:#.]?\s*(\d+[a-z]?)(?=$|[\s,;)\-–\/])/i)
+        || name.match(/^(\d+[a-z]?)$/i);
+    return m ? m[1] : String((Number(idx) || 0) + 1);
+}
+
+// Diện tích thửa ghi trên bản vẽ: làm tròn 0.1 m² (TT 26/2024/TT-BTNMT); cộng nhỏ để 0.05 làm tròn lên đúng
+function cadArea01(a) {
+    const v = Number(a) || 0;
+    return (Math.round(v * 10 + (v >= 0 ? 1e-7 : -1e-7)) / 10).toFixed(1);
+}
+
 // ================= 10. BỘ CÔNG CỤ VẼ MẶT BẰNG CÔNG TRÌNH CAD MINI (NHÓM 3.5) =================
 // Tích hợp chuẩn thiết kế TCVN & kiểm soát chất lượng từ vn-autocad-skill
 const appCadTool = {
@@ -24348,7 +24365,7 @@ const appCadTool = {
                 id: s.id,
                 name: s.name,
                 shortName: s.shortName || `Thửa ${idx + 1}`,
-                symbol: s.symbol || String(idx + 1),
+                symbol: s.symbol || cadParcelNumber(s, idx),   // chưa đặt ký hiệu: số thửa trong tên ("Thửa 12" → 12)
                 mode: s.mode,
                 vertices: vertices,
                 stats: stats,
@@ -37493,7 +37510,7 @@ const appCadTool = {
                 const cX = cvCenter.x;
                 const cY = cvCenter.y;
 
-                const blockSymbol = shape.symbol ? shape.symbol : String(shapeIdx + 1);
+                const blockSymbol = cadParcelNumber(shape, shapeIdx);   // số thửa (ký hiệu khối hoặc số trong tên), không phải số thứ tự
                 if (showBlockInfo) {
                     ctx.font = `bold ${Math.round(3.2 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#0369a1';
@@ -37501,7 +37518,7 @@ const appCadTool = {
                     ctx.fillText(`[${blockSymbol}] ${shape.name}`, cX, cY - Math.round(3 * pxPerMm));
                     ctx.font = `bold ${Math.round(2.6 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#047857';
-                    ctx.fillText(`S = ${stats.areaFormatted} m² (${stats.haFormatted} ha)`, cX, cY + Math.round(1.5 * pxPerMm));
+                    ctx.fillText(`S = ${cadArea01(stats.area)} m² (${stats.haFormatted} ha)`, cX, cY + Math.round(1.5 * pxPerMm));
                     ctx.font = `${Math.round(2.0 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#475569';
                     ctx.fillText(`Chu vi P = ${stats.perimeterFormatted} m`, cX, cY + Math.round(5.5 * pxPerMm));
@@ -37882,7 +37899,7 @@ const appCadTool = {
                 ctx.fillText(l, pX + colW_px[0] + Math.round(1.5 * pxPerMm), baselineY + lIdx * lineH_px);
             });
 
-            ctx.fillText(isPoly ? area.toFixed(2) : '--', pX + colW_px[0] + colW_px[1] + Math.round(1.5 * pxPerMm), baselineY);
+            ctx.fillText(isPoly ? cadArea01(area) : '--', pX + colW_px[0] + colW_px[1] + Math.round(1.5 * pxPerMm), baselineY);   // 0.1 m² (TT 26/2024)
             ctx.fillText(pctStr, pX + colW_px[0] + colW_px[1] + colW_px[2] + Math.round(1.5 * pxPerMm), baselineY);
 
             // Vẽ vạch kẻ dọc phân chia các cột theo chiều cao thực tế của hàng
@@ -37906,7 +37923,9 @@ const appCadTool = {
         ctx.strokeRect(pX, curY, pW, sumRowH_px);
         ctx.fillStyle = '#0f172a';
         ctx.font = `bold ${Math.round(1.9 * pxPerMm)}px Arial`;
-        const totRow = ['--', 'TỔNG CỘNG', measuredTotalArea.toFixed(2), totalPctVal];
+        // Tổng = cộng các diện tích đã làm tròn 0.1 m² in trong bảng (cột cộng khớp từng dòng)
+        const printedTotalArea = selectedShapes.reduce((t, s) => t + (s.mode === 'polygon' ? Number(cadArea01(s.stats?.area || 0)) : 0), 0);
+        const totRow = ['--', 'TỔNG CỘNG', cadArea01(printedTotalArea), totalPctVal];
         let tx = pX;
         totRow.forEach((v, cIdx) => {
             ctx.fillText(v, tx + Math.round(1.5 * pxPerMm), curY + Math.round(3.6 * pxPerMm));

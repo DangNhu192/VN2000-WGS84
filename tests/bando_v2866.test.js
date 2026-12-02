@@ -295,3 +295,58 @@ test('BĐ6: nhãn chế độ Tự động không còn ghi "Chuẩn kỹ thuật
     assert.ok(html.includes('<option value="auto" selected>⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)</option>'));
     assert.ok(appJs.includes('"⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)": "⚡ Auto (cadastral scale series 1:200 – 1:10,000)"'), 'khóa dịch tiếng Anh đồng bộ');
 });
+
+// =====================================================================
+// 6. [BĐ5 một phần + ĐĐ15] Số thửa trên bản in/DXF lấy từ ký hiệu khối hoặc tên; diện tích bản in làm tròn 0.1 m²
+// =====================================================================
+function topFn(name) {
+    const i = appJs.indexOf('function ' + name + '(');
+    assert.ok(i >= 0, 'có hàm ' + name);
+    const j = appJs.indexOf('\n}\n', i);
+    return new Function(appJs.slice(i, j + 2) + '\nreturn ' + name + ';')();
+}
+
+test('BĐ5: cadParcelNumber — ký hiệu khối trước, rồi số trong tên ("Thửa 12" → 12), cuối cùng mới số thứ tự', () => {
+    const f = topFn('cadParcelNumber');
+    assert.strictEqual(f({ name: 'Thửa 12' }, 0), '12');
+    assert.strictEqual(f({ name: 'THỬA 13' }, 1), '13');
+    assert.strictEqual(f({ name: 'Thửa đất số 7a' }, 0), '7a');
+    assert.strictEqual(f({ name: 'thua so 45' }, 0), '45');
+    assert.strictEqual(f({ name: 'Khu A - Thửa 9' }, 0), '9');
+    assert.strictEqual(f({ name: 'Thửa 3 (chủ A)' }, 0), '3');
+    assert.strictEqual(f({ name: '15' }, 0), '15');
+    assert.strictEqual(f({ name: 'Thửa 12', symbol: 'A1' }, 0), 'A1', 'ký hiệu người dùng đặt được ưu tiên');
+    assert.strictEqual(f({ name: 'Đường đi' }, 2), '3', 'không có số thửa → số thứ tự');
+    assert.strictEqual(f({ name: 'Thửa 1.250 m2' }, 4), '5', 'số có dấu chấm (diện tích) không bị hiểu là số thửa');
+    assert.strictEqual(f({ name: 'Thửa 12'.normalize('NFD') }, 0), '12', 'tên dạng NFD vẫn nhận');
+});
+
+test('ĐĐ15: cadArea01 làm tròn 0.1 m², 0.05 lên đúng', () => {
+    const f = topFn('cadArea01');
+    assert.strictEqual(f(1451.82), '1451.8');
+    assert.strictEqual(f(1451.85), '1451.9');
+    assert.strictEqual(f(1.45), '1.5');
+    assert.strictEqual(f(2.25), '2.3');
+    assert.strictEqual(f(0), '0.0');
+});
+
+test('BĐ5: nguồn ký hiệu khối (MiniCAD + Xuất dữ liệu) và nhãn tâm thửa bản in dùng cadParcelNumber', () => {
+    assert.ok(appJs.includes('symbol: s.symbol || cadParcelNumber(s, idx),'), '_getAllExportShapes: ký hiệu mặc định = số thửa trong tên (DXF/DGN/bảng dùng chung)');
+    assert.ok(!appJs.includes('symbol: s.symbol || String(idx + 1),'));
+    const payload = extractMethod('_cadExportPayload', appJs.indexOf('const appData = {'));
+    assert.ok(payload.includes('if (!sh.symbol) sh.symbol = cadParcelNumber(sh, i);'), 'Xuất dữ liệu → bản vẽ cũng mang số thửa');
+    const pdf = cadMethod('exportPdf');
+    assert.ok(pdf.includes('const blockSymbol = cadParcelNumber(shape, shapeIdx);'));
+    assert.ok(!pdf.includes('String(shapeIdx + 1)'), 'bản in không còn tự đánh số thứ tự thay số thửa');
+});
+
+test('ĐĐ15: bảng diện tích & nhãn S trên bản in làm tròn 0.1 m²; dòng tổng = tổng các số đã in', () => {
+    const pdf = cadMethod('exportPdf');
+    assert.ok(pdf.includes("isPoly ? cadArea01(area) : '--'"));
+    assert.ok(pdf.includes('S = ${cadArea01(stats.area)} m²'));
+    assert.ok(pdf.includes("const totRow = ['--', 'TỔNG CỘNG', cadArea01(printedTotalArea), totalPctVal];"));
+    assert.ok(!pdf.includes('area.toFixed(2)') && !pdf.includes('measuredTotalArea.toFixed(2)'));
+    const f = topFn('cadArea01');
+    const areas = [10.04, 10.04, 10.04];   // tổng thật 30.12 → tổng các dòng in 10.0 × 3 = 30.0
+    assert.strictEqual(f(areas.reduce((t, a) => t + Number(f(a)), 0)), '30.0');
+});
