@@ -13730,7 +13730,22 @@ const appModal = {
         }
     },
 
+    // Thanh tab Cài đặt cuộn ngang (điện thoại): đánh dấu cạnh nào còn tab để CSS làm mờ dần cạnh đó.
+    _syncSettingsDockFade() {
+        const dock = document.getElementById('macSettingsDock');
+        if (!dock || typeof dock.addEventListener !== 'function' || !dock.classList) return;
+        if (!dock._fadeBound) {
+            dock._fadeBound = true;
+            dock.addEventListener('scroll', () => this._syncSettingsDockFade(), { passive: true });
+            window.addEventListener('resize', () => this._syncSettingsDockFade());
+        }
+        const max = dock.scrollWidth - dock.clientWidth;
+        dock.classList.toggle('stg-dock-more-left', max > 4 && dock.scrollLeft > 4);
+        dock.classList.toggle('stg-dock-more-right', max > 4 && dock.scrollLeft < max - 4);
+    },
+
     switchSettingsTab(tab = 'welcome') {
+        setTimeout(() => this._syncSettingsDockFade(), 350);
         appModal.currentSettingsTab = tab;
         const tabList = ['welcome', 'general', 'storage', 'ktt', 'datetime', 'rtk', 'resection', 'optimizer'];
         
@@ -16513,7 +16528,37 @@ const appCamera = {
             return this.downloadSingleMedia(selected[0].id);
         }
 
-        showToast(`⏳ Đang tải ${selected.length} ảnh/video đã chọn về máy...`);
+        // Chrome / Edge máy tính: chọn thư mục MỘT lần rồi ghi thẳng mọi tệp vào đó. Tải nhiều lượt liên tiếp
+        // bị trình duyệt chặn từ tệp thứ hai ("trang muốn tải nhiều tệp") nếu người dùng không bấm Cho phép.
+        if (typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function') {
+            let dir = null;
+            try {
+                dir = await window.showDirectoryPicker({ id: 'vn2k-gallery', mode: 'readwrite', startIn: 'downloads' });
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;   // người dùng đóng hộp chọn thư mục
+                dir = null;                                    // bị chặn / hết hiệu lực thao tác → tải lần lượt
+            }
+            if (dir) {
+                let ok = 0;
+                for (let i = 0; i < selected.length; i++) {
+                    const meta = this.getMediaFileMeta(selected[i], i);
+                    if (!meta.blob) continue;
+                    try {
+                        const fh = await dir.getFileHandle(meta.filename, { create: true });
+                        const w = await fh.createWritable();
+                        await w.write(meta.blob);
+                        await w.close();
+                        ok++;
+                    } catch (e) { console.warn('Ghi tệp vào thư mục lỗi:', meta.filename, e); }
+                }
+                showToast(ok === selected.length
+                    ? `✓ Đã lưu ${ok} ảnh/video vào thư mục "${dir.name}"`
+                    : `⚠️ Đã lưu ${ok}/${selected.length} tệp vào "${dir.name}" — thử lại hoặc dùng Tải gói ZIP`, ok !== selected.length);
+                return;
+            }
+        }
+
+        showToast(`⏳ Đang tải ${selected.length} ảnh/video… Nếu trình duyệt hỏi "Tải xuống nhiều tệp", chọn Cho phép (hoặc dùng 📦 Tải gói ZIP).`);
         let delay = 0;
         selected.forEach((item, index) => {
             setTimeout(() => {

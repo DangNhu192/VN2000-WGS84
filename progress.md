@@ -2139,3 +2139,5 @@
     - `#dockExpandHandle`: bổ sung `appNav.initDockExpandDrag()` hỗ trợ vuốt lên mở dock.
   - **Đồng bộ phiên bản `v2.8.64`**: cập nhật đồng bộ `sw.js` (`vn2000-pro-v2.8.64`), `index.html` (CSS/JS `?v=2.8.64` + badge giao diện), `package.json`, `feature_list.json`.
 - **Kiểm thử**: `tests/routing_and_drag_handles.test.js` (4/4 PASS), Playwright E2E thật 16/16 kịch bản kéo thả & lộ trình (Dark/Light/Field/Mobile, `0px` tràn ngang, `0` lỗi JS) + toàn bộ bộ kiểm thử **649/649 PASS**.
+
+- **2026-12-02 (Tinh chỉnh giao diện & chức năng — v2.8.65)**: soát lại sau v2.8.62–64 (649/649 test, ma trận xuất 32/32, menu ☰ 20/20, 190 menu xổ xuống, bảng kê nổi, dẫn đường). Sửa: nút ▾ thanh dưới khung bấm 36 px (vòng 20 px như cũ); Cài đặt: ô trạng thái, nút ?, nút ◀ Tổng quan, ô tìm ≥ 32 px; ô dự án tiêu đề 32 px; 5 ô chọn MiniCAD/Quy hoạch PDF ≥ 32 px; thanh tab Cài đặt (điện thoại) mờ ở cạnh còn tab; Thư viện ảnh: Tải về nhiều ảnh → chọn thư mục một lần (Chrome/Edge máy tính), không được thì tải lần lượt kèm hướng dẫn. **653/653 PASS**, kiểm trình duyệt 15/15.

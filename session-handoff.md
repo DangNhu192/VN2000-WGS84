@@ -1,5 +1,17 @@
 # Session Handoff — VN2000-PWA
 
+## Phiên hiện tại — 2026-12-02: TINH CHỈNH GIAO DIỆN & CHỨC NĂNG (v2.8.65)
+- **Yêu cầu**: tinh chỉnh giao diện và chức năng (sau các bản v2.8.62–64 người dùng tự đẩy: Cài đặt v2, tùy chỉnh đóng dấu Camera, thư viện chọn nhiều ảnh, lộ trình & kéo thả).
+- **Soát lại** (không lỗi mới): 649/649 test; ma trận xuất 32 lượt → mỗi lượt đúng 1 tệp; menu ☰ 20/20 mục; 190 menu xổ xuống; bảng kê nổi (một lần lệch nhịp, chạy lại đạt 64/64); dẫn đường chạy thử + tự tìm đường lại; tương phản (nút Lùi/Tiến mờ là do đang vô hiệu hóa — đúng).
+- **Đã sửa**:
+  - Nút ▾ thu thanh dưới (màn < 1280 px): khung bấm thật 36 px trong suốt, vòng tròn 20 px vẽ bằng `::before` theo từng giao diện. (`::after` mở rộng vùng chạm không ăn vì các mục thanh dưới nằm trên lớp giả.)
+  - Cài đặt: ô trạng thái (KTT, Lưu trữ, Giao diện, Đóng dấu) 24 → 32 px, nút ? 26 → 32, nút ◀ Tổng quan 24 → 32, ô tìm 30 → 32; ô dự án trên tiêu đề 28 → 32; `#cadPtBulkStyle`, `#cadQSelKind`, `#cadQSelLayer`, `#cadInquiryMode`, `#planOvDpiSelect` ≥ 32 px.
+  - Điện thoại: thanh tab Cài đặt (11 tab, cuộn ngang) mờ dần ở cạnh còn tab (`_syncSettingsDockFade`, lớp `stg-dock-more-left/right`).
+  - Thư viện ảnh → Tải về nhiều ảnh: Chrome/Edge máy tính chọn thư mục MỘT lần (`showDirectoryPicker`) rồi ghi cả loạt — Chrome chặn lượt tải tự động thứ hai trở đi. Không hỗ trợ / bị chặn → tải lần lượt như cũ, kèm nhắc "Cho phép" hoặc dùng Tải gói ZIP.
+- **Kiểm**: `scripts/polish_check.py` 15/15; `tests/ui_polish_v2865.test.js` (4). **653/653 PASS**.
+
+---
+
 ## Phiên hiện tại — 2026-11-26: TỐI ƯU LỘ TRÌNH & CHỈ ĐƯỜNG, SỬA KÉO THẢ TOÀN ỨNG DỤNG & CHỌN NHIỀU ẢNH THƯ VIỆN (v2.8.64)
 - **Yêu cầu**: (1) Bỏ lỗi *Tối ưu Lộ trình & Chỉ đường* tự động chọn điểm ngoài lộ trình; (2) Tối ưu giao diện Lộ trình; (3) Đảm bảo 100% giao diện có nút kéo thẻ trong toàn ứng dụng đều kéo thả hoạt động thật, mượt, không nhảy tọa độ; (4) Phát hành `v2.8.64` (kèm Thư viện ảnh chọn nhiều ảnh) lên GitHub `main`.
 - **Đã làm**:
