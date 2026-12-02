@@ -45993,11 +45993,16 @@ const appPlanOverlay = {
         else {
             ok = true;
             const sc = fit.scale.toFixed(3);
-            msg = fit.rms == null
-                ? `2 điểm: dời + xoay + tỉ lệ đều · ${sc} m/điểm ảnh. Thêm điểm thứ 3 để kiểm tra sai số.`
-                : `${cps.length} điểm (affine) · sai số trung bình ±${fit.rms.toFixed(2)} m · ${sc} m/điểm ảnh${fit.rms > 5 ? ' — ⚠️ sai số lớn: kiểm tra lại số liệu X/Y hoặc vị trí chấm.' : ''}`;
+            // Câu thông báo theo phương pháp nắn: số điểm vừa đủ (Helmert 2 điểm, affine 3 điểm) thì chưa có số dư để kiểm tra
+            if (fit.method === 'similarity') {
+                msg = `2 điểm (dời + xoay + tỉ lệ đều) vừa đủ, chưa có số dư để kiểm tra · ${sc} m/điểm ảnh. Cần ≥ 4 điểm để kiểm tra sai số.`;
+            } else if (fit.sigma0 == null) {
+                msg = `${cps.length} điểm (affine) vừa đủ, chưa có số dư để kiểm tra · ${sc} m/điểm ảnh. Cần ≥ 4 điểm để kiểm tra sai số.`;
+            } else {
+                msg = `${cps.length} điểm (affine) · σ0 = ±${fit.sigma0.toFixed(2)} m (số dư ${fit.redundancy}) · RMS ±${fit.rms.toFixed(2)} m · ${sc} m/điểm ảnh${fit.sigma0 > 5 ? ' — ⚠️ sai số lớn: kiểm tra lại số liệu X/Y hoặc vị trí chấm.' : ''}`;
+            }
         }
-        if (info) { info.textContent = msg; info.style.color = ok ? (fit.rms > 5 ? '#fbbf24' : '#86efac') : '#fbbf24'; }
+        if (info) { info.textContent = msg; info.style.color = ok ? ((fit.sigma0 || 0) > 5 ? '#fbbf24' : '#86efac') : '#fbbf24'; }
         if (btn) btn.disabled = !ok;
         return ok ? fit : null;
     },

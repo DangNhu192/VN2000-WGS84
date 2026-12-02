@@ -473,3 +473,41 @@ test('BĐ14: viện dẫn quy phạm bản đồ địa chính cập nhật TT 2
     }
     assert.ok(!appJs.includes('"Thông tư số 25/2014/TT-BTNMT:"') && !appJs.includes('Ngày 19/05/2014 của Bộ'), 'bỏ khóa dịch cũ');
 });
+
+// =====================================================================
+// 10. [BĐ11] Nắn ảnh georef: câu thông báo theo phương pháp; σ0 = √(Σv²/(2n−6)) khi n ≥ 4
+// =====================================================================
+const Georef = require('../src/core/georef.js');
+const GP = [{ u: 0, v: 0, y: 600000, x: 1200000 }, { u: 1000, v: 0, y: 600500, x: 1200000 },
+    { u: 0, v: 800, y: 600000, x: 1199600 }, { u: 1000, v: 800, y: 600503, x: 1199598 }];
+
+test('BĐ11: fitAffine trả σ0 với số dư 2n − 6 (affine) — 4 điểm: RMS 0.90 m, σ0 1.27 m', () => {
+    const cps = n => GP.slice(0, n).map(p => ({ u: p.u, v: p.v, e: p.y, n: p.x }));
+    const f4 = Georef.fitAffine(cps(4));
+    assert.strictEqual(f4.redundancy, 2);
+    assert.ok(Math.abs(f4.rms - 0.9014) < 1e-3, String(f4.rms));
+    assert.ok(Math.abs(f4.sigma0 - 1.2748) < 1e-3, String(f4.sigma0));
+    const vv = f4.residuals.reduce((s, r) => s + r * r, 0);
+    assert.ok(Math.abs(f4.sigma0 - Math.sqrt(vv / (2 * 4 - 6))) < 1e-12);
+    assert.strictEqual(Georef.fitAffine(cps(3)).sigma0, null, '3 điểm affine: vừa đủ, không có σ0');
+    assert.strictEqual(Georef.fitAffine(cps(2)).sigma0, null, '2 điểm Helmert: vừa đủ, không có σ0');
+});
+
+function renderFitText(n) {
+    const src = extractMethod('_renderFit', appJs.indexOf('const appPlanOverlay = {'));
+    const ctl = extractMethod('_controlPoints', appJs.indexOf('const appPlanOverlay = {'));
+    const info = { textContent: '', style: {} };
+    const doc = { getElementById: id => (id === 'planOvFitInfo' ? info : (id === 'planOvApply' ? { disabled: true } : null)) };
+    const obj = new Function('document', 'Georef', `return ({ ${ctl}, ${src} });`)(doc, Georef);
+    obj._draft = { points: GP.slice(0, n).map(p => Object.assign({}, p)) };
+    obj._renderFit();
+    return info.textContent;
+}
+
+test('BĐ11: thông báo nắn ảnh đúng theo số điểm/phương pháp (không còn "Thêm điểm thứ 3" khi đã có 3 điểm)', () => {
+    const t2 = renderFitText(2), t3 = renderFitText(3), t4 = renderFitText(4);
+    assert.ok(t2.startsWith('2 điểm (dời + xoay + tỉ lệ đều) vừa đủ, chưa có số dư') && t2.includes('Cần ≥ 4 điểm'), t2);
+    assert.ok(t3.startsWith('3 điểm (affine) vừa đủ, chưa có số dư để kiểm tra') && t3.includes('Cần ≥ 4 điểm'), t3);
+    assert.ok(!t3.includes('2 điểm') && !t3.includes('Thêm điểm thứ 3'), 'câu 3 điểm không còn mô tả nhầm 2 điểm');
+    assert.ok(t4.includes('σ0 = ±1.27 m (số dư 2)') && t4.includes('RMS ±0.90 m'), t4);
+});
