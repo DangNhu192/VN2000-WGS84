@@ -553,3 +553,36 @@ test('ĐĐ13: WGS-84 → VN-2000 đọc "10.5°N"/"N 10 30 15"; ngoài Việt Na
     assert.equal(g.validateWgsCoordinates(16.5, 112.0).val.isInsideVietnam, true);
     assert.equal(g.validateWgsCoordinates(48.8566, 2.3522).val.isInsideVietnam, false);
 });
+
+// ---------------------------------------------------------------- ĐĐ14 (+ phần nhãn ĐĐ6/7/9)
+test('ĐĐ14: thuật ngữ — giao hội cạnh, góc định hướng, cự ly lưới / mặt cầu, góc phần tư, KTT theo TT 973/2001, H (MSL)', () => {
+    const app = read('app.js'), html = read('index.html'), geo = read('geodesy.js');
+    // Giao hội từ 2 cạnh đo là giao hội CẠNH (trilateration); giao hội nghịch là đo góc từ ≥ 3 điểm đã biết
+    assert.ok(!/Giao hội nghịch/.test(app + html), 'không còn "Giao hội nghịch"');
+    assert.match(app, /sub: 'Giao hội cạnh từ 2 mốc chuẩn'/);
+    assert.match(app, /\[\/Giao hội cạnh từ 2 mốc chuẩn\/gi, "Distance intersection \(trilateration\) from 2 control benchmarks"\]/);
+    assert.ok(!/GPS Resection|COMPUTE RESECTION|RESECTION COMPUTED/.test(app), 'bản dịch tiếng Anh không còn gọi là Resection');
+    // Bài toán cự ly: atan2(ΔY, ΔX) là góc định hướng; cự ly là cự ly lưới
+    const calc = extractMethod('appGeodesy', 'calcDistAzimuth');
+    assert.match(calc, /Cự ly trên mặt phẳng chiếu \(lưới\):/);
+    assert.match(calc, /Góc định hướng:/);
+    assert.ok(!/Cự ly ngang|Góc phương vị/.test(calc));
+    assert.match(html, /📏 Cự ly & góc định hướng \(A ➔ B\)/);
+    assert.match(app, /"📏 Cự ly & góc định hướng \(A ➔ B\)": "📏 Distance & grid bearing \(A ➔ B\)"/, 'khóa dịch đổi theo chuỗi tiếng Việt');
+    // MiniCAD tra cứu: "địa tĩnh" (geostationary) → mặt cầu (gần đúng)
+    const inq = extractMethod('appCadTool', 'inquiryDistanceRows');
+    assert.ok(!/địa tĩnh|Góc phương vị Az/.test(inq));
+    assert.match(inq, /Cự ly trên mặt cầu WGS84 \(gần đúng\)/);
+    // Góc phần tư theo quy ước trắc địa
+    assert.equal(g.calculateDistanceAndAzimuth(0, 0, 1, 1).quarter, 'Góc phần tư I – Bắc Đông (BĐ)');
+    assert.equal(g.calculateDistanceAndAzimuth(0, 0, -1, 1).quarter, 'Góc phần tư II – Nam Đông (NĐ)');
+    assert.equal(g.calculateDistanceAndAzimuth(0, 0, -1, -1).quarter, 'Góc phần tư III – Nam Tây (NT)');
+    assert.equal(g.calculateDistanceAndAzimuth(0, 0, 1, -1).quarter, 'Góc phần tư IV – Bắc Tây (BT)');
+    // KTT viện dẫn TT 973/2001/TT-TCĐC (QĐ 05/2007 là văn bản 7 tham số)
+    assert.match(geo, /Kinh Tuyến Trục theo Thông tư 973\/2001\/TT-TCĐC/);
+    assert.ok(!/Kinh Tuyến Trục chuẩn Quyết định 05\/2007/.test(geo));
+    // RTK: độ cao GGA là H (MSL) theo geoid của máy thu, không phải "Z"
+    assert.match(app, /\| H \(MSL\): \$\{\(appBluetoothRtk\.rtkData\.alt \|\| 0\)\.toFixed\(3\)\}/);
+    assert.match(html, /id="rtkVn2kCoord"[^>]*>X: -- \| Y: -- \| H \(MSL\): --</);
+    assert.ok(!/\| Z: --/.test(app + html));
+});

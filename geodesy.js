@@ -224,7 +224,8 @@ class ProjTransverseMercator {
     }
 }
 
-// 63 Tỉnh Thành Việt Nam & Kinh Tuyến Trục chuẩn Quyết định 05/2007/QĐ-BTNMT
+// 63 Tỉnh Thành Việt Nam & Kinh Tuyến Trục theo Thông tư 973/2001/TT-TCĐC (Tổng cục Địa chính)
+// (QĐ 05/2007/QĐ-BTNMT là văn bản ban hành 7 tham số tính chuyển WGS-84 ⇄ VN-2000, không quy định KTT).
 const VN_PROVINCES = [
     { name: "TP. Hồ Chí Minh", deg: 105, min: 45, ktt: 105.75 },
     { name: "TP. Hà Nội", deg: 105, min: 0, ktt: 105.0 },
@@ -694,7 +695,8 @@ function csvCell(v) {
 }
 
 /**
- * Tính khoảng cách và góc phương vị giữa 2 điểm VN2000 A(x1, y1) và B(x2, y2)
+ * Tính cự ly trên mặt phẳng chiếu (lưới) và GÓC ĐỊNH HƯỚNG α = atan2(ΔY, ΔX) (so với trục X lưới) giữa
+ * 2 điểm VN2000 A(x1, y1) và B(x2, y2). Góc phương vị thật A = α + γ (γ: độ hội tụ kinh tuyến) — chưa tính ở đây.
  */
 function calculateDistanceAndAzimuth(x1, y1, x2, y2) {
     const dX = x2 - x1;
@@ -710,11 +712,12 @@ function calculateDistanceAndAzimuth(x1, y1, x2, y2) {
     const dMin = Math.floor((tenths % 36000) / 600);
     const dSec = (tenths % 600) / 10;
 
+    // Góc phần tư theo quy ước trắc địa (gọi theo hướng Bắc/Nam trước): I – BĐ, II – NĐ, III – NT, IV – BT
     let quarter = "";
-    if (degTotal >= 0 && degTotal < 90) quarter = "Góc phần tư I (Đông - Bắc)";
-    else if (degTotal >= 90 && degTotal < 180) quarter = "Góc phần tư II (Đông - Nam)";
-    else if (degTotal >= 180 && degTotal < 270) quarter = "Góc phần tư III (Tây - Nam)";
-    else quarter = "Góc phần tư IV (Tây - Bắc)";
+    if (degTotal >= 0 && degTotal < 90) quarter = "Góc phần tư I – Bắc Đông (BĐ)";
+    else if (degTotal >= 90 && degTotal < 180) quarter = "Góc phần tư II – Nam Đông (NĐ)";
+    else if (degTotal >= 180 && degTotal < 270) quarter = "Góc phần tư III – Nam Tây (NT)";
+    else quarter = "Góc phần tư IV – Bắc Tây (BT)";
 
     return {
         dist,

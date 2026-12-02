@@ -2569,7 +2569,7 @@ const appDashboard = {
         { id: 'stakeout', name: '3. Cắm Mốc Thực Địa (Stakeout)', short: 'Cắm Mốc Thực Địa', dock: 'Cắm Mốc', icon: '🎯', color: 'amber', tag: 'La bàn số 360°', sub: 'Dẫn đường • Radar bíp đích', metric: 'La Bàn HUD', action: () => appNav.showScreen('stakeout') },
         { id: 'datamgmt', name: '4. Sổ Đo Mốc & Quản Lý Dự Án', short: 'Sổ Đo & Dự Án', dock: 'Sổ Đo', icon: '📁', color: 'purple', tag: 'Quản lý số liệu', sub: 'AutoCAD DWG • KML • CSV', metric: () => `${(typeof appData !== 'undefined' && appData.getPoints) ? appData.getPoints(AppState.currentProject).length : 0} Điểm Mốc`, action: () => appNav.showScreen('datamgmt') },
         { id: 'camera', name: '5. GPS live shots', short: 'GPS live shots', dock: 'Live Shots', icon: '📸', color: 'pink', tag: 'Chụp ảnh GPS', sub: 'Chụp ảnh/video in VN-2000, WGS-84 & La bàn', metric: 'GPS live shots', action: () => appNav.showScreen('camera') },
-        { id: 'resection', name: '6. Giao Hội & Bài Toán Geodesy', short: 'Giao Hội & Geodesy', dock: 'Giao Hội', icon: '📐', color: 'yellow', tag: 'Định vị khuất sóng', sub: 'Giao hội nghịch từ 2 mốc chuẩn', metric: 'Geodesy', action: () => appModal.openUnifiedSettings('resection') },
+        { id: 'resection', name: '6. Giao Hội & Bài Toán Geodesy', short: 'Giao Hội & Geodesy', dock: 'Giao Hội', icon: '📐', color: 'yellow', tag: 'Định vị khuất sóng', sub: 'Giao hội cạnh từ 2 mốc chuẩn', metric: 'Geodesy', action: () => appModal.openUnifiedSettings('resection') },
         { id: 'profile', name: '7. Trắc Dọc Địa Hình & Đào Đắp', short: 'Trắc Dọc & Đào Đắp', dock: 'Trắc Dọc', icon: '📈', color: 'teal', tag: 'Cao trình tự nhiên/thiết kế', sub: 'Vẽ mặt cắt & Khối lượng Cut/Fill m³', metric: 'Đào Đắp m³', action: () => appNav.showScreen('profile') },
         { id: 'rtk', name: '8. RTK Rover Bluetooth Ngoài', short: 'RTK Bluetooth Rover', dock: 'RTK', icon: '🛰️', color: 'blue', tag: 'Web Bluetooth NMEA', sub: 'Định vị chính xác cỡ milimet', metric: 'RTK Rover Fix', action: () => appModal.openUnifiedSettings('rtk') },
         { id: 'about', name: '9. Thông Tin & Hướng Dẫn Nghiệp Vụ', short: 'Thông Tin & Cẩm Nang', dock: 'Cẩm Nang', icon: 'ℹ️', color: 'slate', tag: 'Quy chuẩn kỹ thuật', sub: 'Cẩm nang 10 nghiệp vụ • Cài PWA • 7 tham số BTNMT', metric: 'v2.8.0 Pro', action: () => appNav.showScreen('about') },
@@ -13311,14 +13311,14 @@ const appGeodesy = {
         const content = document.getElementById('resDistAzimuthContent');
 
         content.innerHTML = `
-            <div>📏 <b>Cự ly ngang:</b> <span style="color:#38bdf8; font-weight:800; font-size:15px;">S = ${res.dist.toFixed(3)} m</span></div>
-            <div>🧭 <b>Góc phương vị:</b> <span style="color:#fbbf24; font-weight:800;">α = ${res.dDeg}° ${res.dMin}' ${res.dSec.toFixed(1)}"</span> (${res.azimuthDeg.toFixed(4)}°)</div>
+            <div>📏 <b>Cự ly trên mặt phẳng chiếu (lưới):</b> <span style="color:#38bdf8; font-weight:800; font-size:15px;">S = ${res.dist.toFixed(3)} m</span></div>
+            <div>🧭 <b>Góc định hướng:</b> <span style="color:#fbbf24; font-weight:800;">α = ${res.dDeg}° ${res.dMin}' ${res.dSec.toFixed(1)}"</span> (${res.azimuthDeg.toFixed(4)}°)</div>
             <div style="color:#a78bfa;">🧭 ${res.quarter}</div>
             <div style="color:#94a3b8; font-size:11.5px; margin-top:4px;">📐 ΔX = ${res.dX.toFixed(3)} m  |  ΔY = ${res.dY.toFixed(3)} m</div>
         `;
 
         box.style.display = 'block';
-        showToast("✓ Đã tính xong cự ly & góc phương vị!");
+        showToast("✓ Đã tính xong cự ly & góc định hướng!");
     },
 
     copyResult() {
@@ -17076,9 +17076,10 @@ const appBluetoothRtk = {
         if (vrmsEl) vrmsEl.innerText = appBluetoothRtk.rtkData.vrms ? `± ${appBluetoothRtk.rtkData.vrms} mm` : '± -- mm';
         if (vn2kEl) {
             if (appBluetoothRtk.rtkData.vn2kX) {
-                vn2kEl.innerText = `X: ${appBluetoothRtk.rtkData.vn2kX.toFixed(3)} | Y: ${appBluetoothRtk.rtkData.vn2kY.toFixed(3)} | Z: ${(appBluetoothRtk.rtkData.alt || 0).toFixed(3)}`;
+                // GGA trường 9: độ cao so với mực nước biển theo geoid của máy thu — không phải cao độ Hòn Dấu
+                vn2kEl.innerText = `X: ${appBluetoothRtk.rtkData.vn2kX.toFixed(3)} | Y: ${appBluetoothRtk.rtkData.vn2kY.toFixed(3)} | H (MSL): ${(appBluetoothRtk.rtkData.alt || 0).toFixed(3)}`;
             } else {
-                vn2kEl.innerText = "X: -- | Y: -- | Z: --";
+                vn2kEl.innerText = "X: -- | Y: -- | H (MSL): --";
             }
         }
     },
@@ -32812,9 +32813,10 @@ const appCadTool = {
             { label: 'ΔX (Bắc)', value: `${d.dx.toFixed(3)} m` },
             { label: 'ΔY (Đông)', value: `${d.dy.toFixed(3)} m` },
             { label: 'Cự ly lưới VN-2000', value: `${d.dPlan.toFixed(3)} m` },
-            { label: 'Góc phương vị Az', value: d.azFormatted }
+            { label: 'Góc định hướng α (lưới)', value: d.azFormatted }
         ];
-        if (d.wgs) rows.push({ label: 'Cự ly địa tĩnh WGS84', value: `${d.wgs.distance.toFixed(3)} m • Az ${d.wgs.azFormatted}` });
+        // Đối chiếu: haversine trên mặt cầu (gần đúng, chưa phải cự ly trắc địa trên elipxoit); Az ở đây là phương vị thật.
+        if (d.wgs) rows.push({ label: 'Cự ly trên mặt cầu WGS84 (gần đúng)', value: `${d.wgs.distance.toFixed(3)} m • Az ${d.wgs.azFormatted}` });
         if (d.dz) rows.push({ label: 'Chênh cao ΔH', value: `${d.dz.toFixed(3)} m` },
             { label: 'Cự ly nghiêng 3D', value: `${d.dSlope.toFixed(3)} m` });
         return rows;
@@ -41075,7 +41077,7 @@ const appI18n = {
             'settings.tab.ktt': '⚙️ CM & Zone',
             'settings.tab.datetime': '⏰ Date & Time',
             'settings.tab.rtk': '🛰️ RTK Bluetooth',
-            'settings.tab.resection': '📐 GPS Resection',
+            'settings.tab.resection': '📐 Distance Intersection',
             'settings.tab.optimizer': '⚡ PixOptimizer',
 
             // Settings Welcome Hub
@@ -41091,7 +41093,7 @@ const appI18n = {
             'settings.card.datetime.sub': 'System clock • ICT timezone • Manual adjustment',
             'settings.card.rtk.title': '5. RTK Bluetooth',
             'settings.card.rtk.sub': 'External GNSS rover • Centimeter precision',
-            'settings.card.resection.title': '6. GPS Resection',
+            'settings.card.resection.title': '6. Distance Intersection',
             'settings.card.resection.sub': 'Position backup from 2 benchmarks under canopies',
             'settings.card.optimizer.title': '7. PixOptimizer',
             'settings.card.optimizer.sub': 'WebP MiniCAD compression • Offline map tile cache',
@@ -41176,8 +41178,8 @@ const appI18n = {
             'settings.resection.side_label': 'Station Side relative to A ➔ B:',
             'settings.resection.side_right': '👉 Right Side',
             'settings.resection.side_left': '👈 Left Side',
-            'settings.resection.btn_calc': '⚡ COMPUTE RESECTION',
-            'settings.resection.res_title': '🎯 RESECTION COMPUTED POSITION:',
+            'settings.resection.btn_calc': '⚡ COMPUTE INTERSECTION',
+            'settings.resection.res_title': '🎯 INTERSECTION COMPUTED POSITION:',
             'settings.resection.btn_apply': '📍 Apply as GPS',
             'settings.resection.btn_save': '💾 Save to Book',
             'settings.resection.btn_map': '🗺️ View on Map',
@@ -41415,7 +41417,7 @@ const appI18n = {
         "KTT & Múi Chiếu": "CM & Projection Zone",
         "Ngày & Giờ Hệ Thống": "System Date & Time",
         "Định Vị RTK Bluetooth": "Bluetooth RTK GNSS",
-        "Giao Hội GPS Trắc Địa": "Geodetic GPS Resection",
+        "Giao Hội GPS Trắc Địa": "Distance Intersection (Trilateration)",
         "Tối Ưu PixOptimizer": "PixOptimizer Engine",
         "WebP (Khuyên dùng - Nén tối ưu)": "WebP (Recommended - Optimal Compression)",
         "🗺️ 2. TỐI ƯU & NÂNG CAO ẢNH BẢN ĐỒ VỆ TINH:": "🗺️ 2. SATELLITE MAP TILE ENHANCEMENT:",
@@ -42318,7 +42320,7 @@ const appI18n = {
         "📥 Xuất CSV / Excel": "📥 export CSV / Excel",
         "📐 Bản vẽ AutoCAD (.dxf)": "📐 AutoCAD Drawing (.dxf)",
         "🌍 Xuất Google Earth (.KML)": "🌍 export Google Earth (.KML)",
-        "📏 Cự ly & phương vị (A ➔ B)": "📏 Distance & bearing (A ➔ B)",
+        "📏 Cự ly & góc định hướng (A ➔ B)": "📏 Distance & grid bearing (A ➔ B)",
         "Chọn Mốc A (hoặc nhập X, Y):": "select point A (or import X, Y):",
         "-- Chọn mốc từ sổ đo --": "-- select point tu Field Book --",
         "Chọn Mốc B (hoặc nhập X, Y):": "select point B (or import X, Y):",
@@ -43356,7 +43358,7 @@ const appI18n = {
         [/Ví dụ dán tọa độ VN-2000:[\s\S]*/gi, "Example: Paste VN-2000 points:\nM1, 1144058.623, 539624.574\nM2, 1144120.350, 539680.120\n\nOr 2 numeric columns:\n1144058.623  539624.574\n1144120.350  539680.120\n\nOr GPS (Lat, Lng):\n10.762622, 106.660172"],
         [/Ví dụ:\s*\n\s*M1[\s\S]*/gi, "Example:\nM1  1144058.62  539624.57\nM2  1144080.15  539650.22"],
         // Cụm nghiệp vụ Dashboard & Banner
-        [/Giao hội nghịch từ 2 mốc chuẩn/gi, "Resection from 2 control benchmarks"],
+        [/Giao hội cạnh từ 2 mốc chuẩn/gi, "Distance intersection (trilateration) from 2 control benchmarks"],
         [/Định vị hầm\/tán cây/gi, "Canopy / Tunnel positioning"],
         [/In GPS, VN2K & La bàn lên ảnh/gi, "Stamp GPS, VN2K & Compass on photo"],
         [/Thủy ấn pháp lý/gi, "Legal Geotag"],
@@ -44100,8 +44102,8 @@ const appGuide = {
             },
             steps: [
                 {
-                    title: { vi: '1. Cự ly & Góc phương vị (A ➔ B)', en: '1. Distance & Azimuth (A ➔ B)' },
-                    desc: { vi: 'Chọn 2 mốc bất kỳ để tính chính xác khoảng cách phẳng S (m), góc phương vị α (Độ Phút Giây) và góc dốc.', en: 'Select any 2 marks to compute grid distance S (m), azimuth α (DMS), and slope angle.' }
+                    title: { vi: '1. Cự ly & Góc định hướng (A ➔ B)', en: '1. Distance & Grid Bearing (A ➔ B)' },
+                    desc: { vi: 'Chọn 2 mốc bất kỳ để tính cự ly trên mặt phẳng chiếu S (m), góc định hướng α so với trục X lưới (Độ Phút Giây) và góc dốc.', en: 'Select any 2 marks to compute grid distance S (m), grid bearing α from the grid X axis (DMS), and slope angle.' }
                 },
                 {
                     title: { vi: '2. Bài toán trắc địa thuận', en: '2. Direct Geodetic Problem' },
