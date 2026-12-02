@@ -149,8 +149,12 @@ test('logic: hàm đặt tên và lưu điểm kết quả chuyển đổi lưu 
     assert.equal(p1.y, parseFloat(converted[0].Y.toFixed(3)), 'Tọa độ Y mới (Đông) chuẩn xác');
     assert.equal(p1.mui, 3, 'Múi chiếu đích là múi 3°');
     assert.equal(p1.ktt, "108°30'", 'Kinh tuyến trục đích là 108°30');
-    assert.ok(Math.abs(p1.lat - converted[0].lat) < 1e-5, 'WGS-84 Lat chuẩn xác');
-    assert.ok(Math.abs(p1.lng - converted[0].lng) < 1e-5, 'WGS-84 Lng chuẩn xác');
+    // v2.8.66 (ĐĐ1): test cũ so p1.lat với converted[0].lat — khi đó là B,L trắc địa VN-2000 (lệch ~225 m
+    // so với WGS-84) nên khóa hành vi SAI. Nay lat/lng lưu vào dự án phải là WGS-84 thật của điểm (X,Y theo KTT đích).
+    const wTrue = g.convertVn2kToWgs(converted[0].X, converted[0].Y, 108.5, 0.9999);
+    assert.ok(Math.abs(p1.lat - wTrue.lat) < 1e-6, 'WGS-84 Lat chuẩn xác (7 tham số, KTT đích)');
+    assert.ok(Math.abs(p1.lng - wTrue.lng) < 1e-6, 'WGS-84 Lng chuẩn xác (7 tham số, KTT đích)');
+    assert.ok(Math.abs(p1.lat - 10.77) < 1e-6 && Math.abs(p1.lng - 106.70) < 1e-6, 'Về đúng điểm WGS-84 gốc (10.77, 106.70)');
     assert.ok(p1.note.includes('Đổi KTT: 105°45\''), 'Ghi chú lưu vết chuyển đổi');
 
     // Điểm 2

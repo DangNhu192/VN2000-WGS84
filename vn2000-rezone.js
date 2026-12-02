@@ -44,13 +44,32 @@
 
     function zoneScale(zone) { return K0[zone] || K0[3]; }
 
-    /** src/dst: { ktt: số thập phân, zone: 3 | 6 } */
-    function convertAll(points, src, dst, convert) {
+    // Hàm VN-2000 → WGS-84 (7 tham số, geodesy.js). Trình duyệt: hàm toàn cục; Node: require.
+    function resolveToWgs(fn) {
+        if (typeof fn === 'function') return fn;
+        if (typeof root.convertVn2kToWgs === 'function') return root.convertVn2kToWgs;
+        try {
+            if (typeof module !== 'undefined' && typeof require === 'function') return require('./geodesy.js').convertVn2kToWgs;
+        } catch (e) { /* không có geodesy.js */ }
+        return null;
+    }
+
+    /**
+     * src/dst: { ktt: số thập phân, zone: 3 | 6 }
+     * lat/lng trả về là WGS-84 THẬT (đổi X,Y đích → WGS-84 qua 7 tham số theo KTT/múi đích) vì được lưu vào
+     * dự án, xuất KML/GPX và ghim bản đồ. B,L trắc địa VN-2000 (lệch ~225 m so với WGS-84) để riêng ở bVn2000/lVn2000.
+     */
+    function convertAll(points, src, dst, convert, toWgsFn) {
         const k0s = zoneScale(src.zone), k0d = zoneScale(dst.zone);
+        const toWgs = resolveToWgs(toWgsFn);
         return points.map(p => {
             const r = convert(p.x, p.y, src.ktt, k0s, dst.ktt, k0d);
             if (!r) return { ...p, ok: false };
-            return { ...p, ok: true, X: r.X, Y: r.Y, lat: r.lat, lng: r.lng,
+            let w = null;
+            try { w = toWgs ? toWgs(r.X, r.Y, dst.ktt, k0d) : null; } catch (e) { w = null; }
+            const lat = w && Number.isFinite(w.lat) ? w.lat : NaN;
+            const lng = w && Number.isFinite(w.lng) ? w.lng : NaN;
+            return { ...p, ok: true, X: r.X, Y: r.Y, lat, lng, bVn2000: r.lat, lVn2000: r.lng,
                 far: r.offSrc > FAR_DEG || r.offDst > FAR_DEG,
                 outOfVn: r.lat < 7 || r.lat > 24 || r.lng < 101 || r.lng > 118 };
         });
