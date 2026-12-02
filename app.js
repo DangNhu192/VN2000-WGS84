@@ -18378,8 +18378,9 @@ const appElevationProfile = {
         // 3. Mái dốc taluy m và độ mở rộng delta_d
         const talusEl = document.getElementById('txtPitTalusM');
         const alphaEl = document.getElementById('txtPitSlopeAngleAlpha');
-        let m = talusEl ? parseFloat(talusEl.value) : 0.58;
-        if (isNaN(m) || m <= 0.01) m = 0.58;
+        let m = talusEl ? parseFloat(String(talusEl.value ?? '').replace(',', '.')) : 0.58;
+        // m = 0 (vách đứng, có cừ) là hợp lệ; chỉ lấy mặc định khi rỗng / không phải số / âm.
+        if (!Number.isFinite(m) || m < 0) m = 0.58;
         const alpha = alphaEl ? parseFloat(alphaEl.value) : 60;
         const deltaD = m * hBar;
 
@@ -18463,11 +18464,13 @@ const appElevationProfile = {
 
         // 6. Thể tích đất tơi xốp & số chuyến xe ben
         const bulkingEl = document.getElementById('txtPitBulkingK');
-        const kTx = bulkingEl ? (parseFloat(bulkingEl.value) || 1.25) : 1.25;
+        const kTxIn = bulkingEl ? parseFloat(String(bulkingEl.value ?? '').replace(',', '.')) : NaN;
+        const kTx = Number.isFinite(kTxIn) && kTxIn > 0 ? kTxIn : 1.25;
         const vNo = vDao * kTx;
 
         const truckVEl = document.getElementById('txtPitTruckV');
-        const vTruck = truckVEl ? (parseFloat(truckVEl.value) || 10) : 10;
+        const vTruckIn = truckVEl ? parseFloat(String(truckVEl.value ?? '').replace(',', '.')) : NaN;
+        const vTruck = Number.isFinite(vTruckIn) && vTruckIn > 0 ? vTruckIn : 10;
         const numTrucks = Math.ceil(vNo / (vTruck > 0 ? vTruck : 10));
 
         // Lưu thông số vào object để xuất DWG / CSV
@@ -18970,10 +18973,17 @@ const appElevationProfile = {
         const widthBInput = document.getElementById('txtProfileWidthB');
         const taluyMInput = document.getElementById('txtProfileTaluyM');
 
-        const z0 = z0Input ? (parseFloat(z0Input.value) || pts[0].z || 12.0) : 12.0;
-        const slope = slopeInput ? ((parseFloat(slopeInput.value) || 0) / 100.0) : 0.0;
-        const widthB = widthBInput ? (parseFloat(widthBInput.value) || 6.0) : 6.0;
-        const taluyM = taluyMInput ? (parseFloat(taluyMInput.value) || 1.0) : 1.0;
+        // Giá trị 0 là hợp lệ (m = 0 tường đứng/cừ, B = 0 rãnh chữ V, cao độ TK 0.00 m ở ĐBSCL):
+        // chỉ dùng mặc định khi ô rỗng / không phải số (trước đây `|| mặc định` thay cả số 0).
+        const numIn = (inp, def, min = -Infinity) => {
+            if (!inp || String(inp.value ?? '').trim() === '') return def;
+            const v = parseFloat(String(inp.value).replace(',', '.'));
+            return Number.isFinite(v) && v >= min ? v : def;
+        };
+        const z0 = numIn(z0Input, Number.isFinite(pts[0].z) && pts[0].z !== 0 ? pts[0].z : 12.0);
+        const slope = numIn(slopeInput, 0) / 100.0;
+        const widthB = numIn(widthBInput, 6.0, 0);
+        const taluyM = numIn(taluyMInput, 1.0, 0);
 
         let cumDist = 0;
         const items = [];

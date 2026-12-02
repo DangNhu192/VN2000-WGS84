@@ -202,3 +202,45 @@ test('ĐĐ4: nhãn công thức là lăng trụ, không còn "Chóp cụt"', () 
     assert.ok(!/Chóp\s+cụt/.test(html.replace(/\s+/g, ' ')), 'index.html không còn nhãn Chóp cụt');
     assert.match(html, /Lăng trụ: V = h\/6·\(F₁\+F₂\+4F_giữa\)/);
 });
+
+// ---------------------------------------------------------------- ĐĐ5
+function profileRun(vals) {
+    const { appElevationProfile } = loadApp();
+    // 2 cọc cách 10 m, tự nhiên 0.00 m; tuyến thiết kế bằng z0 (độ dốc 0) → chiều cao đắp h = z0
+    appElevationProfile.alignPoints = [{ name: 'C1', x: 0, y: 0, z: 0 }, { name: 'C2', x: 10, y: 0, z: 0 }];
+    el('txtProfileDesignZ0').value = vals.z0;
+    el('txtProfileSlope').value = vals.slope ?? '0';
+    el('txtProfileWidthB').value = vals.B;
+    el('txtProfileTaluyM').value = vals.m;
+    appElevationProfile.calculateAndRender();
+    return appElevationProfile.profileData;
+}
+
+test('ĐĐ5: trắc dọc — m = 0 (tường đứng) và B = 0 (rãnh V) được dùng đúng, không bị thay bằng 1.0 / 6.0', () => {
+    // h = 2: F = B·h + m·h²
+    let d = profileRun({ z0: '2', B: '5', m: '0' });
+    assert.equal(d[0].area, 10, 'm=0 → F = 5·2 = 10 m² (cũ: dùng m=1 → 14 m²)');
+    d = profileRun({ z0: '2', B: '0', m: '1' });
+    assert.equal(d[0].area, 4, 'B=0 → F = 1·2² = 4 m² (cũ: dùng B=6 → 16 m²)');
+    assert.equal(d[1].fillVol, 40, 'V = (4+4)/2 · 10 = 40 m³');
+});
+
+test('ĐĐ5: cao độ thiết kế 0.00 m (hệ Hòn Dấu, ĐBSCL) là hợp lệ; ô rỗng mới dùng mặc định', () => {
+    const { appElevationProfile } = loadApp();
+    appElevationProfile.alignPoints = [{ name: 'C1', x: 0, y: 0, z: 1.5 }, { name: 'C2', x: 10, y: 0, z: 1.5 }];
+    el('txtProfileDesignZ0').value = '0';
+    el('txtProfileSlope').value = '0';
+    el('txtProfileWidthB').value = '4';
+    el('txtProfileTaluyM').value = '';
+    appElevationProfile.calculateAndRender();
+    const d = appElevationProfile.profileData;
+    assert.equal(d[0].zDesign, 0, 'z0 = 0 giữ nguyên (cũ: thay bằng cao độ cọc 1 = 1.5)');
+    assert.equal(d[0].deltaH, -1.5);
+    assert.equal(d[0].area, 4 * 1.5 + 1.0 * 1.5 * 1.5, 'm rỗng → mặc định 1.0');
+});
+
+test('ĐĐ5: hố đào — m = 0 (vách đứng có cừ) không bị thay bằng 0.58', () => {
+    const st = pitVolume(10, 20, 3, 0);
+    assert.equal(st.m, 0);
+    assert.equal(st.vDao.toFixed(3), (10 * 20 * 3).toFixed(3), 'V = F·h = 600 m³');
+});
