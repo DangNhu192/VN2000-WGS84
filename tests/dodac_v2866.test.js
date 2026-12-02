@@ -380,3 +380,112 @@ test('ĐĐ11: MiniCAD cảnh báo khối tự cắt khi lưu và khi mở xuất
     // Nét vẽ đang vẽ dùng chung bộ kiểm tra geodesy (bắt cả chạm thẳng hàng)
     assert.match(extractMethod('appCadTool', 'checkSelfIntersection'), /checkPolygonSelfIntersection\(pts\)/);
 });
+
+// ---------------------------------------------------------------- ĐĐ8 (một phần)
+function stakeoutSandbox(state) {
+    const els = {};
+    // Phần tử giả: classList gắn với className như DOM thật (gán className là xóa các lớp cũ)
+    const mk = () => {
+        const e = { innerText: '', className: '', style: {} };
+        e.classList = { add: c => { e.className = (e.className + ' ' + c).trim(); }, contains: c => e.className.split(/\s+/).includes(c) };
+        return e;
+    };
+    const ref = {};
+    const AppState = Object.assign({ kttVal: 105.75, kttDeg: 105, kttMin: 45, muiVal: 3, scaleFactor: 0.9999 }, state);
+    const obj = sandboxObj('appStakeout', ['stakeTarget', 'updateTargetCard', 'updateLiveNavigation', 'updatePointerRotation', 'initOrientationListener'], {
+        AppState, appStakeout: ref, calcGeoDistanceAndAzimuth: geoDist,
+        document: { getElementById: id => els[id] || (els[id] = mk()) }
+    }, 'updateStakeoutMiniMap() {}, playBeepSound() {}, compassHeading: 0');
+    Object.assign(ref, obj);
+    return { st: ref, els, AppState };
+}
+// Bản sao calcGeoDistanceAndAzimuth (hàm toàn cục của app.js, mặt cầu R = 6 378 137 m)
+const geoDist = new Function(`${APP_SRC.slice(APP_SRC.indexOf('function calcGeoDistanceAndAzimuth('), APP_SRC.indexOf('// Tính khoảng cách phẳng trắc địa giữa 2 mốc'))}; return calcGeoDistanceAndAzimuth;`)();
+
+test('ĐĐ8: cự ly bố trí tính trên lưới VN-2000 — 50 m về hướng Bắc lưới hiển thị 50.00 m (haversine cũ: 50.318 m)', () => {
+    const { st, els } = stakeoutSandbox();
+    const cur = g.convertWgsToVn2k(10.8, 106.7, 105.75, 0.9999);
+    const tgt = { x: cur.X + 50, y: cur.Y };
+    const w = g.convertVn2kToWgs(tgt.x, tgt.y, 105.75, 0.9999);
+    const gps = g.convertVn2kToWgs(cur.X, cur.Y, 105.75, 0.9999);
+    const sphere = geoDist(gps.lat, gps.lng, w.lat, w.lng).distance;
+    assert.ok(Math.abs(sphere - 50.318) < 0.01, `haversine = ${sphere}`); // 50 m lưới → 50.318 m trên mặt cầu (+0.6%)
+    st.selectedPoint = { name: 'M1', x: tgt.x, y: tgt.y, lat: w.lat, lng: w.lng, kttVal: 105.75, mui: 3 };
+    const s2 = stakeoutSandbox({ lastGps: { lat: gps.lat, lng: gps.lng, accuracy: 3 } });
+    s2.st.selectedPoint = st.selectedPoint;
+    s2.st.updateLiveNavigation();
+    assert.match(s2.els.txtStakeoutDirectionPrompt.innerText, /Khoảng 50\.00m · α = 0°00'00"/);
+    assert.equal(s2.els.txtStakeoutDeltaX.innerText, '+50.00m');
+    assert.equal(s2.els.txtStakeoutDeltaY.innerText, '+0.00m');
+    assert.equal(s2.els.txtStakeoutGpsAcc.innerText, '±3.0m');
+});
+
+test('ĐĐ8: "đã đến" chỉ khi S < max(0.5, 2·sai số GPS), ghi khoảng cách thật ±sai số (không còn "0.0 m … CHÍNH XÁC")', () => {
+    const cur = g.convertWgsToVn2k(10.8, 106.7, 105.75, 0.9999);
+    const gps = g.convertVn2kToWgs(cur.X, cur.Y, 105.75, 0.9999);
+    const target = (dx) => {
+        const w = g.convertVn2kToWgs(cur.X + dx, cur.Y, 105.75, 0.9999);
+        return { name: 'M', x: cur.X + dx, y: cur.Y, lat: w.lat, lng: w.lng, kttVal: 105.75, mui: 3 };
+    };
+    // Sai số ±0.1 m (RTK): ngưỡng 0.5 m → 0.49 m là đã đến, hiện đúng 0.49 m
+    let s = stakeoutSandbox({ lastGps: { lat: gps.lat, lng: gps.lng, accuracy: 0.1 } });
+    s.st.selectedPoint = target(0.49);
+    s.st.updateLiveNavigation();
+    assert.ok(s.els.txtStakeoutDistance.classList.contains('arrived'));
+    assert.match(s.els.txtStakeoutDistance.innerText, /🎯 0\.49 m \(±0\.1 m\)/);
+    assert.ok(!/CHÍNH XÁC/.test(s.els.txtStakeoutDirectionPrompt.innerText));
+    // Sai số ±3 m (điện thoại): ngưỡng 6 m — 5 m là "đã đến trong phạm vi sai số", 7 m thì chưa
+    s = stakeoutSandbox({ lastGps: { lat: gps.lat, lng: gps.lng, accuracy: 3 } });
+    s.st.selectedPoint = target(5);
+    s.st.updateLiveNavigation();
+    assert.equal(s.st.arriveTolerance, 6);
+    assert.match(s.els.txtStakeoutDirectionPrompt.innerText, /Đã đến mốc trong phạm vi sai số GPS ±3\.0 m — còn 5\.00 m/);
+    s.st.selectedPoint = target(7);
+    s.st.updateLiveNavigation();
+    assert.ok(!s.els.txtStakeoutDistance.classList.contains('arrived'));
+    // Không có accuracy: không lỗi, ghi ±?
+    s = stakeoutSandbox({ lastGps: { lat: gps.lat, lng: gps.lng } });
+    s.st.selectedPoint = target(10);
+    s.st.updateLiveNavigation();
+    assert.equal(s.els.txtStakeoutGpsAcc.innerText, '±?');
+});
+
+test('ĐĐ8: mốc lưu theo KTT khác được đổi về KTT hiện hành trước khi tính ΔX/ΔY (cũ: lệch hàng km)', () => {
+    const cur = g.convertWgsToVn2k(10.8, 106.7, 105.75, 0.9999);
+    const gps = g.convertVn2kToWgs(cur.X, cur.Y, 105.75, 0.9999);
+    // Mốc cách 20 m về hướng Đông, nhưng lưu theo KTT 104°30' (An Giang)
+    const wT = g.convertVn2kToWgs(cur.X, cur.Y + 20, 105.75, 0.9999);
+    const other = g.convertWgsToVn2k(wT.lat, wT.lng, 104.5, 0.9999);
+    assert.ok(Math.abs(other.Y - (cur.Y + 20)) > 1000, 'cùng điểm nhưng Y theo KTT khác lệch > 1 km');
+    const s = stakeoutSandbox({ lastGps: { lat: gps.lat, lng: gps.lng, accuracy: 0.05 } });
+    s.st.selectedPoint = { name: 'AG', x: other.X, y: other.Y, lat: wT.lat, lng: wT.lng, ktt: "104°30'", mui: 3 };
+    const T = s.st.stakeTarget(s.st.selectedPoint);
+    assert.equal(T.converted, true);
+    assert.ok(Math.abs(T.Y - (cur.Y + 20)) < 0.001 && Math.abs(T.X - cur.X) < 0.001, `${T.X} ${T.Y}`);
+    s.st.updateLiveNavigation();
+    assert.equal(s.els.txtStakeoutDeltaY.innerText, '+20.00m');
+    assert.equal(s.els.txtStakeoutDeltaX.innerText, '+0.00m');
+    s.st.updateTargetCard();
+    assert.match(s.els.txtStakeoutTargetLatLng.innerText, /đổi từ KTT 104°30' về KTT hiện hành/);
+    // Mốc chỉ có X,Y (không lat/lng) cùng KTT → tự tính lat/lng để chỉ hướng
+    const T2 = s.st.stakeTarget({ x: cur.X + 5, y: cur.Y, kttVal: 105.75, mui: 3 });
+    assert.ok(Number.isFinite(T2.lat) && Number.isFinite(T2.lng) && T2.converted === false);
+});
+
+test('ĐĐ8: la bàn Android chỉ dùng deviceorientationabsolute khi có; alpha tương đối bị bỏ qua', () => {
+    const listeners = {};
+    const win = { 'ondeviceorientationabsolute': null, addEventListener: (t, fn) => { (listeners[t] = listeners[t] || []).push(fn); } };
+    const holder = {};
+    const obj = sandboxObj('appStakeout', ['initOrientationListener'], {
+        window: win, DeviceOrientationEvent: function () {}, appStakeout: holder
+    }, 'updatePointerRotation() {}, compassHeading: 0, hasOrientationListener: false');
+    Object.assign(holder, obj);
+    win.DeviceOrientationEvent = function () {};
+    holder.initOrientationListener();
+    assert.deepEqual(Object.keys(listeners), ['deviceorientationabsolute'], 'không đăng ký thêm deviceorientation (tương đối)');
+    listeners.deviceorientationabsolute[0]({ type: 'deviceorientationabsolute', alpha: 90 });
+    assert.equal(holder.compassHeading, 270);
+    // Sự kiện tương đối (absolute=false) không ghi đè hướng
+    listeners.deviceorientationabsolute[0]({ type: 'deviceorientation', alpha: 10, absolute: false });
+    assert.equal(holder.compassHeading, 270);
+});

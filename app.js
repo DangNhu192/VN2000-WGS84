@@ -14404,6 +14404,41 @@ const appStakeout = {
         }
     },
 
+    /**
+     * Tọa độ lưới của mốc theo KTT/múi HIỆN HÀNH. Mốc lưu theo KTT/múi khác (p.kttVal / p.ktt / p.mui) được đổi
+     * về KTT hiện hành (convertVn2kToVn2k) trước khi tính ΔX, ΔY — nếu không ΔX/ΔY lệch hàng km.
+     * Thiếu X/Y thì tính từ lat/lng; thiếu lat/lng thì tính từ X/Y.
+     */
+    stakeTarget(p) {
+        const num = v => (typeof v === 'number' ? v : parseFloat(v));
+        const curKtt = AppState.kttVal, curK0 = AppState.scaleFactor || 0.9999;
+        let x = num(p.x), y = num(p.y), lat = num(p.lat), lng = num(p.lng);
+        let srcKtt = num(p.kttVal !== undefined ? p.kttVal : p.kttDecimal);
+        if (!(srcKtt > 100 && srcKtt < 115) && typeof p.ktt === 'string') {
+            const m = p.ktt.match(/(1[01]\d)\s*[°o]\s*(\d{1,2})/);
+            if (m) srcKtt = Number(m[1]) + Number(m[2]) / 60;
+        }
+        const hasSrc = srcKtt > 100 && srcKtt < 115;
+        const srcK0 = Number(p.mui) === 6 ? 0.9996 : (Number(p.mui) === 3 ? 0.9999 : curK0);
+        const hasXY = Number.isFinite(x) && Number.isFinite(y) && x > 100000;
+        const hasLL = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+        let converted = false;
+        try {
+            if (hasXY && hasSrc && (Math.abs(srcKtt - curKtt) > 1e-9 || Math.abs(srcK0 - curK0) > 1e-9)) {
+                const r = convertVn2kToVn2k(x, y, srcKtt, srcK0, curKtt, curK0);
+                if (r) { x = r.X; y = r.Y; converted = true; }
+            } else if (!hasXY && hasLL) {
+                const v = convertWgsToVn2k(lat, lng, curKtt, curK0);
+                x = v.X; y = v.Y; converted = true;
+            }
+            if (!hasLL && Number.isFinite(x) && Number.isFinite(y)) {
+                const w = convertVn2kToWgs(x, y, curKtt, curK0);
+                lat = w.lat; lng = w.lng;
+            }
+        } catch (e) {}
+        return { X: x, Y: y, lat, lng, converted, srcKtt: hasSrc ? srcKtt : curKtt };
+    },
+
     updateTargetCard() {
         const nameEl = document.getElementById('txtStakeoutTargetName');
         const xEl = document.getElementById('txtStakeoutTargetX');
@@ -14419,10 +14454,14 @@ const appStakeout = {
         }
 
         const p = appStakeout.selectedPoint;
+        // X, Y hiển thị theo KTT hiện hành (cùng hệ với ΔX, ΔY khi dẫn đường)
+        const T = appStakeout.stakeTarget(p);
         if (nameEl) nameEl.innerText = p.name;
-        if (xEl) xEl.innerText = parseFloat(p.x).toFixed(3);
-        if (yEl) yEl.innerText = parseFloat(p.y).toFixed(3);
-        if (latLngEl) latLngEl.innerText = `Lat: ${parseFloat(p.lat).toFixed(6)} | Lng: ${parseFloat(p.lng).toFixed(6)}`;
+        if (xEl) xEl.innerText = Number(T.X).toFixed(3);
+        if (yEl) yEl.innerText = Number(T.Y).toFixed(3);
+        const kttNote = T.converted && T.srcKtt !== AppState.kttVal
+            ? ` | X,Y đổi từ KTT ${Math.floor(T.srcKtt + 1e-9)}°${String(Math.round((T.srcKtt - Math.floor(T.srcKtt + 1e-9)) * 60)).padStart(2, '0')}' về KTT hiện hành` : '';
+        if (latLngEl) latLngEl.innerText = `Lat: ${Number(T.lat).toFixed(6)} | Lng: ${Number(T.lng).toFixed(6)}${kttNote}`;
     },
 
     initOrientationListener() {
@@ -14433,9 +14472,12 @@ const appStakeout = {
             if (e.webkitCompassHeading !== undefined) {
                 // iOS Safari
                 heading = e.webkitCompassHeading;
-            } else if (e.alpha !== null) {
-                // Android Chrome
+            } else if (e.alpha !== null && e.alpha !== undefined && (e.type === 'deviceorientationabsolute' || e.absolute === true)) {
+                // Android: chỉ dùng alpha TUYỆT ĐỐI (theo hướng Bắc). Alpha tương đối của 'deviceorientation'
+                // trên Chrome Android không theo hướng Bắc → bỏ, tránh hai nguồn ghi đè nhau làm mũi tên nhảy.
                 heading = 360 - e.alpha;
+            } else {
+                return;
             }
             appStakeout.compassHeading = (heading + 360) % 360;
             appStakeout.updatePointerRotation();
@@ -14444,8 +14486,10 @@ const appStakeout = {
         if (window.DeviceOrientationEvent) {
             if (typeof DeviceOrientationEvent.requestPermission === 'function') {
                 window.addEventListener('deviceorientation', handleOrientation, true);
-            } else {
+            } else if ('ondeviceorientationabsolute' in window) {
                 window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+            } else {
+                // Trình duyệt không có sự kiện absolute: chỉ nhận khi e.absolute === true (lọc trong handler).
                 window.addEventListener('deviceorientation', handleOrientation, true);
             }
             appStakeout.hasOrientationListener = true;
@@ -14473,34 +14517,49 @@ const appStakeout = {
         }
 
         const p = appStakeout.selectedPoint;
-        const targetLat = parseFloat(p.lat);
-        const targetLng = parseFloat(p.lng);
-        const targetX = parseFloat(p.x);
-        const targetY = parseFloat(p.y);
+        // Mốc theo KTT/múi hiện hành (đổi về nếu mốc lưu theo KTT khác)
+        const T = appStakeout.stakeTarget(p);
+        const targetLat = T.lat;
+        const targetLng = T.lng;
 
-        // Tính khoảng cách và góc phương vị
+        // Mũi tên la bàn: phương vị thật (theo hướng Bắc thật) từ lat/lng
         const nav = calcGeoDistanceAndAzimuth(gps.lat, gps.lng, targetLat, targetLng);
-        const dist = nav.distance;
+        let dist = nav.distance;
         const targetAzimuth = nav.azimuth;
 
-        // Tính delta theo VN-2000 nếu có tọa độ hiện tại
+        // Số hiển thị: cự ly S = √(ΔX²+ΔY²) và góc định hướng α = atan2(ΔY, ΔX) trên LƯỚI VN-2000 — cùng hệ với
+        // ΔX, ΔY bên cạnh (haversine trên mặt cầu lệch tới 0.6%: 100 m lưới ra 100.635 m).
+        let gridAz = null;
         try {
             const curPt = convertWgsToVn2k(gps.lat, gps.lng, AppState.kttVal, AppState.scaleFactor);
-            const dX = targetX - curPt.X;
-            const dY = targetY - curPt.Y;
-            if (dxEl) dxEl.innerText = `${dX >= 0 ? '+' : ''}${dX.toFixed(2)}m`;
-            if (dyEl) dyEl.innerText = `${dY >= 0 ? '+' : ''}${dY.toFixed(2)}m`;
+            const dX = T.X - curPt.X;
+            const dY = T.Y - curPt.Y;
+            if (Number.isFinite(dX) && Number.isFinite(dY)) {
+                dist = Math.hypot(dX, dY);
+                gridAz = (Math.atan2(dY, dX) * 180 / Math.PI + 360) % 360;
+                const signed = v => { const r = Math.abs(v) < 0.005 ? 0 : v; return `${r >= 0 ? '+' : ''}${r.toFixed(2)}m`; };
+                if (dxEl) dxEl.innerText = signed(dX);
+                if (dyEl) dyEl.innerText = signed(dY);
+            }
         } catch (e) {}
+        const azSec = gridAz === null ? 0 : Math.round(gridAz * 3600) % 1296000;
+        const azText = gridAz === null ? '' : ` · α = ${Math.floor(azSec / 3600)}°${String(Math.floor((azSec % 3600) / 60)).padStart(2, '0')}'${String(azSec % 60).padStart(2, '0')}"`;
 
-        if (accEl) accEl.innerText = `±${gps.accuracy.toFixed(1)}m`;
+        const acc = Number(gps.accuracy);
+        const accOk = Number.isFinite(acc) && acc > 0;
+        if (accEl) accEl.innerText = accOk ? `±${acc.toFixed(1)}m` : '±?';
+        // GPS không phân biệt được vị trí tốt hơn sai số của nó: chỉ báo "đã đến" khi S < max(0.5 m, 2·sai số)
+        // và luôn ghi khoảng cách thật kèm ±sai số (không làm tròn thành 0.0 m, không báo "chính xác").
+        const arriveTol = Math.max(0.5, accOk ? 2 * acc : 0.5);
+        appStakeout.arriveTolerance = arriveTol;
 
         // Hiển thị cự ly và class màu sắc
         if (distEl) {
             distEl.className = 'stakeout-dist-val';
-            if (dist < 0.5) {
+            if (dist < arriveTol) {
                 distEl.classList.add('arrived');
-                distEl.innerText = "🎯 0.0 m";
-                if (dirEl) dirEl.innerText = "✓ ĐÃ ĐẾN VỊ TRÍ MỐC CHÍNH XÁC!";
+                distEl.innerText = `🎯 ${dist.toFixed(2)} m${accOk ? ` (±${acc.toFixed(1)} m)` : ''}`;
+                if (dirEl) dirEl.innerText = `✓ Đã đến mốc trong phạm vi sai số GPS${accOk ? ` ±${acc.toFixed(1)} m` : ''} — còn ${dist.toFixed(2)} m`;
                 triggerHaptic('success');
                 appStakeout.playBeepSound(880, 200);
             } else if (dist < 2.0) {
@@ -14516,7 +14575,7 @@ const appStakeout = {
                 if (Math.abs(relAngle) > 20) {
                     turnText = relAngle > 0 ? `Rẽ phải ${Math.round(relAngle)}°` : `Rẽ trái ${Math.round(-relAngle)}°`;
                 }
-                if (dirEl) dirEl.innerText = `${turnText} ➔ Khoảng ${dist < 100 ? dist.toFixed(1) + 'm' : Math.round(dist) + 'm'}`;
+                if (dirEl) dirEl.innerText = `${turnText} ➔ Khoảng ${dist < 100 ? dist.toFixed(2) + 'm' : Math.round(dist) + 'm'}${azText}`;
             }
         }
 
