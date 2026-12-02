@@ -555,6 +555,9 @@ test('[AC12] submitPolarVertex: ô góc là type="text", bắn đỉnh theo D-M-
     assert.ok(html.includes('id="cadPolarAzimuthEcho"'), 'có dòng hiển thị lại góc đã hiểu');
     assert.ok(/Góc định hướng α \(0 - 360°, độ-phút-giây hoặc độ thập phân\):/.test(html));
     assert.ok(appJs.includes('"Góc định hướng α (0 - 360°, độ-phút-giây hoặc độ thập phân):": "'), 'khóa dịch tiếng Anh theo nhãn mới');
+    const polarModal = html.slice(html.indexOf('id="modalCadPolarInput"'), html.indexOf('id="modalCadCoordInput"'));
+    assert.ok(!polarModal.includes('$S$') && !polarModal.includes('$\\alpha$'), 'mô tả không còn ký hiệu LaTeX thô $S$ / $\\alpha$');
+    assert.ok(polarModal.includes('góc định hướng α (0° - 360°, tính từ hướng Bắc theo chiều kim đồng hồ)'));
 
     const els = { txtCadPolarDist: { value: '25' }, txtCadPolarAzimuth: { value: '45 30 15' }, cadPolarAzimuthEcho: { textContent: '', style: {} }, modalCadPolarInput: { style: {} } };
     const toasts = [], added = [];

@@ -42894,7 +42894,7 @@ const appI18n = {
         "📏 Nạp Tuyến": "📏 Load Polyline",
         "✓ Nạp Đa Giác": "✓ Load Polygon",
         "🎯 Bắn Đỉnh Theo Cự Ly & Phương Vị": "🎯 Ban Dinh according to distance & Azimuth",
-        "Dựng đỉnh tiếp theo từ đỉnh trước dựa trên cự ly $S$ và góc phương vị $\\alpha$ (0° - 360°).": "Dung dinh tiep according to tu dinh truoc dua on distance $S$ va angle azimuth $\\alpha$ (0° - 360°).",
+        "Dựng đỉnh tiếp theo từ đỉnh trước theo cự ly S và góc định hướng α (0° - 360°, tính từ hướng Bắc theo chiều kim đồng hồ).": "Set the next vertex from the previous one by distance S and grid bearing α (0° - 360°, clockwise from North).",
         "• Đỉnh gốc:": "• Base Vertex:",
         "• Tọa độ gốc:": "• Base Coordinates:",
         "Khoảng cách lẻ S (mét):": "distance le S (meters):",
