@@ -12142,8 +12142,11 @@ function doGet(e) {
         const kttStr = (AppState.kttDeg ? (AppState.kttDeg + '°' + String(AppState.kttMin).padStart(2,'0') + "'") : "105°45'");
 
         const features = [];
+        // Đỉnh chung của nhiều thửa lưu một lần mỗi thửa → chỉ ghi một điểm
+        const seenPt = new Set();
+        const uniq = pts.filter(p => { const k = (p.name || '') + '|' + (parseFloat(p.lat) || 0).toFixed(8) + '|' + (parseFloat(p.lng) || 0).toFixed(8); if (seenPt.has(k)) return false; seenPt.add(k); return true; });
 
-        pts.forEach((p, idx) => {
+        uniq.forEach((p, idx) => {
             const lat = parseFloat(p.lat) || 0;
             const lng = parseFloat(p.lng) || 0;
             const elev = parseFloat(p.h || 0);
@@ -12172,36 +12175,10 @@ function doGet(e) {
             });
         });
 
-        if (pts.length >= 2) {
-            const coords = pts.map(p => [parseFloat(p.lng) || 0, parseFloat(p.lat) || 0, parseFloat(p.h || 0)]);
-            if (pts.length >= 3) {
-                coords.push([parseFloat(pts[0].lng) || 0, parseFloat(pts[0].lat) || 0, parseFloat(pts[0].h || 0)]);
-                features.push({
-                    type: "Feature",
-                    geometry: {
-                        type: "Polygon",
-                        coordinates: [coords]
-                    },
-                    properties: {
-                        name: `Ranh_${projName}`,
-                        type: "Ranh thửa đất / Tuyến đo",
-                        total_points: pts.length
-                    }
-                });
-            } else {
-                features.push({
-                    type: "Feature",
-                    geometry: {
-                        type: "LineString",
-                        coordinates: coords
-                    },
-                    properties: {
-                        name: `Tuyen_${projName}`,
-                        type: "Tuyến đo trắc địa",
-                        total_points: pts.length
-                    }
-                });
-            }
+        // Ranh / tuyến: đúng từng khối đã gắn mã (không tự nối mọi mốc thành một đa giác); GisIO khép vòng + đúng chiều RFC 7946
+        const geo = this.getExportGeometry();
+        if (geo.geometry.length && typeof GisIO !== 'undefined') {
+            JSON.parse(GisIO.toGeoJsonText(geo.geometry)).features.forEach(f => features.push(f));
         }
 
         const geojsonObj = {
@@ -12245,9 +12222,12 @@ function doGet(e) {
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     },
 
-    // Mốc của phân hệ dự án chỉ có một ranh/tuyến nối tuần tự, khác với CAD (nhiều khối riêng lẻ)
+    // Mốc dự án → đối tượng GIS. KHÔNG nối mọi mốc theo thứ tự sổ thành một "ranh" (dự án nhiều thửa / tuyến / điểm rời
+    // sẽ ra đa giác tự cắt). Chỉ mốc có gắn mã khối (shapeName/blockName — khối MiniCAD đã lưu, như bản vẽ DXF/PDF dùng)
+    // mới dựng lại thành ĐÚNG từng ranh/tuyến; mốc còn lại chỉ xuất dạng điểm.
     getExportGeometry() {
         const raw = (this.getExportPoints ? this.getExportPoints() : null) || appData.getPoints(AppState.currentProject) || [];
+        const seen = new Set();
         const points = raw
             .map(p => ({
                 lat: parseFloat(p.lat), lng: parseFloat(p.lng), h: parseFloat(p.h) || 0,
@@ -12255,18 +12235,17 @@ function doGet(e) {
                 x: parseFloat(p.x) || 0, y: parseFloat(p.y) || 0,
                 style: p.pointStyle || p.style || 'circle', color: p.pointColor || p.color || ''
             }))
-            .filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat !== 0 && p.lng !== 0);
+            .filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat !== 0 && p.lng !== 0)
+            // Đỉnh chung của nhiều thửa được lưu một lần mỗi thửa: chỉ ghi một điểm
+            .filter(p => { const k = p.name + '|' + p.lat.toFixed(8) + '|' + p.lng.toFixed(8); if (seen.has(k)) return false; seen.add(k); return true; });
 
         const geometry = [];
-        const projName = this._exportBaseName();
-        if (points.length >= 2) {
-            const ring = points.map(p => ({ lng: p.lng, lat: p.lat, h: p.h }));
-            if (points.length >= 3) {
-                ring.push({ lng: ring[0].lng, lat: ring[0].lat, h: ring[0].h });
-                geometry.push({ kind: 'polygon', name: `Ranh_${projName}`, note: '', crs: 'wgs84', rings: [ring] });
-            } else {
-                geometry.push({ kind: 'line', name: `Tuyen_${projName}`, note: '', crs: 'wgs84', rings: [ring] });
-            }
+        const tagged = (raw || []).filter(p => p && (p.shapeName || p.blockName));
+        if (tagged.length && typeof appCadTool !== 'undefined' && typeof appCadTool.shapesFromTaggedPoints === 'function'
+            && typeof appGis !== 'undefined' && typeof appGis.featuresFromShapes === 'function') {
+            let shapes = [];
+            try { shapes = appCadTool.shapesFromTaggedPoints(tagged.map(p => Object.assign({}, p)), AppState.currentProject || 'DuAn') || []; } catch (e) { shapes = []; }
+            appGis.featuresFromShapes(shapes.filter(sh => sh.mode !== 'point')).forEach(f => geometry.push(f));
         }
         return { points, geometry };
     },
@@ -12390,7 +12369,8 @@ function doGet(e) {
         kml += `<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\r\n`;
         kml += `<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle><PolyStyle><color>4000ffff</color></PolyStyle></Style>\r\n`;
 
-        pts.forEach(p => {
+        const seenPt = new Set();
+        pts.filter(p => { const k = (p.name || '') + '|' + (parseFloat(p.lat) || 0).toFixed(8) + '|' + (parseFloat(p.lng) || 0).toFixed(8); if (seenPt.has(k)) return false; seenPt.add(k); return true; }).forEach(p => {
             const lat = parseFloat(p.lat) || 0;
             const lng = parseFloat(p.lng) || 0;
             const cleanName = escapeXml(p.name || 'Moc');
@@ -12407,19 +12387,15 @@ function doGet(e) {
             kml += `<Point><coordinates>${lng.toFixed(8)},${lat.toFixed(8)},${(parseFloat(p.h) || 0).toFixed(3)}</coordinates></Point>\r\n</Placemark>\r\n`;
         });
 
-        if (pts.length >= 2) {
-            kml += `<Placemark>\r\n<name>Ranh: ${escapeXml(projName)}</name>\r\n<styleUrl>#lineStyle</styleUrl>\r\n`;
-            if (pts.length >= 3) {
-                kml += `<Polygon><outerBoundaryIs><LinearRing><coordinates>\r\n`;
-                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
-                kml += `${pts[0].lng},${pts[0].lat},0\r\n`;
-                kml += `</coordinates></LinearRing></outerBoundaryIs></Polygon>\r\n`;
-            } else {
-                kml += `<LineString><coordinates>\r\n`;
-                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
-                kml += `</coordinates></LineString>\r\n`;
-            }
-            kml += `</Placemark>\r\n`;
+        // Ranh / tuyến: đúng từng khối đã gắn mã (Polygon / LineString), không tự nối mọi mốc thành một ranh
+        const geo = this.getExportGeometry();
+        if (geo.geometry.length && typeof GisIO !== 'undefined' && GisIO.toKmlPlacemarks) {
+            kml += `<Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>\r\n`;
+            kml += GisIO.toKmlPlacemarks(geo.geometry.map(f => Object.assign({}, f, {
+                description: f.kind === 'polygon'
+                    ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
+                    : `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m`
+            })));
         }
 
         kml += `</Document>\r\n</kml>`;
@@ -38249,58 +38225,20 @@ const appCadTool = {
         showToast(`✓ Đã xuất số liệu Famis: ${base}_Famis.dat (${i - 1} điểm)`);
     },
 
+    // KML Google Earth: đúng kiểu hình học từng khối (ranh → Polygon khép vòng, tuyến → LineString, điểm rời → Point),
+    // mọi chữ được thoát ký tự XML (tên có "&" hoặc "<" không làm vỡ tệp); không dùng <extrude> (vô nghĩa khi clampToGround).
     exportKml() {
-        const allShapes = this._getAllExportShapes();
-        const selectedShapes = allShapes.filter(s => s.selected !== false);
-        if (selectedShapes.length === 0) {
-            showToast("⚠️ Vui lòng chọn ít nhất 1 khối để xuất Google Earth KML!", true);
-            return;
-        }
-
-        const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "MiniCAD";
-        let kml = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <name>${projName} - Bản Đồ Ranh Thửa VN2000</name>
-    <Style id="polyStyle">
-      <LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle>
-      <PolyStyle><color>4d00aaff</color></PolyStyle>
-    </Style>`;
-
-        selectedShapes.forEach((s, idx) => {
-            const coordsKml = (s.vertices || []).map(v => `${(v.lng || 0).toFixed(7)},${(v.lat || 0).toFixed(7)},0`).join(' ');
-            const first = (s.vertices && s.vertices[0]) ? `${(s.vertices[0].lng || 0).toFixed(7)},${(s.vertices[0].lat || 0).toFixed(7)},0` : '';
-            kml += `
-    <Placemark>
-      <name>${s.name || ('Khối ' + (idx + 1))}</name>
-      <description><![CDATA[Diện tích: ${(s.stats?.area || 0).toFixed(2)} m²<br>Chu vi: ${(s.stats?.perimeter || 0).toFixed(2)} m]]></description>
-      <styleUrl>#polyStyle</styleUrl>
-      <Polygon>
-        <extrude>1</extrude>
-        <altitudeMode>clampToGround</altitudeMode>
-        <outerBoundaryIs>
-          <LinearRing>
-            <coordinates>${coordsKml} ${first}</coordinates>
-          </LinearRing>
-        </outerBoundaryIs>
-      </Polygon>
-    </Placemark>`;
-        });
-
-        kml += `
-  </Document>
-</kml>`;
-
-        const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${projName}_GoogleEarth.kml`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast("✓ Đã xuất tệp Google Earth 3D (.kml)");
+        const selectedShapes = this._selectedExportShapes('Google Earth KML');
+        if (!selectedShapes) return;
+        if (typeof GisIO === 'undefined' || !GisIO.toKmlText) return showToast('❌ Chưa nạp động cơ GIS (src/core/gis_io.js)!', true);
+        const projName = this._cadBaseName();
+        const feats = appGis.featuresFromShapes(selectedShapes).map(f => Object.assign({}, f, {
+            description: f.kind === 'polygon'
+                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
+                : (f.kind === 'line' ? `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m` : (f.note || (f.properties || {}).block || ''))
+        }));
+        this._downloadText(GisIO.toKmlText(feats, { name: `${projName} - Bản đồ ranh thửa VN-2000` }), `${projName}_GoogleEarth.kml`, 'application/vnd.google-earth.kml+xml;charset=utf-8');
+        showToast(`✓ Đã xuất tệp Google Earth (.kml): ${feats.length} đối tượng`);
     },
 
     // Khối đang được chọn để xuất (các exporter vector GIS dùng chung bộ lọc này)
