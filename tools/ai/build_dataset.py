@@ -211,6 +211,38 @@ FREE = [
 for t, tool, args in FREE:
     D.append((t, tool, args))
 
+# --- v2.8.65: văn nói & cách nói mới (KHÔNG thêm câu gõ sai: sửa lỗi gõ dựa vào vốn từ sạch của bộ câu này) ---
+add(['quy đổi tọa độ vừa rồi về KTT An Giang'], 'rezone', {'toProvince': 'An Giang'})
+add(['quy đổi điểm này sang hệ KTT Cần Thơ'], 'rezone', {'toProvince': 'Cần Thơ'})
+add(['dẫn mình tới mốc M4 để cắm', 'đưa tôi ra mốc M4'], 'stakeoutPoint', {'name': 'M4'})
+add(['lùi lại một bước', 'quay lại bước trước'], 'cadAction', {'action': 'undo'})
+add(['mình đang đứng ở chỗ nào', 'em đang ở đâu vậy'], 'whereAmI', {})
+add(['trợ lý giúp được việc gì', 'app làm được những gì'], 'help', {})
+add(['quay về tiếng Việt', 'trở về tiếng Việt'], 'appMode', {'target': 'lang', 'value': 'vi'})
+add(['múi 3 độ', 'dùng múi 3 độ'], 'setMui', {'mui': 3})
+add(['múi 6 độ', 'dùng múi 6 độ'], 'setMui', {'mui': 6})
+add(['kiểm tra trùng mốc', 'soát các điểm bị đảo X Y'], 'checkData', {})
+add(['kết nối máy thu GNSS', 'kết nối RTK qua bluetooth'], 'open', {'target': 'drawerItem_settings_rtk'})
+add(['xuất file dxf', 'xuất bản vẽ dxf cho AutoCAD', 'in ra file autocad'], 'exportDrawing', {'format': 'dwg'})
+# Cách nói lịch sự / văn nói bọc quanh lệnh ngắn
+POLITE = [('giúp tôi {}', 'v'), ('cho em {} với', 'v'), ('{} nhé', 'v'), ('làm ơn {} giùm', 'v')]
+for (txt, tool, args) in [('mở bản đồ', 'open', {'target': 'drawerItem_map'}), ('mở minicad', 'open', {'target': 'drawerItem_cad_tool'}),
+                          ('mở sổ đo', 'open', {'target': 'drawerItem_datamgmt'}), ('mở camera', 'open', {'target': 'drawerItem_camera'}),
+                          ('mở bảng kê', 'cadAction', {'action': 'table'}), ('vẽ đa giác', 'cadAction', {'action': 'polygon'}),
+                          ('kiểm tra số liệu', 'checkData', {}), ('thống kê bản vẽ', 'cadSummary', {})]:
+    for tpl, _ in POLITE:
+        D.append((tpl.format(txt), tool, args))
+
+# Loại mọi câu trùng bộ đánh giá giữ riêng (tools/ai/eval_vi*.json) — đo trên câu chưa từng thấy
+def _fold(t):
+    return strip_accents(t).lower().strip()
+HELD = set()
+for fn in sorted(os.listdir(os.path.join(ROOT, 'tools', 'ai'))):
+    if fn.startswith('eval_vi') and fn.endswith('.json'):
+        for it in json.load(open(os.path.join(ROOT, 'tools', 'ai', fn), encoding='utf-8'))['items']:
+            HELD.add(_fold(it[0]))
+D = [d for d in D if _fold(d[0]) not in HELD]
+
 # Bỏ trùng
 seen, out = set(), []
 for t, tool, args in D:
