@@ -116,7 +116,7 @@ function makeCadEnv(state = {}) {
     env.AppState = Object.assign({ kttVal: 105.75, kttDeg: 105, kttMin: 45, muiVal: 3, scaleFactor: 0.9999, provinceName: 'TP. Hồ Chí Minh', currentProject: 'Dự án Hòa Bình' }, state);
     const src = `return ({\n${CAD_METHODS.map(n => method(n, 'appCadTool')).join(',\n')}\n});`;
     const factory = new Function('AppState', 'showToast', 'saveBlobFile', 'DxfR2000', 'summaryTablesMode', 'titleBlockLines', 'exportRasterLayerNames', 'convertWgsToVn2k', 'effectiveCentralMeridian',
-        `${topFn('summaryTablesMode')}\n${topFn('titleBlockLines')}\n${src}`);
+        `${topFn('summaryTablesMode')}\n${topFn('titleBlockLines')}\n${topFn('cadArea01')}\n${src}`);
     const cad = factory(env.AppState, (msg, isErr) => env.toasts.push({ msg, isErr: !!isErr }), (data, name) => env.files.push({ name, data: String(data) }),
         DxfR2000, undefined, undefined, () => [], () => ({ X: 0, Y: 0 }), state.effectiveCentralMeridian);
     Object.assign(cad, {
@@ -622,4 +622,18 @@ test('[AC15] DGN V7: level theo lớp MiniCAD (bảng ánh xạ), lớp ranh th�
         assert.deepEqual(geom, ['Lớp 10', 'Lớp 11', 'Lớp 21', 'Lớp 22', 'Lớp 41', 'Lớp 42', 'Lớp 10', 'Lớp 20'], 'đọc lại tệp DGN: mỗi khối đúng level của lớp');
         assert.match(toasts.at(-1).m, /level theo lớp: RANH_THUA→10\/20, NHA_CONGTRINH→11\/21, TIM_DUONG→22, CAY_XANH→41, MUONG_NUOC→42, LOP_LA→10/);
     });
+});
+
+// QC v2.8.66 (gộp nhánh): diện tích trên DXF cũng làm tròn 0.1 m² như bản in (TT 26/2024), dòng tổng = tổng các số đã ghi
+test('[QC BĐ5] DXF: nhãn S= và bảng thửa ghi diện tích 0.1 m², tổng cộng bằng tổng các số đã in', () => {
+    const env = runExportDwg(PARCELS(), { showBlockInfo: true });
+    const all = env.ents.filter(e => e.type === 'TEXT' || e.type === 'MTEXT').map(e => decode(tag(e, 1) || ''));
+    const sLabels = all.filter(s => /^S=/.test(s));
+    assert.ok(sLabels.length >= 2, 'có nhãn diện tích tại tâm thửa');
+    sLabels.forEach(s => assert.match(s, /^S=\d+\.\dm²/, `1 số lẻ: ${s}`));
+    const parcels = PARCELS();
+    const rounded = parcels.map(p => Number((Math.round(p.stats.area * 10) / 10).toFixed(1)));
+    rounded.forEach(r => assert.ok(all.includes(r.toFixed(1)), `bảng có ${r.toFixed(1)}`));
+    const total = rounded.reduce((t, v) => t + v, 0).toFixed(1);
+    assert.ok(all.includes(total), `dòng tổng cộng ${total}`);
 });

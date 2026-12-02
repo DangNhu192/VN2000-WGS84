@@ -36790,7 +36790,7 @@ const appCadTool = {
         }
     },
 
-    // === 2. XUẤT BẢN VẼ AUTOCAD (.DXF) CHUẨN KỸ THUẬT ĐỊA CHÍNH TCVN 7285 & THÔNG TƯ 25/2014 ===
+    // === 2. XUẤT BẢN VẼ AUTOCAD (.DXF) CHUẨN KỸ THUẬT ĐỊA CHÍNH TCVN 7285 & THÔNG TƯ 26/2024 ===
     exportDwg(opts) {
         opts = opts || {};
         const allShapes = Array.isArray(opts.shapes) ? opts.shapes : this._getAllExportShapes();
@@ -37165,7 +37165,7 @@ const appCadTool = {
                         pctStr = ` (${((stats.area / baseProjectArea) * 100).toFixed(2)}%)`;
                     }
                     addText("DIEN_TICH", cX - 8 * S, cY + 3.0 * S, 2.8 * S, `[${cleanSymbol}] ${vnText(shape.name || '')}${pctStr}`);
-                    addText("DIEN_TICH", cX - 8 * S, cY, 2.4 * S, `S=${stats.areaFormatted}m² (${stats.haFormatted}ha)`);
+                    addText("DIEN_TICH", cX - 8 * S, cY, 2.4 * S, `S=${cadArea01(stats.area)}m² (${stats.haFormatted}ha)`);   // 0.1 m² (TT 26/2024)
                     addText("DIEN_TICH", cX - 8 * S, cY - 2.8 * S, 1.8 * S, `P=${stats.perimeterFormatted}m`);
                 } else {
                     // Chế độ mặc định: CHỈ HIỂN THỊ SỐ THỨ TỰ HOẶC KÝ HIỆU KHỐI TẠI TÂM
@@ -37414,7 +37414,7 @@ const appCadTool = {
             });
 
             // Số căn phải sát mép phải ô (72=2)
-            addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + colWSum[2] - 1.0 * S, curTableY - 3.4 * S, 1.7 * S, isPoly ? area.toFixed(2) : '--', 0, "VN_ARIAL", 0, { align: 'right' });
+            addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + colWSum[2] - 1.0 * S, curTableY - 3.4 * S, 1.7 * S, isPoly ? cadArea01(area) : '--', 0, "VN_ARIAL", 0, { align: 'right' });
             addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + colWSum[2] + colWSum[3] - 1.0 * S, curTableY - 3.4 * S, 1.7 * S, pctStr, 0, "VN_ARIAL", 0, { align: 'right' });
 
             curTableY -= dynamicRowH;
@@ -37423,7 +37423,8 @@ const appCadTool = {
 
         // Dòng tổng cộng bảng tổng hợp
         const totalPctVal = (baseProjectArea > 0) ? ((measuredTotalArea / baseProjectArea) * 100.0).toFixed(2) + '%' : '100.00%';
-        const sumTotalRow = ['--', 'TỔNG CỘNG', measuredTotalArea.toFixed(2), totalPctVal];
+        const printedDxfTotal = selectedShapes.reduce((t, s) => t + (s.mode === 'polygon' ? Number(cadArea01(s.stats?.area || 0)) : 0), 0);
+        const sumTotalRow = ['--', 'TỔNG CỘNG', cadArea01(printedDxfTotal), totalPctVal];
         let strX = L.Xpanel0;
         sumTotalRow.forEach((val, cIdx) => {
             if (cIdx >= 2) addText("TEXT_CHINH", strX + colWSum[cIdx] - 1.0 * S, curTableY - 3.6 * S, 1.7 * S, val, 0, "VN_ARIAL", 0, { align: 'right' });
@@ -37517,7 +37518,7 @@ const appCadTool = {
         }
 
         if (meta.showTitleBlock !== false) {
-            // --- 3. KHUNG TÊN BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 25/2014/TT-BTNMT ---
+            // --- 3. KHUNG TÊN BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 26/2024/TT-BTNMT ---
             const tY0 = L.Yin0;
             const tY_top = L.YtitleTop;
             const tX0 = L.Xpanel0;
