@@ -420,3 +420,56 @@ test('BĐ9: 2 mốc khác KTT → không trộn ΔX/ΔY khác lưới, ghi rõ p
     const t = runMeasure(A, B);
     assert.ok(t.includes('Phương vị trên mặt cầu (gần đúng)') && !t.includes('ΔX:'), t);
 });
+
+// =====================================================================
+// 9. [BĐ14] Khung tên bản in: hệ tọa độ đủ KTT/múi/k0; ngày dd/mm/yyyy; viện dẫn TT 26/2024/TT-BTNMT
+// =====================================================================
+test('BĐ14: fmtDateVN thống nhất ngày dd/mm/yyyy (ô chọn ngày yyyy-mm-dd, toLocaleDateString d/m/yyyy)', () => {
+    const f = topFn('fmtDateVN');
+    assert.strictEqual(f('2026-12-02'), '02/12/2026');
+    assert.strictEqual(f('2/12/2026'), '02/12/2026');
+    assert.strictEqual(f('02.12.2026'), '02/12/2026');
+    assert.strictEqual(f('Tháng 12/2026'), 'Tháng 12/2026', 'chữ tự do giữ nguyên');
+    assert.match(f(''), /^\d{2}\/\d{2}\/\d{4}$/, 'trống → hôm nay dạng dd/mm/yyyy');
+});
+
+function crsLabelWith(state, ecm) {
+    const i = appJs.indexOf('function printCrsLabel(');
+    const src = appJs.slice(i, appJs.indexOf('\n}\n', i) + 2);
+    return new Function('AppState', 'effectiveCentralMeridian', src + '\nreturn printCrsLabel();')(state, ecm);
+}
+
+test('BĐ14: dòng hệ tọa độ khung tên "Hệ tọa độ VN-2000, KTT 105°45\', múi 3°, k0 = 0.9999" theo múi đang dùng', () => {
+    assert.strictEqual(crsLabelWith({ muiVal: 3, kttVal: 105.75 }), "Hệ tọa độ VN-2000, KTT 105°45', múi 3°, k0 = 0.9999");
+    assert.strictEqual(crsLabelWith({ muiVal: 3, kttDeg: 104, kttMin: 30 }), "Hệ tọa độ VN-2000, KTT 104°30', múi 3°, k0 = 0.9999");
+    // Múi 6°: dùng kinh tuyến giữa thực sự (hàm chung của nhóm Đo đạc, nếu đã có), k0 = 0.9996
+    assert.strictEqual(crsLabelWith({ muiVal: 6, kttVal: 106.25 }, (k, m) => (m === 6 ? 105 : k)), "Hệ tọa độ VN-2000, KTT 105°00', múi 6°, k0 = 0.9996");
+});
+
+test('BĐ14: khung tên bản in dùng printCrsLabel + fmtDateVN; nguồn ngày MiniCAD và Xuất dữ liệu đã chuẩn hóa', () => {
+    const pdf = cadMethod('exportPdf');
+    assert.ok(pdf.includes('fillTextFit(ctx, printCrsLabel(), pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.2 * pxPerMm), pW - Math.round(5 * pxPerMm));'),
+        'dòng hệ tọa độ trải hết bề rộng khung tên (không bị nén ngang trong nửa cột)');
+    assert.ok(pdf.includes('`Ngày lập: ${fmtDateVN(meta.drawingDate)}`'));
+    assert.ok(!pdf.includes('`Hệ VN-2000 ('), 'bỏ dòng cũ thiếu múi/k0');
+    assert.ok(cadMethod('_getExportMeta').includes("const drawingDate = fmtDateVN(document.getElementById('cadExportDate')?.value);"));
+    assert.ok(extractMethod('_cadExportPayload', appJs.indexOf('const appData = {')).includes('drawingDate: fmtDateVN(o.meta.drawingDate)'));
+});
+
+test('BĐ14: viện dẫn quy phạm bản đồ địa chính cập nhật TT 26/2024/TT-BTNMT, khóa dịch đồng bộ', () => {
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const left = html.split('\n').filter(l => l.includes('25/2014'));
+    assert.deepStrictEqual(left.map(l => l.trim()), ['đo đạc lập bản đồ địa chính (hiệu lực từ 15/01/2025, thay Thông tư 25/2014/TT-BTNMT).</div>'],
+        'index.html chỉ còn nhắc TT 25/2014 ở câu "thay Thông tư 25/2014"');
+    for (const key of [
+        'Quản lý Lớp (Layer) chuẩn Thông tư 26/2024/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc',
+        'Lớp vẽ hiện hành (Chuẩn TT 26/2024/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp',
+        '📑 Quản Lý Lớp (Layer) Chuẩn TT 26/2024/TT-BTNMT',
+        'Thông tư số 26/2024/TT-BTNMT:',
+        'Ngày 26/11/2024 của Bộ Tài nguyên và Môi trường quy định kỹ thuật về đo đạc lập bản đồ địa chính (hiệu lực từ 15/01/2025, thay Thông tư 25/2014/TT-BTNMT).'
+    ]) {
+        assert.ok(appJs.includes(JSON.stringify(key) + ':'), 'có khóa dịch: ' + key);
+        assert.ok(html.replace(/\s+/g, ' ').includes(key), 'index.html có đúng chuỗi: ' + key);
+    }
+    assert.ok(!appJs.includes('"Thông tư số 25/2014/TT-BTNMT:"') && !appJs.includes('Ngày 19/05/2014 của Bộ'), 'bỏ khóa dịch cũ');
+});

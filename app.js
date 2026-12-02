@@ -12108,7 +12108,7 @@ function doGet(e) {
             scaleVal: (isFinite(sv) && sv > 0) ? sv : null, rawScaleVal: (isFinite(sv) && sv > 0) ? String(sv) : 'auto',
             paper: EXPORT_PAPER_DIMS[paperKey] ? paperKey : 'A4', paperW: dims.w, paperH: dims.h, paperLabel: dims.label,
             drawingName: o.meta.drawingTitle, projectName: fileBase, surveyor: o.meta.surveyor === 'Kỹ sư đo đạc' ? '' : o.meta.surveyor,
-            drawingDate: o.meta.drawingDate, notes: o.meta.notes || '', titleRows: o.meta.titleRows,
+            drawingDate: fmtDateVN(o.meta.drawingDate), notes: o.meta.notes || '', titleRows: o.meta.titleRows,
             showPercent: true, showBlockInfo: false, customTotalArea: null,
             showPoints: ly.points !== false, showVertices: ly.points !== false, showLabels: ly.names !== false,
             showDistances: ly.lengths !== false, showCenterLabels: true, showAnnotations: false, showBoundaries: ly.lines !== false,
@@ -12357,7 +12357,7 @@ function doGet(e) {
         showToast(`✓ Đã tải file tọa độ máy đo toàn đạc (.txt): ${filename}`);
     },
 
-    // 7. Xuất Bản vẽ AutoCAD (.dxf) chuẩn kỹ thuật địa chính TCVN 7285 & Thông tư 25/2014/TT-BTNMT
+    // 7. Xuất Bản vẽ AutoCAD (.dxf) chuẩn kỹ thuật địa chính TCVN 7285 & Thông tư 26/2024/TT-BTNMT
     // Khắc phục triệt để lỗi "Missing symbol table" - Chuẩn 100% Autodesk AC1015
     exportDwgFile() { return this._exportDrawing('dwg', 'bản vẽ AutoCAD (.dxf)'); },
 
@@ -19788,6 +19788,32 @@ function cadParcelNumber(shape, idx) {
     return m ? m[1] : String((Number(idx) || 0) + 1);
 }
 
+// Ngày trên bản vẽ thống nhất dd/mm/yyyy: "2026-12-02" (ô chọn ngày) và "2/12/2026" (toLocaleDateString) → "02/12/2026"
+function fmtDateVN(v) {
+    const s = String(v == null ? '' : v).trim();
+    const pad = n => String(n).padStart(2, '0');
+    if (!s) { const d = new Date(); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return `${pad(m[3])}/${pad(m[2])}/${m[1]}`;
+    m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (m) return `${pad(m[1])}/${pad(m[2])}/${m[3]}`;
+    return s;
+}
+
+// Dòng hệ tọa độ trên khung tên bản in, theo múi đang dùng: "Hệ tọa độ VN-2000, KTT 105°45', múi 3°, k0 = 0.9999"
+function printCrsLabel() {
+    const mui = Number(AppState.muiVal) === 6 ? 6 : 3;
+    let ktt = Number(AppState.kttVal);
+    if (!isFinite(ktt)) ktt = (Number(AppState.kttDeg) || 0) + (Number(AppState.kttMin) || 0) / 60;
+    // Múi 6°: kinh tuyến giữa thực sự dùng khi tính chuyển (hàm dùng chung của geodesy.js, nếu có)
+    if (mui === 6 && typeof effectiveCentralMeridian === 'function') {
+        const eff = Number(effectiveCentralMeridian(ktt, 6));
+        if (isFinite(eff)) ktt = eff;
+    }
+    const t = Math.round(ktt * 60);
+    return `Hệ tọa độ VN-2000, KTT ${Math.floor(t / 60)}°${String(t % 60).padStart(2, '0')}', múi ${mui}°, k0 = ${mui === 6 ? '0.9996' : '0.9999'}`;
+}
+
 // Diện tích thửa ghi trên bản vẽ: làm tròn 0.1 m² (TT 26/2024/TT-BTNMT); cộng nhỏ để 0.05 làm tròn lên đúng
 function cadArea01(a) {
     const v = Number(a) || 0;
@@ -19860,7 +19886,7 @@ const appCadTool = {
     
     // === CHUYỂN ĐỔI TAB CÔNG CỤ TRÊN THANH MINICAD TIẾT KIỆM KHÔNG GIAN ===
     
-    // === ƯU TIÊN 3: HỆ THỐNG QUẢN LÝ LỚP (LAYER) CHUẨN THÔNG TƯ 25/2014/TT-BTNMT ===
+    // === ƯU TIÊN 3: HỆ THỐNG QUẢN LÝ LỚP (LAYER) CHUẨN THÔNG TƯ 26/2024/TT-BTNMT ===
     layersTable: [
         { id: 'RANH_THUA', name: 'Ranh thửa đất', color: '#ef4444', visible: true, locked: false },
         { id: 'MOC_TOADO', name: 'Mốc tọa độ & Đỉnh', color: '#22c55e', visible: true, locked: false },
@@ -24470,7 +24496,7 @@ const appCadTool = {
 
     /**
      * Tự động tìm kiếm đỉnh của khối liền kề gần nhất trong phạm vi khoảng cách thực địa (mặc định 0.5m)
-     * Phục vụ khép góc ranh thửa và loại bỏ khe hở ranh (sliver polygon) theo chuẩn Thông tư 25/2014/TT-BTNMT
+     * Phục vụ khép góc ranh thửa và loại bỏ khe hở ranh (sliver polygon) theo chuẩn Thông tư 26/2024/TT-BTNMT
      */
     findAdjacentVertexSnap(currentLat, currentLng, excludeShapeIdx = -1, excludeVertexIdx = -1, thresholdMeters = 0.5) {
         if (!AppState.leafletMap) return null;
@@ -36062,7 +36088,7 @@ const appCadTool = {
         const drawingName = document.getElementById('cadExportDrawingName')?.value?.trim() || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT';
         const projectName = document.getElementById('cadExportProjectName')?.value?.trim() || AppState.currentProject.replace(/\.[^/.]+$/, "");
         const surveyor = document.getElementById('cadExportSurveyor')?.value?.trim() || '';
-        const drawingDate = document.getElementById('cadExportDate')?.value?.trim() || new Date().toLocaleDateString('vi-VN');
+        const drawingDate = fmtDateVN(document.getElementById('cadExportDate')?.value);   // dd/mm/yyyy
 
         const showPercent = document.getElementById('cadShowPercentRatio') ? document.getElementById('cadShowPercentRatio').checked : (this.showPercentRatio !== false);
         
@@ -36229,7 +36255,7 @@ const appCadTool = {
             .trim();
     },
 
-    // === 1. TÍNH TOÁN BỐ CỤC KHUNG BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 25/2014/TT-BTNMT ===
+    // === 1. TÍNH TOÁN BỐ CỤC KHUNG BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 26/2024/TT-BTNMT ===
     _calculatePaperLayout(selectedShapes, meta) {
         const W_paper = meta.paperW || 420; // mm (A3: 420, A4: 297)
         const H_paper = meta.paperH || 297; // mm (A3: 297, A4: 210)
@@ -37996,45 +38022,48 @@ const appCadTool = {
             ctx.strokeRect(pX, tBoxY_px, pW, tBoxH_px);
 
             // Hàng 1: Đơn vị đo vẽ
-            const h1 = Math.round(9.5 * pxPerMm);
+            const h1 = Math.round(8.0 * pxPerMm);
             ctx.strokeRect(pX, tBoxY_px, pW, h1);
             ctx.fillStyle = '#0f172a';
             ctx.font = `bold ${Math.round(2.8 * pxPerMm)}px Arial`;
             const tbl = titleBlockLines(meta);
             const tbMaxW = pW - Math.round(6 * pxPerMm);
-            fillTextFit(ctx, tbl.org, pX + Math.round(3 * pxPerMm), tBoxY_px + Math.round(6 * pxPerMm), tbMaxW);
+            fillTextFit(ctx, tbl.org, pX + Math.round(3 * pxPerMm), tBoxY_px + Math.round(5.4 * pxPerMm), tbMaxW);
 
             // Hàng 2: Tên bản vẽ
-            const h2 = Math.round(10.5 * pxPerMm);
+            const h2 = Math.round(9.0 * pxPerMm);
             ctx.strokeRect(pX, tBoxY_px + h1, pW, h2);
             ctx.fillStyle = '#0369a1';
             ctx.font = `bold ${Math.round(3.4 * pxPerMm)}px Arial`;
-            fillTextFit(ctx, (meta.drawingName || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT').toUpperCase(), pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + Math.round(7 * pxPerMm), tbMaxW);
+            fillTextFit(ctx, (meta.drawingName || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT').toUpperCase(), pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + Math.round(6.2 * pxPerMm), tbMaxW);
 
             // Hàng 3: Dự án
-            const h3 = Math.round(7.0 * pxPerMm);
+            const h3 = Math.round(6.0 * pxPerMm);
             ctx.strokeRect(pX, tBoxY_px + h1 + h2, pW, h3);
             ctx.fillStyle = '#1e293b';
             ctx.font = `${Math.round(2.3 * pxPerMm)}px Arial`;
-            fillTextFit(ctx, tbl.proj, pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + h2 + Math.round(5 * pxPerMm), tbMaxW);
+            fillTextFit(ctx, tbl.proj, pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + h2 + Math.round(4.3 * pxPerMm), tbMaxW);
 
-            // Hàng 4: 2 Cột chi tiết
+            // Hàng 4: dòng hệ tọa độ đủ KTT, múi, k0 (trải hết bề rộng, không nén chữ) rồi 2 cột chi tiết
             const h4 = tBoxH_px - h1 - h2 - h3;
+            const startY4 = tBoxY_px + h1 + h2 + h3;
+            const crsH = Math.round(4.4 * pxPerMm);
             const midW = Math.round(pW * 0.55);
-            ctx.strokeRect(pX, tBoxY_px + h1 + h2 + h3, midW, h4);
-            ctx.strokeRect(pX + midW, tBoxY_px + h1 + h2 + h3, pW - midW, h4);
+            ctx.strokeRect(pX, startY4, pW, crsH);
+            ctx.strokeRect(pX, startY4 + crsH, midW, h4 - crsH);
+            ctx.strokeRect(pX + midW, startY4 + crsH, pW - midW, h4 - crsH);
 
             ctx.font = `${Math.round(1.9 * pxPerMm)}px Arial`;
             ctx.fillStyle = '#334155';
-            const startY4 = tBoxY_px + h1 + h2 + h3;
-            const colAW = midW - Math.round(4 * pxPerMm);
-            fillTextFit(ctx, `Hệ VN-2000 (${AppState.provinceName || 'Tỉnh'}) - KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`, pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.0 * pxPerMm), colAW);
-            fillTextFit(ctx, `Người đo: ${(meta.surveyor || '').toUpperCase()}`, pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(6.2 * pxPerMm), colAW);
-            fillTextFit(ctx, tbl.infoA, pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(9.4 * pxPerMm), midW - Math.round(4 * pxPerMm));
+            fillTextFit(ctx, printCrsLabel(), pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.2 * pxPerMm), pW - Math.round(5 * pxPerMm));
+            const colAW = midW - Math.round(4 * pxPerMm), colBW = pW - midW - Math.round(4 * pxPerMm);
+            const rowY = (i) => startY4 + crsH + Math.round((3.0 + i * 3.0) * pxPerMm);
+            fillTextFit(ctx, `Người đo: ${(meta.surveyor || '').toUpperCase()}`, pX + Math.round(2.5 * pxPerMm), rowY(0), colAW);
+            fillTextFit(ctx, tbl.infoA, pX + Math.round(2.5 * pxPerMm), rowY(1), colAW);
 
-            ctx.fillText(`Tỷ lệ: 1:${L.scaleVal}`, pX + midW + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.0 * pxPerMm));
-            fillTextFit(ctx, tbl.infoB, pX + midW + Math.round(2.5 * pxPerMm), startY4 + Math.round(6.2 * pxPerMm), pW - midW - Math.round(4 * pxPerMm));
-            ctx.fillText(`Ngày lập: ${meta.drawingDate}`, pX + midW + Math.round(2.5 * pxPerMm), startY4 + Math.round(9.4 * pxPerMm));
+            ctx.fillText(`Tỷ lệ: 1:${L.scaleVal}`, pX + midW + Math.round(2.5 * pxPerMm), rowY(0));
+            fillTextFit(ctx, `Ngày lập: ${fmtDateVN(meta.drawingDate)}`, pX + midW + Math.round(2.5 * pxPerMm), rowY(1), colBW);
+            fillTextFit(ctx, tbl.infoB, pX + midW + Math.round(2.5 * pxPerMm), rowY(2), colBW);
 
         }
 
@@ -41301,7 +41330,7 @@ const appI18n = {
         "⚡ Xuất Nén Ngay": "⚡ Quick Compressed Export",
         "📋 Bảng Kê Chi Tiết": "📋 Detailed Schedule",
         "🚀 XUẤT BẢN VẼ AUTOCAD (.DXF)": "🚀 EXPORT AUTOCAD (.DXF)",
-        "📑 Quản Lý Lớp (Layer) Chuẩn TT 25/2014/TT-BTNMT": "📑 Layer Management per TT 25/2014/TT-BTNMT",
+        "📑 Quản Lý Lớp (Layer) Chuẩn TT 26/2024/TT-BTNMT": "📑 Layer Management per Circular 26/2024/TT-BTNMT",
         "Phân cấp layer kỹ thuật theo quy định bản đồ địa chính của Bộ TN&MT. Hỗ trợ bật/tắt hiển thị, khóa chống sửa nhầm và chọn lớp vẽ hiện hành.": "Engineering layers per BTNMT Cadastral Mapping Regulations. Supports visibility toggle, freeze/lock and active drawing layer selection.",
         "Mã Lớp": "Layer Code",
         "Tên Ý Nghĩa": "Description",
@@ -41447,9 +41476,9 @@ const appI18n = {
         "Biên tập: Chọn [V], Tách thửa [SPLIT], Hợp thửa [MERGE], Xén [TR], Kéo dài [EX], Offset [O], Xoay [RO], Xóa [Del]": "Modify tools: Select [V], Split [SPLIT], Merge [MERGE], Trim [TR], Extend [EX], Offset [O], Rotate [RO], Delete [Del]",
         "Ghi chú kỹ thuật: Mũi tên CAD [DIM], Tem khung tên, Chữ [T], Bảng kê [E]": "Annotations: CAD Dimension [DIM], Title Stamp, Text [T], Schedule [E]",
         "Trợ vẽ & Bắt điểm: OSNAP nam châm [F3], Dóng mở rộng, Khóa vuông góc ORTHO [F8], Bắt line [B], Thước DYN": "Drawing aids: OSNAP [F3], Extension tracking, ORTHO 90° [F8], Edge snap [B], Dynamic DYN",
-        "Quản lý Lớp (Layer) chuẩn Thông tư 25/2014/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc": "Layer Management per Circular 25/2014/TT-BTNMT: On/Off, Lock/Unlock, Colors",
+        "Quản lý Lớp (Layer) chuẩn Thông tư 26/2024/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc": "Layer Management per Circular 26/2024/TT-BTNMT: On/Off, Lock/Unlock, Colors",
         "Quản lý dự án: Dự án mới, Nạp mốc, Quản lý khối, Nhập/Xuất DWG, PDF, Excel": "Project Management: New project, Load points, Parcels, Import/Export DWG, PDF, Excel",
-        "Lớp vẽ hiện hành (Chuẩn TT 25/2014/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp": "Current Drawing Layer (TT 25/2014/TT-BTNMT) - Click to switch or manage",
+        "Lớp vẽ hiện hành (Chuẩn TT 26/2024/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp": "Current Drawing Layer (Circular 26/2024/TT-BTNMT) - Click to switch or manage",
         "Vẽ khối công trình / Nhà ở (Phím tắt: REC)": "Draw building block / house structure (Shortcut: REC)",
         "Vẽ vùng đệm / Bán kính bảo vệ (Phím tắt: C)": "Draw buffer zone / protection radius (Shortcut: C)",
         "Nối đỉnh cuối về đỉnh đầu để khép góc (Phím tắt: CL)": "Connect last vertex to first to close loop (Shortcut: CL)",
@@ -42255,8 +42284,8 @@ const appI18n = {
         "⚖️ Căn Cứ Pháp Lý Hệ Tọa Độ Quốc Gia": "⚖️ Legal Basis of National Coordinate System",
         "Quyết định số 05/2007/QĐ-BTNMT:": "decision so 05/2007/QD-BTNMT:",
         "Ngày 27/02/2007 của Bộ trưởng Bộ Tài nguyên và Môi trường về việc ban hành sử dụng hệ quy chiếu và hệ tọa độ quốc gia VN-2000.": "February 27, 2007 Decision by MONRE Minister on the promulgation and use of the VN-2000 national coordinate reference system.",
-        "Thông tư số 25/2014/TT-BTNMT:": "Thong tu so 25/2014/TT-BTNMT:",
-        "Ngày 19/05/2014 của Bộ Tài nguyên và Môi trường quy định về bản đồ địa chính.": "Circular dated May 19, 2014 by MONRE regulating cadastral mapping.",
+        "Thông tư số 26/2024/TT-BTNMT:": "Circular No. 26/2024/TT-BTNMT:",
+        "Ngày 26/11/2024 của Bộ Tài nguyên và Môi trường quy định kỹ thuật về đo đạc lập bản đồ địa chính (hiệu lực từ 15/01/2025, thay Thông tư 25/2014/TT-BTNMT).": "Dated November 26, 2024 by MONRE: technical regulation on cadastral surveying and mapping (effective January 15, 2025, replacing Circular 25/2014/TT-BTNMT).",
         "Quy định kinh tuyến trục:": "regulation central meridian:",
         "Ban hành bảng kinh tuyến trục cho 63 tỉnh/thành phố trực thuộc Trung ương áp dụng trong đo vẽ bản đồ địa chính và đo đạc công trình.": "Promulgated Central Meridian table for 63 provinces and centrally-run cities applied in cadastral mapping and construction surveying.",
         "🌟 7 Tham Số Chuyển Đổi Bursa-Wolf Chính Thức": "🌟 7 Tham So transform Bursa-Wolf Chinh Thuc",
@@ -42538,7 +42567,7 @@ const appI18n = {
         "📄 Xuất CSV": "📄 Export CSV",
         "📤 Cấu Hình & Xuất Bản Vẽ (CAD/PDF)...": "📤 Configure & Export Drawing (CAD/PDF)...",
         "CẤU HÌNH & XUẤT BẢN VẼ KỸ THUẬT": "TECHNICAL DRAWING EXPORT CONFIGURATION",
-        "Quy chuẩn TCVN 7285 & Thông tư 25/2014/TT-BTNMT • Độc lập không che khuất bảng kê": "TCVN 7285 & Circular 25/2014/TT-BTNMT Standard • Non-blocking layout",
+        "Quy chuẩn TCVN 7285 & Thông tư 26/2024/TT-BTNMT • Độc lập không che khuất bảng kê": "TCVN 7285 & Circular 26/2024/TT-BTNMT Standard • Non-blocking layout",
         "1. CHỌN CÁC KHỐI / THỬA ĐẤT XUẤT BẢN VẼ:": "1. SELECT SHAPES / PARCELS TO EXPORT:",
         "✓ Chọn tất cả": "✓ Select All",
         "✕ Bỏ chọn": "✕ Deselect All",
