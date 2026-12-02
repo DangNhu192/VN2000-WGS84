@@ -11,6 +11,7 @@ const ASSETS_TO_CACHE = [
   './app.js',
   './src/core/cad_geometry.js',
   './src/core/gis_io.js',
+  './src/core/dxf_writer.js',
   './src/core/planning_map.js',
   './src/core/georef.js',
   './src/core/parcel_links.js',

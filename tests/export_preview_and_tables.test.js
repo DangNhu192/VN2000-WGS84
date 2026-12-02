@@ -32,7 +32,9 @@ test('bảng in kèm: chọn được diện tích / các điểm / cả hai', (
     assert.deepEqual(M.summaryTablesMode({ summaryTables: 'points' }), { area: false, points: true });
     assert.deepEqual(M.summaryTablesMode({ summaryTables: 'both' }), { area: true, points: true });
     assert.ok((app.match(/const tblMode = summaryTablesMode\(meta\);/g) || []).length >= 2, 'bộ vẽ khổ giấy (PDF, PNG, ảnh, SVG) + DXF');
-    assert.ok(app.includes('"BẢNG TỔNG HỢP CÁC ĐIỂM"') && app.includes('"BANG TONG HOP CAC DIEM"'));
+    // v2.8.66: DXF giữ dấu tiếng Việt (mã \U+XXXX) nên tiêu đề bảng DXF cũng là "BẢNG TỔNG HỢP CÁC ĐIỂM" — bỏ yêu cầu bản không dấu cũ.
+    assert.ok(app.includes('"BẢNG TỔNG HỢP CÁC ĐIỂM"'));
+    assert.ok(!app.includes('"BANG TONG HOP CAC DIEM"'), 'DXF không còn tiêu đề bỏ dấu');
 });
 
 test('bảng tổng hợp các điểm: mỗi mốc một dòng, đỉnh chung không lặp', () => {
