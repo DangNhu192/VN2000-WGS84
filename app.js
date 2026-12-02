@@ -7676,43 +7676,33 @@ function calcGaussPolygonArea(pts) {
 
 // ================= TIỆN ÍCH HIỂN THỊ TỈ LỆ PHÓNG TO TẠI VỊ TRÍ TRỎ CHUỘT (60FPS HUD) =================
 const appMapZoomIndicator = {
-    // Bảng quy đổi cấp độ zoom sang tỉ lệ bản đồ khảo sát xấp xỉ tại Việt Nam (TCVN / UTM)
-    getScaleRatioText(zoom) {
-        const z = Math.round(zoom * 2) / 2;
-        const scaleTable = {
-            24: '1:50',
-            23.5: '1:75',
-            23: '1:100',
-            22.5: '1:150',
-            22: '1:200',
-            21.5: '1:300',
-            21: '1:500',
-            20.5: '1:750',
-            20: '1:1.000',
-            19.5: '1:1.500',
-            19: '1:2.000',
-            18.5: '1:3.000',
-            18: '1:5.000',
-            17.5: '1:7.500',
-            17: '1:10.000',
-            16.5: '1:15.000',
-            16: '1:25.000',
-            15.5: '1:35.000',
-            15: '1:50.000',
-            14.5: '1:75.000',
-            14: '1:100.000',
-            13.5: '1:150.000',
-            13: '1:200.000',
-            12.5: '1:350.000',
-            12: '1:500.000',
-            11: '1:1.000.000',
-            10: '1:2.000.000'
-        };
-        if (scaleTable[z]) return scaleTable[z];
-        const approxScale = Math.round(582664000 / Math.pow(2, zoom));
-        if (approxScale >= 1000000) return `1:${(approxScale / 1000000).toFixed(1)}M`;
-        if (approxScale >= 1000) return `1:${Math.round(approxScale / 100) * 100}`;
-        return `1:${Math.round(approxScale / 10) * 10}`;
+    // Tỷ lệ màn hình ≈ 1:x tính THẬT từ bản đồ: mét/điểm ảnh ở tâm khung nhìn (map.distance giữa 2 điểm ảnh cách 100 px)
+    // quy về màn hình chuẩn 96 dpi (1 px = 0.0254/96 m). Không dùng bảng gán cứng (sai 1.8–3.5 lần ở vĩ độ Việt Nam).
+    // Không có map (hoặc lỗi): công thức Web Mercator 156543.03392·cosφ / 2^z, φ mặc định 16° (giữa Việt Nam).
+    SCREEN_M_PER_PX: 0.0254 / 96,
+    metersPerPixel(zoom, mapOrLat) {
+        const map = (mapOrLat && typeof mapOrLat === 'object') ? mapOrLat : null;
+        if (map && typeof map.getSize === 'function' && typeof map.containerPointToLatLng === 'function' && typeof map.distance === 'function') {
+            try {
+                const size = map.getSize();
+                const cx = size.x / 2, cy = size.y / 2;
+                const d = map.distance(map.containerPointToLatLng([cx - 50, cy]), map.containerPointToLatLng([cx + 50, cy]));
+                if (isFinite(d) && d > 0) return d / 100;
+            } catch (e) { /* bản đồ chưa sẵn sàng → công thức */ }
+        }
+        let lat = (typeof mapOrLat === 'number') ? mapOrLat : 16;
+        if (map && typeof map.getCenter === 'function') { try { lat = map.getCenter().lat; } catch (e) {} }
+        return 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom);
+    },
+
+    getScaleRatioText(zoom, mapOrLat) {
+        const denom = this.metersPerPixel(zoom, mapOrLat) / this.SCREEN_M_PER_PX;
+        if (!isFinite(denom) || denom <= 0) return '--';
+        // Làm tròn 2 chữ số có nghĩa (con số trên màn hình chỉ là xấp xỉ, phụ thuộc mật độ điểm ảnh)
+        const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(denom)) - 1));
+        const v = Math.round(denom / p) * p;
+        if (v >= 1000000) return `≈1:${(v / 1000000).toFixed(1)}M`;
+        return `≈1:${String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
     },
 
     attach(map, containerOrId) {
@@ -7768,7 +7758,7 @@ const appMapZoomIndicator = {
             const levelEl = badge.querySelector('.zoom-badge-level');
             const scaleEl = badge.querySelector('.zoom-badge-scale');
             if (levelEl) levelEl.textContent = `Zoom ${currentZoom.toFixed(1)}x`;
-            if (scaleEl) scaleEl.textContent = this.getScaleRatioText(currentZoom);
+            if (scaleEl) scaleEl.textContent = this.getScaleRatioText(currentZoom, map);
 
             const w = cachedWidth || container.clientWidth || 500;
             const h = cachedHeight || container.clientHeight || 500;
@@ -7824,6 +7814,8 @@ const appMap = {
 
         // Kích hoạt hiển thị tỉ lệ phóng to tại vị trí trỏ chuột
         appMapZoomIndicator.attach(map, mapContainer);
+        // Thước tỷ lệ đồ họa (mét) — đúng ở mọi vĩ độ/màn hình, thay cho con số "1:x" vốn phụ thuộc mật độ điểm ảnh
+        L.control.scale({ metric: true, imperial: false, position: 'bottomleft', maxWidth: 140 }).addTo(map);
 
         const tileOpt = (typeof window !== 'undefined' && window.PixOptimizer) 
             ? window.PixOptimizer.getTileLayerOptions() 
@@ -8601,22 +8593,34 @@ const appMap = {
         const xB = parseFloat(pB.x);
         const yB = parseFloat(pB.y);
 
+        // Cự ly & góc định hướng tính trên LƯỚI VN-2000 (ΔX Bắc, ΔY Đông) khi 2 mốc có X,Y cùng một KTT;
+        // không trộn với phương vị trắc địa WGS-84 (lệch đúng bằng độ hội tụ kinh tuyến, ~0.2° ở TP.HCM).
+        const kttOf = p => (typeof p.kttVal === 'number') ? p.kttVal.toFixed(4) : String(p.ktt || '').replace(/\s+/g, '');
+        const gridOk = !isNaN(xA) && !isNaN(yA) && !isNaN(xB) && !isNaN(yB) && xA !== 0 && xB !== 0 && kttOf(pA) === kttOf(pB);
+
         let dist = 0;
         let dx = 0;
         let dy = 0;
+        let dirHtml = '';
+        // Độ-phút-giây có nhớ (359°59'59.6" → 0°00'00")
+        const dms = (deg) => {
+            const t = Math.round(((deg % 360) + 360) % 360 * 3600) % 1296000;
+            return `${Math.floor(t / 3600)}°${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}'${String(t % 60).padStart(2, '0')}"`;
+        };
 
-        if (!isNaN(xA) && !isNaN(yA) && !isNaN(xB) && !isNaN(yB) && xA !== 0 && xB !== 0) {
+        if (gridOk) {
             dx = xB - xA;
             dy = yB - yA;
             dist = Math.sqrt(dx * dx + dy * dy);
+            const alpha = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+            dirHtml = `• Góc định hướng (lưới): <b>${dms(alpha)}</b> | <b>ΔX:</b> ${dx >= 0 ? '+' : ''}${dx.toFixed(2)} m | <b>ΔY:</b> ${dy >= 0 ? '+' : ''}${dy.toFixed(2)} m`;
         } else {
             const geo = calcGeoDistanceAndAzimuth(latA, lngA, latB, lngB);
             dist = geo.distance;
+            dirHtml = `• Phương vị trên mặt cầu (gần đúng): <b>${dms(geo.azimuth)}</b> <span style="color:#94a3b8;">(2 mốc không cùng lưới VN-2000 — không ghi ΔX, ΔY)</span>`;
         }
 
-        const geo = calcGeoDistanceAndAzimuth(latA, lngA, latB, lngB);
         const distStr = dist < 1000 ? `${dist.toFixed(2)} m` : `${(dist / 1000).toFixed(3)} km`;
-        const azStr = `${geo.azimuth.toFixed(1)}°`;
 
         // Vẽ đường đo màu vàng nổi bật
         if (AppState.measureActiveLine && AppState.leafletMap.hasLayer(AppState.measureActiveLine)) {
@@ -8633,9 +8637,9 @@ const appMap = {
         const details = document.getElementById('measureDetails');
         if (box && details) {
             details.innerHTML = `
-                <div style="margin-bottom: 4px;"><b>Đoạn:</b> <span style="color:#38bdf8; font-weight:700;">${pA.name || 'Mốc A'}</span> ➔ <span style="color:#fde047; font-weight:700;">${pB.name || 'Mốc B'}</span></div>
-                <div style="font-size: 13.5px; font-weight: 800; color: #fde047; margin-bottom: 4px;">• Cự ly phẳng: ${distStr}</div>
-                <div style="color: #cbd5e1; font-size: 11.5px;">• Góc phương vị: <b>${azStr}</b> | <b>ΔX:</b> ${dx >= 0 ? '+' : ''}${dx.toFixed(2)} m | <b>ΔY:</b> ${dy >= 0 ? '+' : ''}${dy.toFixed(2)} m</div>
+                <div style="margin-bottom: 4px;"><b>Đoạn:</b> <span style="color:#38bdf8; font-weight:700;">${escapeHtml(pA.name || 'Mốc A')}</span> ➔ <span style="color:#fde047; font-weight:700;">${escapeHtml(pB.name || 'Mốc B')}</span></div>
+                <div style="font-size: 13.5px; font-weight: 800; color: #fde047; margin-bottom: 4px;">• ${gridOk ? 'Cự ly lưới (mặt phẳng chiếu VN-2000)' : 'Cự ly trên mặt cầu (gần đúng)'}: ${distStr}</div>
+                <div style="color: #cbd5e1; font-size: 11.5px;">${dirHtml}</div>
             `;
             box.style.display = 'block';
         }

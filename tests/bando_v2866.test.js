@@ -350,3 +350,73 @@ test('ĐĐ15: bảng diện tích & nhãn S trên bản in làm tròn 0.1 m²; d
     const areas = [10.04, 10.04, 10.04];   // tổng thật 30.12 → tổng các dòng in 10.0 × 3 = 30.0
     assert.strictEqual(f(areas.reduce((t, a) => t + Number(f(a)), 0)), '30.0');
 });
+
+// =====================================================================
+// 7. [BĐ8] Huy hiệu tỷ lệ khi zoom: tính thật từ bản đồ (mét/điểm ảnh ở tâm, 96 dpi), không bảng cứng
+// =====================================================================
+function zoomIndicator() {
+    const i = appJs.indexOf('const appMapZoomIndicator = {');
+    const j = appJs.indexOf('    attach(map, containerOrId) {', i);
+    return new Function('return (' + appJs.slice(i + 'const appMapZoomIndicator = '.length, j) + '});')();
+}
+
+test('BĐ8: tỷ lệ màn hình theo vĩ độ 10.78°, 96 dpi khớp bảng đối chiếu (z21 ≈1:280 … z12 ≈1:140.000)', () => {
+    const zi = zoomIndicator();
+    assert.ok(!/scaleTable/.test(appJs.slice(appJs.indexOf('const appMapZoomIndicator = {'), appJs.indexOf('    attach(map, containerOrId) {'))), 'bỏ bảng gán cứng');
+    const expect = { 21: '≈1:280', 20: '≈1:550', 18: '≈1:2.200', 15: '≈1:18.000', 12: '≈1:140.000' };
+    for (const [z, txt] of Object.entries(expect)) assert.strictEqual(zi.getScaleRatioText(Number(z), 10.78), txt, 'z' + z);
+});
+
+test('BĐ8: có map thì đo map.distance giữa 2 điểm ảnh cách 100 px ở tâm khung nhìn', () => {
+    const zi = zoomIndicator();
+    const calls = [];
+    const fakeMap = {
+        getSize: () => ({ x: 800, y: 600 }),
+        containerPointToLatLng: (pt) => { calls.push(pt); return { px: pt[0] }; },
+        distance: (a, b) => (b.px - a.px) * 0.25           // 0.25 m / px
+    };
+    // 0.25 m/px ÷ (0.0254/96 m/px) = 944.9 → 2 chữ số có nghĩa → 1:940
+    assert.strictEqual(zi.getScaleRatioText(19, fakeMap), '≈1:940');
+    assert.deepStrictEqual(calls, [[350, 300], [450, 300]], 'lấy mẫu ở tâm khung nhìn');
+    const attach = extractMethod('attach', appJs.indexOf('const appMapZoomIndicator = {'));
+    assert.ok(attach.includes('this.getScaleRatioText(currentZoom, map)'), 'huy hiệu truyền map vào để tính thật');
+});
+
+// =====================================================================
+// 8. [BĐ9 một phần] Bản đồ Dự án: thước tỷ lệ mét; hộp đo 2 mốc ghi góc định hướng lưới từ ΔX, ΔY
+// =====================================================================
+test('BĐ9: initMap thêm L.control.scale (mét, không dặm/feet)', () => {
+    const src = extractMethod('initMap', appJs.indexOf('const appMap = {'));
+    assert.ok(/L\.control\.scale\(\{ metric: true, imperial: false[^}]*\}\)\.addTo\(map\)/.test(src));
+});
+
+function runMeasure(pA, pB) {
+    const src = extractMethod('showPointMeasurement', appJs.indexOf('const appMap = {'));
+    const els = { mapPointMeasureBox: { style: {} }, measureDetails: { innerHTML: '' } };
+    const doc = { getElementById: id => els[id] };
+    const Lstub = { polyline: () => ({ addTo: () => ({}) }) };
+    const AppState = { leafletMap: { hasLayer: () => false, removeLayer() {} } };
+    const geoStub = () => ({ distance: 33.2, azimuth: 0.0 });
+    const esc = s => String(s).replace(/</g, '&lt;');
+    const obj = new Function('AppState', 'L', 'document', 'calcGeoDistanceAndAzimuth', 'escapeHtml', `return ({ ${src} });`)(AppState, Lstub, doc, geoStub, esc);
+    obj.showPointMeasurement(pA, pB);
+    return els.measureDetails.innerHTML.replace(/<[^>]+>/g, '');
+}
+
+test('BĐ9: hộp đo M1→M2 ghi "Góc định hướng (lưới)" = atan2(ΔY, ΔX), không dùng phương vị trắc địa', () => {
+    const M1 = { name: 'M1', lat: 10.776, lng: 106.7, x: 1191842.445, y: 603699.135, ktt: "105°45'" };
+    const M2 = { name: 'M2', lat: 10.7763, lng: 106.7, x: 1191875.627, y: 603699.031, ktt: "105°45'" };
+    const t = runMeasure(M1, M2);
+    // α = atan2(-0.104, 33.182) = 359.82042° = 359°49'13.5" → 359°49'14"
+    assert.ok(t.includes(`Góc định hướng (lưới): 359°49'14"`), t);
+    assert.ok(t.includes('ΔX: +33.18 m') && t.includes('ΔY: -0.10 m'));
+    assert.ok(!t.includes('Góc phương vị'), 'không còn nhãn "Góc phương vị" (WGS-84) đặt cạnh ΔX/ΔY lưới');
+    assert.ok(t.includes('Cự ly lưới (mặt phẳng chiếu VN-2000): 33.18 m'));
+});
+
+test('BĐ9: 2 mốc khác KTT → không trộn ΔX/ΔY khác lưới, ghi rõ phương vị mặt cầu gần đúng', () => {
+    const A = { name: 'A', lat: 10.776, lng: 106.7, x: 1191842.445, y: 603699.135, ktt: "105°45'" };
+    const B = { name: 'B', lat: 10.7763, lng: 106.7, x: 1191875.6, y: 576000.0, ktt: "105°00'" };
+    const t = runMeasure(A, B);
+    assert.ok(t.includes('Phương vị trên mặt cầu (gần đúng)') && !t.includes('ΔX:'), t);
+});
