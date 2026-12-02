@@ -386,3 +386,237 @@ test('[AC3] Bộ ghi DXF R2000 dùng chung được nạp trong trang và trong 
     const objs = assertR2000Structure(out, 'Bộ ghi dùng chung');
     assert.equal(tag(entitiesOf(objs).find(e => e.type === 'POLYLINE'), 70), '8', '3D polyline hở: 70 = 8');
 });
+
+// =====================================================================
+// [AC11 một phần] Dòng lệnh MiniCAD + clearDrawing
+function makeCli(state = {}) {
+    const env = { toasts: [], calls: [], added: [], history: 0 };
+    const elements = {
+        txtCadCommandLine: { value: '' },
+        cadCmdAutocomplete: { style: { display: 'none' }, classList: { add() {}, remove() {} }, innerHTML: '' },
+        cadFloatingCmdBar: null
+    };
+    env.elements = elements;
+    const documentStub = { getElementById: id => elements[id] || null };
+    const AppState = { kttVal: 105.75, scaleFactor: 0.9999, leafletMap: null };
+    const names = ['executeCommandLine', 'parseCadCoordinateCommand', 'applyCadCoordinateCommand', '_addVertexFromVn2k', 'parseAngleInput', 'formatAngleDMS', 'onCmdInputChange', 'hideCmdAutocomplete'];
+    const api = new Function('document', 'AppState', 'showToast', 'convertVn2kToWgs', 'validateVn2kCoordinates',
+        `return ({ ${names.map(n => method(n, 'appCadTool')).join(',\n')} });`)(documentStub, AppState, (m, e) => env.toasts.push({ m, e: !!e }),
+        (x, y) => ({ lat: x / 1e5, lng: y / 1e5 }), undefined);
+    const spy = name => function (...a) { env.calls.push([name, ...a]); };
+    const cad = Object.assign(api, {
+        isActive: true, mode: 'polygon', markupMode: null, toolAction: null, vertices: [], cadCmdHistory: [], cadCmdHistoryIndex: 0,
+        cadCommandList: [{ cmd: 'REDO', desc: 'Làm lại' }, { cmd: 'U', desc: 'Hoàn tác' }],
+        openToolbar: spy('openToolbar'), switchToolTab: spy('switchToolTab'), updateCmdRibbonActiveStates() {},
+        setMode(m) { this.mode = m; env.calls.push(['setMode', m]); },
+        undo: spy('undo'), redo: spy('redo'), zoomExtents: spy('zoomExtents'), zoomMax: spy('zoomMax'),
+        openAreaTableModal: spy('openAreaTableModal'), clearDrawing: spy('clearDrawing'),
+        addVertex(lat, lng, name, isSnapped, note, x, y, h) {
+            env.added.push({ name, note, x, y, h });
+            this.vertices.push({ name, x: parseFloat(x.toFixed(3)), y: parseFloat(y.toFixed(3)), h });
+        }
+    }, state);
+    env.cad = cad;
+    env.run = (txt) => { elements.txtCadCommandLine.value = txt; cad.executeCommandLine(); };
+    return env;
+}
+
+test('[AC11] Dòng lệnh: nhập đỉnh X,Y (X = Bắc, Y = Đông), @dX,dY, @S<góc (DMS) khi đang vẽ', () => {
+    const env = makeCli();
+    env.run('1191850,603700');
+    assert.deepEqual(env.added.map(a => [a.x, a.y]), [[1191850, 603700]], 'X,Y tuyệt đối: X = Bắc, Y = Đông');
+    env.run('@10,0');
+    assert.deepEqual([env.added[1].x, env.added[1].y], [1191860, 603700], '@10,0 = 10 m về phía Bắc');
+    env.run('@0,-5.5');
+    assert.deepEqual([env.added[2].x, env.added[2].y], [1191860, 603694.5], '@0,-5.5 = 5.5 m về phía Tây');
+    env.run('@25<90');
+    assert.ok(Math.abs(env.added[3].x - 1191860) < 1e-6 && Math.abs(env.added[3].y - 603719.5) < 1e-6, '@25<90: góc định hướng 90° = hướng Đông');
+    env.run(`@20<45°30'15"`);
+    const az = (45 + 30 / 60 + 15 / 3600) * Math.PI / 180;
+    assert.ok(Math.abs(env.added[4].x - (1191860 + 20 * Math.cos(az))) < 1e-6 && Math.abs(env.added[4].y - (603719.5 + 20 * Math.sin(az))) < 1e-6, '@S<góc nhận độ-phút-giây');
+    assert.match(env.added[4].note, /45°30'15"/);
+    env.run('@20<45 30 15');
+    assert.equal(env.added.length, 6, '@S<D M S (cách nhau dấu cách) cũng được');
+    assert.ok(env.toasts.every(t => !t.m.includes('Không nhận diện')), 'tọa độ không bị coi là lệnh lạ');
+
+    // Kiểu AutoCAD (Đông, Bắc) → ngoài miền VN-2000 theo quy ước X = Bắc: báo rõ, không thêm đỉnh
+    const n = env.added.length;
+    env.run('603700,1191850');
+    assert.equal(env.added.length, n);
+    assert.ok(env.toasts.at(-1).e && env.toasts.at(-1).m.includes('X = Bắc'), 'báo quy ước X = Bắc, Y = Đông');
+    env.run('@10<45 75');
+    assert.equal(env.added.length, n, 'phút ≥ 60 bị từ chối');
+    assert.ok(env.toasts.at(-1).e);
+
+    // Không ở chế độ vẽ → không thêm đỉnh
+    const e2 = makeCli({ mode: 'select' });
+    e2.run('@10,0');
+    assert.equal(e2.added.length, 0);
+    assert.match(e2.toasts.at(-1).m, /chỉ dùng khi đang vẽ/);
+    // Tương đối khi chưa có đỉnh đầu
+    const e3 = makeCli();
+    e3.run('@10,0');
+    assert.equal(e3.added.length, 0);
+    assert.match(e3.toasts.at(-1).m, /Chưa có đỉnh trước/);
+    // Đỉnh thêm từ dòng lệnh giữ cao độ đỉnh trước
+    const e4 = makeCli({ vertices: [{ name: 'Đ1', x: 1191850, y: 603700, h: 2.35 }] });
+    e4.run('@5,5');
+    assert.equal(e4.added[0].h, 2.35);
+});
+
+test('[AC11] Dòng lệnh: U/UNDO → hoàn tác, REDO → làm lại, "Z E"/"ZOOM E" → toàn cảnh; E, X, M giữ nghĩa cũ', () => {
+    const env = makeCli();
+    const last = () => env.calls.at(-1)[0];
+    env.run('U'); assert.equal(last(), 'undo');
+    env.run('undo'); assert.equal(last(), 'undo');
+    env.run('REDO'); assert.equal(last(), 'redo');
+    env.run('Z E'); assert.equal(last(), 'zoomExtents');
+    env.run('ZOOM E'); assert.equal(last(), 'zoomExtents');
+    env.run('zoom extents'); assert.equal(last(), 'zoomExtents');
+    env.run('Z'); assert.equal(last(), 'zoomMax', 'Z trơn giữ nghĩa siêu zoom');
+    env.run('E'); assert.equal(last(), 'openAreaTableModal', 'E vẫn mở bảng kê (chưa đổi nghĩa — chờ người dùng quyết)');
+    env.run('X'); assert.equal(last(), 'clearDrawing', 'X vẫn là xóa bản vẽ (có hỏi xác nhận)');
+    env.run('M'); assert.ok(env.calls.some(c => c[0] === 'setMode' && c[1] === 'select'), 'M vẫn là bật con trỏ chọn');
+    // Gợi ý tự động không bật khi đang gõ tọa độ (Enter thực thi đúng tọa độ)
+    env.cad.onCmdInputChange('@10,0');
+    assert.equal(env.elements.cadCmdAutocomplete.style.display, 'none');
+    env.cad.onCmdInputChange('1191850,6037');
+    assert.equal(env.elements.cadCmdAutocomplete.style.display, 'none');
+    env.cad.onCmdInputChange('RED');
+    assert.equal(env.elements.cadCmdAutocomplete.style.display, 'block');
+    // Gõ đúng tên lệnh + Enter phải chọn chính lệnh đó (trước đây "U" khớp mô tả "tuyến" của L và chạy L)
+    const i = appJs.indexOf('    cadCommandList: [');
+    env.cad.cadCommandList = new Function('return ' + appJs.slice(i + '    cadCommandList: '.length, appJs.indexOf('\n    ],', i) + 6))();
+    const first = q => { env.cad.onCmdInputChange(q); return /data-cmd="([^"]*)"/.exec(env.elements.cadCmdAutocomplete.innerHTML)[1]; };
+    assert.equal(first('U'), 'U');
+    assert.equal(first('u'), 'U');
+    assert.equal(first('C'), 'C', 'gõ C chọn Circle, không phải mục đầu có chữ C trong mô tả');
+    assert.equal(first('REDO'), 'REDO');
+    assert.equal(first('Z E'), 'Z E');
+    assert.equal(first('Z'), 'Z');
+    assert.equal(first('TOADO'), 'TOADO');
+    assert.ok(env.elements.cadCmdAutocomplete.innerHTML.includes('@S&lt;góc') && !/<g[óo]c/.test(env.elements.cadCmdAutocomplete.innerHTML), 'mô tả có "<" được thoát (&lt;), không vỡ HTML');
+    // Danh mục gợi ý có lệnh mới + cách nhập tọa độ
+    ["{ cmd: 'U',", "{ cmd: 'REDO',", "{ cmd: 'Z E',", "{ cmd: 'TOADO',"].forEach(k => assert.ok(appJs.includes(k), k));
+    assert.ok(/case 'TOADO':[\s\S]{0,300}X = Bắc, Y = Đông/.test(method('executeCommandLine', 'appCadTool')), 'lệnh TOADO giải thích quy ước');
+});
+
+test('[AC11] clearDrawing: chỉ ghi lịch sử SAU khi người dùng xác nhận (Hủy không để lại bước Undo ảo)', () => {
+    let answer = false;
+    const toasts = [];
+    const make = (shapes, verts) => {
+        const o = new Function('AppState', 'showToast', 'confirm', `return ({ ${method('clearDrawing', 'appCadTool')} });`)(
+            { currentProject: 'P' }, m => toasts.push(m), () => answer);
+        return Object.assign(o, {
+            savedShapes: shapes, vertices: verts, pushed: 0,
+            pushHistoryState() { this.pushed++; }, layers: { group: { clearLayers() {} } }, clearDynamicHelpers() {}, saveShapesForProject() {},
+            pruneCadProjectPoints() {}, renderGeometry() {}, bringCadToFront() {}, updateUi() {}, renderBlocksPanel() {}, refreshPointLayerBar() {}
+        });
+    };
+    let c = make([{ id: 1 }], []);
+    answer = false; c.clearDrawing();
+    assert.equal(c.pushed, 0, 'Hủy xóa khối → không ghi lịch sử');
+    assert.equal(c.savedShapes.length, 1);
+    answer = true; c.clearDrawing();
+    assert.equal(c.pushed, 1, 'Đồng ý → ghi đúng 1 bước');
+    assert.equal(c.savedShapes.length, 0);
+    c = make([], [{ x: 1 }]);
+    answer = false; c.clearDrawing();
+    assert.equal(c.pushed, 0, 'Hủy xóa nét đang vẽ → không ghi lịch sử');
+    assert.equal(c.vertices.length, 1);
+    c = make([{ id: 1 }], [{ x: 1 }]);
+    answer = false; c.clearDrawing();
+    assert.equal(c.pushed, 1, 'Hộp chọn 2 nhánh: Cancel = chỉ xóa nét dở (vẫn là thao tác xóa) → 1 bước');
+    assert.equal(c.savedShapes.length, 1);
+    assert.equal(c.vertices.length, 0);
+});
+
+// =====================================================================
+// [AC12] Ô cự ly – góc định hướng nhận độ-phút-giây
+test('[AC12] parseAngleInput: 45°30\'15", 45 30 15, 45-30-15, 45d30m15s, thập phân; từ chối phút/giây ≥ 60', () => {
+    const P = new Function(`return ({ ${method('parseAngleInput', 'appCadTool')}, ${method('formatAngleDMS', 'appCadTool')} });`)();
+    const near = (s, v) => { const r = P.parseAngleInput(s); assert.ok(r && Math.abs(r.deg - v) < 1e-9, `${s} → ${v} (được ${r && r.deg})`); return r; };
+    const v = 45 + 30 / 60 + 15 / 3600;
+    assert.equal(near(`45°30'15"`, v).dms, `45°30'15"`);
+    near('45 30 15', v); near('45-30-15', v); near('45d30m15s', v); near('45:30:15', v);
+    near('45°30′15″', v); near(`45° 30' 15"`, v); near(`45°30'15.5"`, 45 + 30 / 60 + 15.5 / 3600);
+    near(`45°30'`, 45.5); near('45 30', 45.5);
+    near('45.5', 45.5); near('45,5', 45.5); near('45.3000', 45.3); near('90', 90); near('0', 0); near('359.9999', 359.9999);
+    assert.equal(P.parseAngleInput('360').deg, 0, '360° = 0°');
+    assert.equal(P.parseAngleInput('45.3').dms, `45°18'00"`, 'hiện lại cho người dùng thấy 45.3 = 45°18\', không phải 45°30\'');
+    ['361', '45 60 00', '45 30 60', 'abc', '', null, '-10', '45°30\'15"abc'].forEach(s => assert.equal(P.parseAngleInput(s), null, `từ chối "${s}"`));
+});
+
+test('[AC12] submitPolarVertex: ô góc là type="text", bắn đỉnh theo D-M-S, hiển thị lại giá trị đã hiểu', () => {
+    const input = /<input[^>]*id="txtCadPolarAzimuth"[^>]*>/.exec(html)[0];
+    assert.match(input, /type="text"/);
+    assert.doesNotMatch(input, /type="number"/);
+    assert.match(input, /oninput="appCadTool\.previewPolarAzimuth\(this\.value\)"/);
+    assert.ok(html.includes('id="cadPolarAzimuthEcho"'), 'có dòng hiển thị lại góc đã hiểu');
+    assert.ok(/Góc định hướng α \(0 - 360°, độ-phút-giây hoặc độ thập phân\):/.test(html));
+    assert.ok(appJs.includes('"Góc định hướng α (0 - 360°, độ-phút-giây hoặc độ thập phân):": "'), 'khóa dịch tiếng Anh theo nhãn mới');
+
+    const els = { txtCadPolarDist: { value: '25' }, txtCadPolarAzimuth: { value: '45 30 15' }, cadPolarAzimuthEcho: { textContent: '', style: {} }, modalCadPolarInput: { style: {} } };
+    const toasts = [], added = [];
+    const names = ['submitPolarVertex', 'parseAngleInput', 'previewPolarAzimuth', 'formatAngleDMS', '_addVertexFromVn2k', 'closePolarModal'];
+    const cad = new Function('document', 'AppState', 'showToast', 'convertVn2kToWgs', `return ({ ${names.map(n => method(n, 'appCadTool')).join(',\n')} });`)(
+        { getElementById: id => els[id] || null }, { kttVal: 105.75, scaleFactor: 0.9999 }, (m, e) => toasts.push({ m, e: !!e }), (x, y) => ({ lat: x / 1e5, lng: y / 1e5 }));
+    Object.assign(cad, {
+        vertices: [{ name: 'Đ1', x: 1191850, y: 603700, h: 1.2 }],
+        addVertex(lat, lng, name, s, note, x, y, h) { added.push({ name, note, x, y, h }); this.vertices.push({ name, x, y, h }); }
+    });
+    assert.equal(cad.previewPolarAzimuth('45 30 15').dms, `45°30'15"`);
+    assert.equal(els.cadPolarAzimuthEcho.textContent, `= 45°30'15" (45.504167°)`);
+    cad.submitPolarVertex();
+    const az = (45 + 30 / 60 + 15 / 3600) * Math.PI / 180;
+    assert.equal(added.length, 1);
+    assert.ok(Math.abs(added[0].x - (1191850 + 25 * Math.cos(az))) < 1e-6 && Math.abs(added[0].y - (603700 + 25 * Math.sin(az))) < 1e-6, 'X = Bắc + S·cos α, Y = Đông + S·sin α');
+    assert.equal(added[0].h, 1.2);
+    assert.match(toasts.at(-1).m, /α=45°30'15"/);
+    assert.equal(els.modalCadPolarInput.style.display, 'none', 'đóng hộp sau khi thêm');
+    // Góc sai → không thêm, báo lỗi, dòng hiển thị báo chưa hiểu
+    els.txtCadPolarAzimuth.value = '45°75\'';
+    cad.submitPolarVertex();
+    assert.equal(added.length, 1);
+    assert.ok(toasts.at(-1).e);
+    assert.match(els.cadPolarAzimuthEcho.textContent, /Chưa hiểu góc/);
+    // Thập phân vẫn dùng được
+    els.txtCadPolarAzimuth.value = '90';
+    cad.submitPolarVertex();
+    assert.equal(added.length, 2);
+});
+
+// =====================================================================
+// [AC15 một phần] DGN: level theo lớp MiniCAD
+test('[AC15] DGN V7: level theo lớp MiniCAD (bảng ánh xạ), lớp ranh thửa / lớp lạ giữ 10/20', () => {
+    const GisIO = require('../src/core/gis_io.js');
+    const files = [], toasts = [];
+    const prop = (() => { const i = appJs.indexOf('\n    dgnLayerLevels: {'); return sliceBlock(i + 1, '    dgnLayerLevels: {'.length); })();
+    const cad = new Function('GisIO', 'showToast', 'saveBlobFile', `return ({ ${prop}, ${['exportDgn', 'dgnLevelForShape', 'sanitizeLayerId', 'getShapeLayerId'].map(n => method(n, 'appCadTool')).join(',\n')} });`)(
+        GisIO, (m, e) => toasts.push({ m, e }), (blob, name) => files.push({ blob, name }));
+    Object.assign(cad, {
+        layersTable: ['RANH_THUA', 'MOC_TOADO', 'TIM_DUONG', 'NHA_CONGTRINH', 'QUY_HOACH', 'DIA_VAT', 'GHI_CHU', 'CAY_XANH', 'Mương nước'].map(id => ({ id })),
+        _shapesForFileExport: opts => opts.shapes, _getExportMeta: () => ({}), _calculatePaperLayout: () => ({ scaleVal: 500 }),
+        _dgnColorIndex: () => 3, _cadBaseName: () => 'MiniCAD'
+    });
+    const sq = (x0, y0) => [[x0, y0], [x0 + 20, y0], [x0 + 20, y0 + 20], [x0, y0 + 20]].map(([x, y]) => ({ x: y, y: x }));
+    const shapes = [
+        { mode: 'polygon', layer: 'RANH_THUA', vertices: sq(603700, 1191800) },
+        { mode: 'polygon', layer: 'NHA_CONGTRINH', vertices: sq(603730, 1191800) },
+        { mode: 'polyline', layer: 'NHA_CONGTRINH', vertices: sq(603760, 1191800).slice(0, 3) },
+        { mode: 'polyline', layer: 'TIM_DUONG', vertices: sq(603790, 1191800).slice(0, 2) },
+        { mode: 'polygon', layer: 'CAY_XANH', vertices: sq(603820, 1191800) },
+        { mode: 'polygon', layer: 'Mương nước', vertices: sq(603850, 1191800) },
+        { mode: 'polygon', layer: 'LOP_LA', vertices: sq(603880, 1191800) },
+        { mode: 'polyline', vertices: sq(603910, 1191800).slice(0, 2) }
+    ];
+    assert.deepEqual(shapes.map(s => cad.dgnLevelForShape(s, s.mode === 'polygon')), [10, 11, 21, 22, 41, 42, 10, 20]);
+    cad.exportDgn({ shapes });
+    assert.equal(files.length, 1);
+    return files[0].blob.arrayBuffer().then(buf => {
+        const r = GisIO.readDgn(new Uint8Array(buf));
+        const geom = r.features.filter(f => f.kind === 'polygon' || f.kind === 'line').map(f => f.note);
+        assert.deepEqual(geom, ['Lớp 10', 'Lớp 11', 'Lớp 21', 'Lớp 22', 'Lớp 41', 'Lớp 42', 'Lớp 10', 'Lớp 20'], 'đọc lại tệp DGN: mỗi khối đúng level của lớp');
+        assert.match(toasts.at(-1).m, /level theo lớp: RANH_THUA→10\/20, NHA_CONGTRINH→11\/21, TIM_DUONG→22, CAY_XANH→41, MUONG_NUOC→42, LOP_LA→10/);
+    });
+});

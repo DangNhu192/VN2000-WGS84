@@ -25608,9 +25608,10 @@ const appCadTool = {
             showToast("Bản vẽ hiện đang trống!");
             return;
         }
-        this.pushHistoryState('Xóa bản vẽ CAD');
+        // Ghi lịch sử SAU khi người dùng xác nhận: bấm Hủy thì không để lại bước "Xóa bản vẽ CAD" ảo cho Ctrl+Z
         if (this.savedShapes.length > 0 && this.vertices.length > 0) {
             const clearAll = confirm(`Xác nhận dọn bản vẽ:\r\n- Nhấn OK để XÓA TOÀN BỘ (cả ${this.savedShapes.length} cấu trúc đã lưu & nét vẽ đang dở)\r\n- Nhấn Cancel để chỉ xóa nét vẽ đang chấm dở.`);
+            this.pushHistoryState('Xóa bản vẽ CAD');
             if (clearAll) {
                 this.savedShapes = [];
                 this.vertices = [];
@@ -25619,10 +25620,12 @@ const appCadTool = {
             }
         } else if (this.savedShapes.length > 0) {
             if (!confirm(`Bạn có chắc chắn muốn xóa toàn bộ ${this.savedShapes.length} cấu trúc đã vẽ trên bản đồ?`)) return;
+            this.pushHistoryState('Xóa bản vẽ CAD');
             this.savedShapes = [];
             this.vertices = [];
         } else {
             if (!confirm("Bạn có chắc chắn muốn xóa nét vẽ hiện tại?")) return;
+            this.pushHistoryState('Xóa bản vẽ CAD');
             this.vertices = [];
         }
         if (this.layers.group) {
@@ -29208,6 +29211,7 @@ const appCadTool = {
         const azInput = document.getElementById('txtCadPolarAzimuth');
         if (distInput) distInput.value = '';
         if (azInput) azInput.value = '';
+        this.previewPolarAzimuth('');
 
         const modal = document.getElementById('modalCadPolarInput');
         if (modal) modal.style.display = 'flex';
@@ -29218,31 +29222,75 @@ const appCadTool = {
         if (modal) modal.style.display = 'none';
     },
 
+    // Đọc góc người dùng gõ: 45°30'15" | 45 30 15 | 45-30-15 | 45d30m15s | 45°30' | độ thập phân 45.5 / 45,5.
+    // Trả về { deg, dms } (0–360°) hoặc null nếu không hiểu / phút, giây ≥ 60.
+    parseAngleInput(raw) {
+        const s = String(raw === null || raw === undefined ? '' : raw).trim()
+            .replace(/[″”“]/g, '"').replace(/[′’‘´`]/g, "'").replace(/[º˚]/g, '°').replace(/''/g, '"');
+        if (!s) return null;
+        let deg;
+        const dec = /^\+?(\d+(?:[.,]\d+)?)\s*°?$/.exec(s);
+        if (dec) {
+            deg = parseFloat(dec[1].replace(',', '.'));
+        } else {
+            const m = /^\+?(\d{1,3})\s*(?:°|d|:|-|\s)\s*(\d{1,2})\s*(?:'|m|:|-|\s)?\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:"|s)?)?$/i.exec(s);
+            if (!m) return null;
+            const mi = parseInt(m[2], 10), se = m[3] ? parseFloat(m[3].replace(',', '.')) : 0;
+            if (mi >= 60 || se >= 60) return null;
+            deg = parseInt(m[1], 10) + mi / 60 + se / 3600;
+        }
+        if (!isFinite(deg) || deg < 0 || deg > 360) return null;
+        if (deg === 360) deg = 0;
+        return { deg, dms: this.formatAngleDMS(deg, false) };
+    },
+
+    // Hiển thị lại góc đã hiểu ngay dưới ô nhập (tránh nhầm 45.30 = 45°18' với 45°30')
+    previewPolarAzimuth(raw) {
+        const el = document.getElementById('cadPolarAzimuthEcho');
+        if (!el) return null;
+        const txt = String(raw === null || raw === undefined ? '' : raw).trim();
+        const a = this.parseAngleInput(txt);
+        if (!txt) el.textContent = '';
+        else if (a) el.textContent = `= ${a.dms} (${a.deg.toFixed(6)}°)`;
+        else el.textContent = `⚠️ Chưa hiểu góc — gõ 45°30'15", 45 30 15, 45-30-15 hoặc 45.5`;
+        el.style.color = (!txt || a) ? '#93cc9c' : '#f87171';
+        return a;
+    },
+
+    // Thêm đỉnh vào nét đang vẽ từ tọa độ VN-2000 (X = Bắc, Y = Đông) — dùng chung cho bắn cự ly–góc và dòng lệnh
+    _addVertexFromVn2k(newX, newY, note) {
+        const last = this.vertices[this.vertices.length - 1];
+        const wgs = convertVn2kToWgs(newX, newY, AppState.kttVal, AppState.scaleFactor);
+        const nextIdx = this.vertices.length + 1;
+        this.addVertex(wgs.lat, wgs.lng, `Đ${nextIdx}`, false, note, newX, newY, (last && last.h) || 0);
+        return { name: `Đ${nextIdx}`, lat: wgs.lat, lng: wgs.lng };
+    },
+
     submitPolarVertex() {
         if (this.vertices.length === 0) return;
-        const dist = parseFloat(document.getElementById('txtCadPolarDist')?.value);
-        const az = parseFloat(document.getElementById('txtCadPolarAzimuth')?.value);
+        const dist = parseFloat(String(document.getElementById('txtCadPolarDist')?.value || '').replace(',', '.'));
+        const azRaw = document.getElementById('txtCadPolarAzimuth')?.value;
 
         if (isNaN(dist) || dist <= 0) {
             showToast("⚠️ Vui lòng nhập khoảng cách hợp lệ (> 0 m)!", true);
             return;
         }
-        if (isNaN(az) || az < 0 || az > 360) {
-            showToast("⚠️ Góc phương vị phải nằm trong khoảng từ 0° đến 360°!", true);
+        const az = this.parseAngleInput(azRaw);
+        if (!az) {
+            this.previewPolarAzimuth(azRaw);
+            showToast(`⚠️ Góc định hướng không hợp lệ: gõ 0–360° dạng 45°30'15", 45 30 15, 45-30-15 hoặc độ thập phân 45.5`, true);
             return;
         }
 
         const last = this.vertices[this.vertices.length - 1];
-        const rad = az * (Math.PI / 180.0);
+        const rad = az.deg * (Math.PI / 180.0);
         const newX = last.x + dist * Math.cos(rad);
         const newY = last.y + dist * Math.sin(rad);
 
-        const wgs = convertVn2kToWgs(newX, newY, AppState.kttVal, AppState.scaleFactor);
-        const nextIdx = this.vertices.length + 1;
-        this.addVertex(wgs.lat, wgs.lng, `Đ${nextIdx}`, false, `Bắn cự ly S=${dist}m, Az=${az}°`, newX, newY, last.h || 0);
+        const added = this._addVertexFromVn2k(newX, newY, `Bắn cự ly S=${dist}m, α=${az.dms}`);
 
         this.closePolarModal();
-        showToast(`✓ Đã thêm đỉnh Đ${nextIdx} (S=${dist}m, Az=${az}°)`);
+        showToast(`✓ Đã thêm đỉnh ${added.name} (S=${dist}m, α=${az.dms})`);
     },
 
     openCoordModal() {
@@ -33085,6 +33133,10 @@ const appCadTool = {
         { cmd: 'E', desc: '📊 Mở bảng kê diện tích & tọa độ 6 tab [Table]' },
         { cmd: 'EXP', desc: '📤 Mở xuất bản vẽ AutoCAD DWG, PDF, Excel [Export]' },
         { cmd: 'Z', desc: '🔍 Phóng to cực đại mức 23-24 [Zoom Max]' },
+        { cmd: 'Z E', desc: '🔍 Toàn cảnh bản vẽ [Zoom Extents]' },
+        { cmd: 'U', desc: '↩ Hoàn tác thao tác vừa làm [Undo / Ctrl+Z]' },
+        { cmd: 'REDO', desc: '↪ Làm lại thao tác vừa hoàn tác [Redo / Ctrl+Y]' },
+        { cmd: 'TOADO', desc: '📌 Nhập đỉnh khi đang vẽ: X,Y (X = Bắc, Y = Đông) | @dX,dY | @S&lt;góc định hướng' },
         { cmd: 'DEL', desc: '🗑️ Xóa đối tượng đang chọn [Delete]' },
         { cmd: 'N', desc: '➕ Lưu khối hiện tại và vẽ khối mới [New/Save]' },
         { cmd: 'CLEAR', desc: '🗑️ Xóa toàn bộ bản vẽ MiniCAD [Clear All]' },
@@ -33129,6 +33181,14 @@ const appCadTool = {
             this.openToolbar();
         }
 
+        // Nhập tọa độ khi đang vẽ — quy ước TRẮC ĐỊA: X = Bắc, Y = Đông; góc định hướng tính từ Bắc theo chiều kim đồng hồ
+        const coordCmd = this.parseCadCoordinateCommand(raw);
+        if (coordCmd) {
+            this.applyCadCoordinateCommand(coordCmd);
+            this.updateCmdRibbonActiveStates();
+            return;
+        }
+
         switch (cmd) {
             case 'L':
             case 'LINE':
@@ -33137,7 +33197,7 @@ const appCadTool = {
             case 'TUYEN':
                 this.setMode('polyline');
                 this.switchToolTab('draw');
-                showToast('📏 Đã kích hoạt Vẽ Tuyến / Ranh hở [Line]');
+                showToast('📏 Đã kích hoạt Vẽ Tuyến / Ranh hở [Line] — gõ đỉnh: X,Y | @dX,dY | @S<góc (X = Bắc, Y = Đông)');
                 break;
             case 'P':
             case 'POL':
@@ -33147,7 +33207,7 @@ const appCadTool = {
             case 'DAGIAC':
                 this.setMode('polygon');
                 this.switchToolTab('draw');
-                showToast('📐 Đã kích hoạt Vẽ Đa Giác khép kín [Polygon]');
+                showToast('📐 Đã kích hoạt Vẽ Đa Giác khép kín [Polygon] — gõ đỉnh: X,Y | @dX,dY | @S<góc (X = Bắc, Y = Đông)');
                 break;
             case 'REC':
             case 'RECT':
@@ -33231,7 +33291,20 @@ const appCadTool = {
                 break;
             case 'Z':
             case 'ZOOM':
-                this.zoomMax();
+                // "Z E" / "ZOOM E" (Extents) hoặc "Z A" (All): toàn cảnh bản vẽ; "Z" trơn giữ nghĩa siêu zoom như cũ
+                if (arg && /^(E|EXT|EXTENTS|A|ALL)$/i.test(arg)) this.zoomExtents();
+                else this.zoomMax();
+                break;
+            case 'U':
+            case 'UNDO':
+                this.undo();
+                break;
+            case 'REDO':
+                this.redo();
+                break;
+            case 'TOADO':
+            case 'COORD':
+                showToast(`📌 Khi đang vẽ [P]/[L], gõ: X,Y = điểm VN-2000 (X = Bắc, Y = Đông, vd 1191850,603700) · @dX,dY = lệch so với đỉnh trước (vd @10,0 = 10 m về Bắc) · @S<góc = cự ly + góc định hướng từ Bắc thuận chiều kim đồng hồ (vd @25<45°30'15")`, true);
                 break;
             case 'DEL':
             case 'ERASE':
@@ -33415,11 +33488,77 @@ const appCadTool = {
                 showToast('✖ Đã thoát công cụ');
                 break;
             default:
-                showToast(`⚠️ Không nhận diện lệnh CAD: "${cmd}". Gõ L, P, SPLIT, MERGE, TR, EX, LA, O, E, EXP...`);
+                showToast(`⚠️ Không nhận diện lệnh CAD: "${cmd}". Gõ L, P, SPLIT, MERGE, TR, EX, LA, O, U, REDO, Z E, EXP… hoặc khi đang vẽ: X,Y | @dX,dY | @S<góc (X = Bắc, Y = Đông)`);
                 break;
         }
 
         this.updateCmdRibbonActiveStates();
+    },
+
+    // Nhận diện tọa độ gõ ở dòng lệnh (quy ước trắc địa VN, KHÁC AutoCAD: X = Bắc, Y = Đông):
+    //   "X,Y"        → điểm tuyệt đối VN-2000, ví dụ 1191850,603700
+    //   "@dX,dY"     → lệch so với đỉnh trước (dX theo Bắc, dY theo Đông), ví dụ @10,0 = 10 m về phía Bắc
+    //   "@S<góc"     → cự ly S và góc định hướng từ Bắc theo chiều kim đồng hồ (nhận 45°30'15", 45 30 15, 45.5)
+    // Trả về null nếu chuỗi không phải tọa độ (để xử lý như lệnh), hoặc { error } nếu sai cú pháp.
+    parseCadCoordinateCommand(raw) {
+        const s = String(raw || '').trim();
+        const num = '([-+]?\\d+(?:\\.\\d+)?)';
+        let m = new RegExp(`^@\\s*${num}\\s*[,;]\\s*${num}$`).exec(s);
+        if (m) return { type: 'rel', dx: parseFloat(m[1]), dy: parseFloat(m[2]) };
+        m = new RegExp(`^${num}\\s*[,;]\\s*${num}$`).exec(s);
+        if (m) return { type: 'abs', x: parseFloat(m[1]), y: parseFloat(m[2]) };
+        m = /^@\s*(\d+(?:[.,]\d+)?)\s*<\s*(.+)$/.exec(s);
+        if (m) {
+            const d = parseFloat(m[1].replace(',', '.'));
+            const a = this.parseAngleInput(m[2]);
+            if (!a) return { error: `⚠️ Góc "${m[2]}" chưa hợp lệ — gõ @S<góc, ví dụ @25<45°30'15" hoặc @25<45.5` };
+            if (!(d > 0)) return { error: '⚠️ Cự ly phải > 0 m' };
+            return { type: 'polar', d, az: a.deg, dms: a.dms };
+        }
+        if (/^@/.test(s)) return { error: '⚠️ Cú pháp tọa độ: @dX,dY (lệch Bắc, Đông) hoặc @S<góc định hướng' };
+        return null;
+    },
+
+    applyCadCoordinateCommand(c) {
+        if (c.error) { showToast(c.error, true); return false; }
+        const drawing = (this.mode === 'polygon' || this.mode === 'polyline') && !this.markupMode && !this.toolAction;
+        if (!drawing) {
+            showToast('⚠️ Nhập tọa độ chỉ dùng khi đang vẽ Đa giác [P] hoặc Tuyến [L] — gõ P hoặc L trước.', true);
+            return false;
+        }
+        const last = this.vertices[this.vertices.length - 1];
+        let X, Y, note;
+        if (c.type === 'abs') {
+            X = c.x; Y = c.y;
+            const v = (typeof validateVn2kCoordinates === 'function') ? validateVn2kCoordinates(X, Y) : null;
+            const inRange = (v && typeof v.ok === 'boolean') ? !!(v.ok && v.val && v.val.isNormalVnRange !== false)
+                : (X >= 500000 && X <= 3000000 && Y >= 100000 && Y <= 900000);
+            if (!inRange) {
+                showToast(`⚠️ ${X},${Y} ngoài miền VN-2000. Quy ước ở đây: X = Bắc (≈ 1 000 000–2 600 000), Y = Đông (≈ 300 000–800 000), gõ X,Y — ví dụ 1191850,603700.`, true);
+                return false;
+            }
+            note = `Nhập tọa độ X=${X}, Y=${Y}`;
+        } else {
+            if (!last) {
+                showToast('⚠️ Chưa có đỉnh trước: nhập điểm đầu bằng X,Y (X = Bắc, Y = Đông) hoặc chấm trên bản đồ.', true);
+                return false;
+            }
+            if (c.type === 'rel') {
+                X = last.x + c.dx; Y = last.y + c.dy;
+                note = `Nhập tương đối @${c.dx},${c.dy} (dX Bắc, dY Đông)`;
+            } else {
+                const rad = c.az * Math.PI / 180;
+                X = last.x + c.d * Math.cos(rad); Y = last.y + c.d * Math.sin(rad);
+                note = `Nhập cực @${c.d}<${c.dms} (góc định hướng)`;
+            }
+        }
+        const added = this._addVertexFromVn2k(X, Y, note);
+        try {
+            const map = AppState.leafletMap;
+            if (map && map.getBounds && !map.getBounds().contains([added.lat, added.lng])) map.panTo([added.lat, added.lng]);
+        } catch (e) {}
+        showToast(`✓ ${added.name}: X=${X.toFixed(3)}, Y=${Y.toFixed(3)} — ${note}`);
+        return true;
     },
 
     updateCmdRibbonActiveStates() {
@@ -33550,15 +33689,19 @@ const appCadTool = {
         const autoBox = document.getElementById('cadCmdAutocomplete');
         if (!autoBox) return;
 
-        if (!query) {
+        // Đang gõ tọa độ (X,Y | @dX,dY | @S<góc): không bật gợi ý để Enter thực thi đúng tọa độ vừa gõ
+        if (!query || /^[@\d+-]/.test(query)) {
             this.hideCmdAutocomplete();
             return;
         }
 
+        // Xếp hạng: đúng tên lệnh → tên lệnh bắt đầu bằng chuỗi gõ → mô tả có chuỗi gõ. Nếu không, gõ "U" + Enter
+        // sẽ chọn mục đầu tiên có chữ U trong mô tả (vd "tuyến" → L) thay vì lệnh U.
+        const rank = item => (item.cmd === query ? 0 : (item.cmd.startsWith(query) ? 1 : 2));
         const matches = this.cadCommandList.filter(item => 
             item.cmd.startsWith(query) || 
             item.desc.toUpperCase().includes(query)
-        );
+        ).sort((a, b) => rank(a) - rank(b));
 
         if (matches.length === 0) {
             this.hideCmdAutocomplete();
@@ -38259,6 +38402,24 @@ const appCadTool = {
     // === XUẤT DGN V7 THẬT (MicroStation J / SE, Famis) — một tệp .dgn ===
     // Lớp: 10 ranh thửa, 13 số hiệu thửa, 14 diện tích, 20 tuyến, 30 điểm rời, 31 tên điểm rời, 32 tên đỉnh.
     // Tọa độ: X của DGN = Y VN-2000 (Đông), Y của DGN = X VN-2000 (Bắc); đơn vị m, chính xác tới mm.
+    // Level DGN (V7: 1–63) theo lớp MiniCAD — quy ước của ứng dụng: [vùng, tuyến]. Lớp ranh thửa (và lớp lạ) giữ 10/20 như cũ;
+    // 13/14 (ký hiệu, diện tích thửa) và 30–32 (điểm, tên điểm, tên đỉnh) đã dùng cho chữ nên không cấp cho lớp.
+    dgnLayerLevels: {
+        RANH_THUA: [10, 20], NHA_CONGTRINH: [11, 21], TIM_DUONG: [12, 22], QUY_HOACH: [15, 25],
+        DIA_VAT: [16, 26], GHI_CHU: [17, 27], MOC_TOADO: [18, 28]
+    },
+
+    dgnLevelForShape(shape, isPoly) {
+        const id = this.sanitizeLayerId(this.getShapeLayerId(shape));
+        const fixed = this.dgnLayerLevels[id];
+        if (fixed) return isPoly ? fixed[0] : fixed[1];
+        // Lớp người dùng tự tạo trong Layer Manager: level 41, 42… theo thứ tự lớp (tối đa 63), vùng và tuyến chung level
+        const custom = (this.layersTable || []).map(l => this.sanitizeLayerId(l.id)).filter(lid => !this.dgnLayerLevels[lid]);
+        const k = custom.indexOf(id);
+        if (k >= 0 && 41 + k <= 63) return 41 + k;
+        return isPoly ? 10 : 20;
+    },
+
     exportDgn(opts = {}) {
         if (typeof GisIO === 'undefined' || typeof GisIO.writeDgn !== 'function') {
             showToast('❌ Chưa nạp động cơ GIS (src/core/gis_io.js)!', true);
@@ -38272,6 +38433,7 @@ const appCadTool = {
         const textH = Math.max(0.2, 2.0 * scaleVal / 1000);      // chữ 2 mm trên giấy
         const items = [];
         const named = new Set();
+        const usedLevels = {};
         const E = v => Number(v.y), N = v => Number(v.x);         // y VN-2000 = Đông, x = Bắc
         shapes.forEach((sh, idx) => {
             const color = this._dgnColorIndex(sh.color);
@@ -38284,7 +38446,11 @@ const appCadTool = {
                 return;
             }
             const isPoly = sh.mode === 'polygon' && pts.length >= 3;
-            items.push({ kind: isPoly ? 'shape' : 'line', level: isPoly ? 10 : 20, color, weight: isPoly ? 2 : 1, pts });
+            const level = this.dgnLevelForShape(sh, isPoly);
+            const lid = this.sanitizeLayerId(this.getShapeLayerId(sh));
+            usedLevels[lid] = usedLevels[lid] || [];
+            if (!usedLevels[lid].includes(level)) usedLevels[lid].push(level);
+            items.push({ kind: isPoly ? 'shape' : 'line', level, color, weight: isPoly ? 2 : 1, pts });
             sh.vertices.forEach(v => {
                 const key = `${E(v).toFixed(3)},${N(v).toFixed(3)}`;
                 if (!v.name || named.has(key)) return;
@@ -38306,7 +38472,8 @@ const appCadTool = {
         }
         const base = String(opts.fileBase || this._cadBaseName()).replace(/[\r\n\\/:*?"<>|]+/g, ' ').trim() || 'MiniCAD';
         saveBlobFile(new Blob([bytes], { type: 'application/octet-stream' }), `${base}.dgn`);
-        showToast(`✓ Đã xuất ${base}.dgn (DGN V7, đơn vị m) — mở bằng MicroStation / Famis rồi "Fit View" để xem toàn bộ`);
+        const lvTxt = Object.keys(usedLevels).map(k => `${k}→${usedLevels[k].join('/')}`).join(', ');
+        showToast(`✓ Đã xuất ${base}.dgn (DGN V7, đơn vị m)${lvTxt ? ` — level theo lớp: ${lvTxt}` : ''} — mở bằng MicroStation / Famis rồi "Fit View" để xem toàn bộ`);
     },
 
     // === XUẤT SỐ LIỆU FAMIS (.dat) — một tệp: STT, Tên, Y (Đông), X (Bắc), H, Mã ===
@@ -42731,7 +42898,7 @@ const appI18n = {
         "• Đỉnh gốc:": "• Base Vertex:",
         "• Tọa độ gốc:": "• Base Coordinates:",
         "Khoảng cách lẻ S (mét):": "distance le S (meters):",
-        "Góc phương vị α (độ thập phân 0 - 360°):": "angle azimuth α (do decimal 0 - 360°):",
+        "Góc định hướng α (0 - 360°, độ-phút-giây hoặc độ thập phân):": "Grid bearing α (0 - 360°, D-M-S or decimal degrees):",
         "+ Thêm đỉnh": "+ add dinh",
         "📌 Nhập Đỉnh Trực Tiếp (VN-2000)": "📌 import Dinh Truc Tiep (VN-2000)",
         "Tên đỉnh (tùy chọn):": "name dinh (tuy select):",
@@ -43230,7 +43397,7 @@ const appI18n = {
         "🔍 Lọc mốc theo tên hoặc ghi chú...": "🔍 Filter benchmarks by name or note...",
         "VD: Thửa đất ranh dự án": "e.g. Project Boundary Land Parcel",
         "Ví dụ: 25.50": "e.g. 25.50",
-        "Ví dụ: 90.0 (hướng Đông) hoặc 45.25": "e.g. 90.0 (East) or 45.25",
+        "Ví dụ: 45°30'15\" · 45 30 15 · 45-30-15 · 90.5": "e.g. 45°30'15\" · 45 30 15 · 45-30-15 · 90.5",
         "Ví dụ: Đ1, Ranh 1...": "e.g. V1, Bnd 1...",
         "Ví dụ: 1144050.250": "e.g. 1144050.250",
         "Ví dụ: 539620.150": "e.g. 539620.150",
