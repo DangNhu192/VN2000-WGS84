@@ -18356,7 +18356,18 @@ const appElevationProfile = {
         const designH = designHEl ? (parseFloat(designHEl.value) || 0) : 0;
         const avgNatH = pts.reduce((sum, p) => sum + (p.z || 0), 0) / n;
         let hBar = avgNatH - designH;
-        if (hBar <= 0) hBar = 0.1; // Bảo vệ tối thiểu
+        // Tự nhiên thấp hơn (hoặc bằng) cao độ đáy thiết kế → thực chất là ĐẮP, không đào: V = 0 và báo rõ
+        // (trước đây ép h = 0.1 m nên vẫn báo một khối lượng đào giả).
+        const noCut = !(hBar > 0);
+        if (noCut) {
+            if (!this._pitNoCutWarned && typeof showToast === 'function') {
+                showToast(`⚠️ Không đào: cao độ tự nhiên TB (${avgNatH.toFixed(2)} m) không cao hơn cao độ đáy thiết kế (${designH.toFixed(2)} m) — khối lượng đào = 0.`, true);
+            }
+            this._pitNoCutWarned = true;
+            hBar = 0;
+        } else {
+            this._pitNoCutWarned = false;
+        }
 
         // Đồng bộ ô Chiều sâu đào h
         const avgDepthInput = document.getElementById('txtPitAvgDepthInput');
@@ -18373,6 +18384,8 @@ const appElevationProfile = {
         const deltaD = m * hBar;
 
         // 4. Tính toán tọa độ đỉnh miệng hố đào (Offset đa giác ra ngoài theo pháp tuyến)
+        // Dùng chung cho miệng hố (offset deltaD) và tiết diện giữa (offset deltaD/2) của công thức lăng trụ.
+        const offsetPolygon = (dist) => {
         const topPts = [];
         for (let i = 0; i < n; i++) {
             const prev = pts[(i - 1 + n) % n];
@@ -18412,9 +18425,9 @@ const appElevationProfile = {
 
             // Khoảng cách dịch đỉnh ra ngoài
             const dot = n1x * bx + n1y * by;
-            let expandDist = deltaD;
+            let expandDist = dist;
             if (dot > 0.2) {
-                expandDist = Math.min(deltaD / dot, deltaD * 2.5);
+                expandDist = Math.min(dist / dot, dist * 2.5);
             }
 
             topPts.push({
@@ -18425,22 +18438,28 @@ const appElevationProfile = {
                 deltaH: (cur.z || avgNatH) - designH
             });
         }
+        return topPts;
+        };
+        const polyArea = (poly, dist) => {
+            let dbl = 0;
+            for (let i = 0; i < n; i++) {
+                const cur = poly[i];
+                const next = poly[(i + 1) % n];
+                dbl += (cur.x * next.y - next.x * cur.y);
+            }
+            const a = Math.abs(dbl) / 2.0;
+            return (isNaN(a) || a <= 0) ? f1 + p1 * dist + Math.PI * dist * dist : a;
+        };
+        const topPts = offsetPolygon(deltaD);
 
         // Tính diện tích miệng hố F2
-        let f2Double = 0;
-        for (let i = 0; i < n; i++) {
-            const cur = topPts[i];
-            const next = topPts[(i + 1) % n];
-            f2Double += (cur.x * next.y - next.x * cur.y);
-        }
-        let f2 = Math.abs(f2Double) / 2.0;
-        if (isNaN(f2) || f2 <= 0) {
-            f2 = f1 + p1 * deltaD + Math.PI * deltaD * deltaD;
-        }
+        const f2 = polyArea(topPts, deltaD);
 
-        // 5. Thể tích hình chóp cụt theo TCVN 4447:2012 / Simpson Prismoidal
-        const fMid = Math.pow((Math.sqrt(f1) + Math.sqrt(f2)), 2) / 4.0;
-        const vDao = (hBar / 6.0) * (f1 + f2 + 4.0 * fMid);
+        // 5. Thể tích theo công thức LĂNG TRỤ (prismoidal): V = h/6·(F1 + F2 + 4·F_giữa), F_giữa = diện tích
+        // tiết diện ở độ sâu h/2 (đa giác đáy offset m·h/2). Không dùng chóp cụt ((√F1+√F2)/2)² vì đáy và miệng
+        // hố có mái taluy KHÔNG đồng dạng (rãnh 2×50 m, h 3, m 1: chóp cụt 759.7 m³, đúng 804.0 m³).
+        const fMid = polyArea(offsetPolygon(deltaD / 2), deltaD / 2);
+        const vDao = noCut ? 0 : (hBar / 6.0) * (f1 + f2 + 4.0 * fMid);
 
         // 6. Thể tích đất tơi xốp & số chuyến xe ben
         const bulkingEl = document.getElementById('txtPitBulkingK');
@@ -18453,8 +18472,8 @@ const appElevationProfile = {
 
         // Lưu thông số vào object để xuất DWG / CSV
         this.lastPitStats = {
-            f1, f2, p1, hBar, deltaD, m, alpha, kTx, vDao, vNo, vTruck, numTrucks,
-            designH, avgNatH, bottomPts: pts, topPts
+            f1, f2, fMid, p1, hBar, deltaD, m, alpha, kTx, vDao, vNo, vTruck, numTrucks,
+            designH, avgNatH, bottomPts: pts, topPts, noCut
         };
 
         // Cập nhật DOM
@@ -18466,7 +18485,7 @@ const appElevationProfile = {
         if (topAreaEl) topAreaEl.innerText = f2.toFixed(2);
         if (topHaEl) topHaEl.innerText = (f2 / 10000).toFixed(4) + ' ha';
         if (slopeInfoEl) slopeInfoEl.innerText = `${alpha.toFixed(1)}° (1:${m.toFixed(2)})`;
-        if (inSituVolEl) inSituVolEl.innerText = vDao.toFixed(1) + ' m³';
+        if (inSituVolEl) inSituVolEl.innerText = noCut ? '0.0 m³ (không đào)' : vDao.toFixed(1) + ' m³';
         if (looseVolEl) looseVolEl.innerText = vNo.toFixed(1) + ' m³';
         if (truckCountEl) truckCountEl.innerText = numTrucks.toLocaleString('vi-VN');
 
@@ -18846,6 +18865,7 @@ const appElevationProfile = {
             `• Chieu sau dao binh quan (h_bar): ${stats.hBar.toFixed(2)} m`,
             `• Cao do day ho thiet ke (H_day): ${stats.designH.toFixed(2)} m`,
             `• Mai doc taluy ho dao:          1:${stats.m.toFixed(2)} (alpha = ${stats.alpha.toFixed(1)} deg)`,
+            `• Cong thuc lang tru: V = h/6*(F1+F2+4*F_giua), F_giua (h/2) = ${(stats.fMid || 0).toFixed(2)} m2`,
             `• He so no roi cua dat (k_tx):   ${stats.kTx.toFixed(2)}`,
             `------------------------------------------------------`,
             `* KHOI LUONG DAO NGUYEN THO (V_dao): ${stats.vDao.toFixed(1)} m3`,
@@ -18894,6 +18914,8 @@ const appElevationProfile = {
         csv += `He so mai doc m (1:m):;${stats.m.toFixed(2)}\r\n`;
         csv += `Do mo rong taluy delta_d (m):;${stats.deltaD.toFixed(2)}\r\n`;
         csv += `Dien tich mieng ho F2 (m2):;${stats.f2.toFixed(2)}\r\n`;
+        csv += `Dien tich tiet dien giua F_giua o h/2 (m2):;${(stats.fMid || 0).toFixed(2)}\r\n`;
+        csv += `Cong thuc lang tru:;V = h/6*(F1+F2+4*F_giua)\r\n`;
         csv += `He so no dat k_tx:;${stats.kTx.toFixed(2)}\r\n`;
         csv += `KHOI LUONG DAO NGUYEN THO V_DAO (m3):;${stats.vDao.toFixed(2)}\r\n`;
         csv += `KHOI LUONG DAT TOI XOP V_NOI (m3):;${stats.vNo.toFixed(2)}\r\n`;
@@ -42391,7 +42413,7 @@ const appI18n = {
         "💻 Xuất CAD DWG": "💻 export CAD DWG",
         "📊 Xuất Excel CSV": "📊 export Excel CSV",
         "📊 Báo Cáo Khối Lượng Đào Đắp TCVN 4447:": "📊 Bao Cao Cut & Fill Volume TCVN 4447:",
-        "Công thức Chóp cụt": "Cong thuc Chop cut",
+        "Lăng trụ: V = h/6·(F₁+F₂+4F_giữa)": "Prismoidal: V = h/6·(F₁+F₂+4F_mid)",
         "• Diện tích đáy móng (F₁):": "• Foundation Pit Base Area (F₁):",
         "• Chiều sâu đào bình quân (h̄):": "• Chieu sau dao binh quan (h):",
         "• Chu vi đáy móng (P₁):": "• Foundation Pit Base Perimeter (P₁):",

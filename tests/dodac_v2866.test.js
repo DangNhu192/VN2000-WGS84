@@ -117,3 +117,88 @@ test('ĐĐ3: findSelfIntersection bắt hình số 8 và trường hợp chạm 
     assert.ok(CadGeo.findSelfIntersection(P([[0, 0], [10, 0], [10, 10], [5, 0.0], [0, 10]])));
     assert.equal(CadGeo.findSelfIntersection(P([[0, 0], [10, 0], [10, 10], [0, 10]])), null);
 });
+
+// ---------------------------------------------------------------- Nạp app.js trong Node (DOM giả lập)
+let _app = null;
+function loadApp() {
+    if (_app) return _app;
+    const ctx2d = new Proxy({}, { get: () => () => ({ width: 10 }) });
+    const mkEl = () => ({
+        value: '', innerText: '', innerHTML: '', textContent: '', style: {}, dataset: {},
+        classList: { contains: () => false, add() {}, remove() {}, toggle() {} },
+        addEventListener() {}, removeEventListener() {}, appendChild() {}, setAttribute() {},
+        querySelector: () => null, querySelectorAll: () => [], getContext: () => ctx2d
+    });
+    global.window = global.window || { addEventListener() {}, removeEventListener() {}, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
+    global.document = global.document || {
+        addEventListener() {}, removeEventListener() {}, body: { classList: { add() {}, remove() {} } },
+        elements: {}, activeElement: null,
+        getElementById(id) { return this.elements[id] || (this.elements[id] = mkEl()); },
+        querySelector: () => null, querySelectorAll: () => [], createElement: () => mkEl()
+    };
+    global.triggerHaptic = () => {};
+    global.toasts = [];
+    global.showToast = (msg, isErr) => { global.toasts.push(String(msg)); };
+    global.safeStorage = { setItem() {}, getItem: () => null };
+    global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+    Object.assign(global, g); // hàm geodesy toàn cục như trên trình duyệt
+    _app = require('../app.js');
+    return _app;
+}
+const el = id => global.document.getElementById(id);
+
+// ---------------------------------------------------------------- ĐĐ4
+function pitVolume(rectW, rectL, h, m) {
+    const { appElevationProfile } = loadApp();
+    // Đáy hình chữ nhật, cao độ tự nhiên = h, cao độ đáy thiết kế = 0
+    appElevationProfile.pitPoints = [
+        { name: 'A', x: 1000, y: 500, z: h }, { name: 'B', x: 1000 + rectL, y: 500, z: h },
+        { name: 'C', x: 1000 + rectL, y: 500 + rectW, z: h }, { name: 'D', x: 1000, y: 500 + rectW, z: h }
+    ];
+    el('txtPitDesignH').value = '0';
+    el('txtPitTalusM').value = String(m);
+    el('txtPitSlopeAngleAlpha').value = '45';
+    el('txtPitBulkingK').value = '1.25';
+    el('txtPitTruckV').value = '10';
+    appElevationProfile.calculateAndRenderPit();
+    return appElevationProfile.lastPitStats;
+}
+
+test('ĐĐ4: khối lượng hố đào theo công thức lăng trụ với F_giữa thật (bảng báo cáo chuyên gia)', () => {
+    // [đáy rộng, dài, h, m, V đúng]; V của app cũ (chóp cụt): 904.4 / 759.7 / 119.8 / 2050.7
+    for (const [w, l, h, m, vOk] of [[10, 20, 3, 1, 906.0], [2, 50, 3, 1, 804.0], [1, 30, 2, 0.5, 124.7], [30, 30, 2, 1, 2050.7]]) {
+        const st = pitVolume(w, l, h, m);
+        // Kiểm chứng giải tích cho hình chữ nhật: V = F1·h + P1·m·h²/2 + 4·m²·h³/3
+        const exact = w * l * h + 2 * (w + l) * m * h * h / 2 + 4 * m * m * h ** 3 / 3;
+        assert.ok(Math.abs(st.vDao - exact) < 1e-6, `${w}x${l}: ${st.vDao} ≠ ${exact}`);
+        assert.equal(st.vDao.toFixed(1), vOk.toFixed(1), `${w}x${l} h${h} m${m}`);
+    }
+    const ditch = pitVolume(2, 50, 3, 1);
+    assert.equal(ditch.f2.toFixed(1), '448.0');
+    assert.equal(ditch.fMid.toFixed(1), '265.0');
+});
+
+test('ĐĐ4: tự nhiên thấp hơn cao độ đáy (đắp) → không đào, V = 0 và báo rõ', () => {
+    const { appElevationProfile } = loadApp();
+    global.toasts.length = 0;
+    appElevationProfile._pitNoCutWarned = false;
+    appElevationProfile.pitPoints = [
+        { x: 0, y: 0, z: 1 }, { x: 10, y: 0, z: 1 }, { x: 10, y: 10, z: 1 }, { x: 0, y: 10, z: 1 }
+    ];
+    el('txtPitDesignH').value = '2.0';
+    el('txtPitTalusM').value = '1';
+    appElevationProfile.calculateAndRenderPit();
+    const st = appElevationProfile.lastPitStats;
+    assert.equal(st.vDao, 0, 'không còn khối lượng đào giả (trước đây ép h = 0.1 m)');
+    assert.equal(st.noCut, true);
+    assert.equal(st.hBar, 0);
+    assert.match(el('resPitInSituVol').innerText, /không đào/);
+    assert.equal(appElevationProfile._pitNoCutWarned, true, 'đã báo "Không đào" (showToast nội bộ của app.js)');
+    assert.match(read('app.js'), /showToast\(`⚠️ Không đào: cao độ tự nhiên TB/);
+});
+
+test('ĐĐ4: nhãn công thức là lăng trụ, không còn "Chóp cụt"', () => {
+    const html = read('index.html');
+    assert.ok(!/Chóp\s+cụt/.test(html.replace(/\s+/g, ' ')), 'index.html không còn nhãn Chóp cụt');
+    assert.match(html, /Lăng trụ: V = h\/6·\(F₁\+F₂\+4F_giữa\)/);
+});
