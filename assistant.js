@@ -957,9 +957,15 @@
                 }
                 continue;
             }
-            let viaAi = '', cloudSaidNone = false;
+            let viaAi = '', cloudSaidNone = false, understoodAs = '';
+            // Trên máy, không cần mạng: sửa lỗi gõ ("mo minicat") rồi khớp câu mẫu an toàn ("tôi đang đứng chỗ nào")
+            if (r.intent === 'unknown' && !(r.args && r.args.blocked) && typeof C.understand === 'function') {
+                const u = C.understand(part, { provinces: provinces() }, window.AssistantDataset || []);
+                if (u.by === 'typo' || u.by === 'local') { r = u.r; understoodAs = u.by === 'typo' ? u.fixed : u.example; }
+            }
+            const blocked = r.intent === 'unknown' && r.args && r.args.blocked;
             // Kết hợp: quy tắc trên máy trước → AI máy chủ khi có mạng → AI cục bộ khi ngoại tuyến
-            if (r.intent === 'unknown' && cloud.usable()) {
+            if (!blocked && r.intent === 'unknown' && cloud.usable()) {
                 ui.thinking(true, 'AI máy chủ đang đọc câu…');
                 try {
                     const a = await cloud.ask(part);
@@ -967,7 +973,7 @@
                 } catch (e) { ui.note('AI máy chủ không trả lời (' + e.message + ')' + (llm.state === 'ready' ? ' — chuyển sang AI cục bộ.' : '.')); }
                 ui.thinking(false);
             }
-            if (r.intent === 'unknown' && llm.state === 'ready') {
+            if (!blocked && r.intent === 'unknown' && llm.state === 'ready') {
                 ui.thinking(true);
                 try {
                     const call = await llm.toCall(part);
@@ -976,7 +982,15 @@
                 ui.thinking(false);
             }
             let res;
-            if (r.intent === 'unknown' || r.intent === 'empty' || !tools[r.intent]) {
+            if (blocked) {
+                res = {
+                    text: r.args.blocked === 'destructive'
+                        ? 'Trợ lý không xóa / đặt lại dữ liệu bằng lời nói để tránh mất số liệu đo. Muốn xóa, hãy vào Sổ đo và thao tác trực tiếp (có hỏi xác nhận).'
+                        : 'Trợ lý chỉ làm các việc của app (chuyển tọa độ, mốc, MiniCAD, bản đồ, xuất bản vẽ…), không dịch văn bản.',
+                    source: DEVICE,
+                    speak: 'Việc này trợ lý không làm.'
+                };
+            } else if (r.intent === 'unknown' || r.intent === 'empty' || !tools[r.intent]) {
                 // Gợi ý thông minh khi gõ sai chính tả / nói chưa chuẩn — KHÔNG tự chạy bừa
                 const suggs = (typeof C.suggestCommands === 'function') ? C.suggestCommands(part, window.AssistantDataset || [], 3) : [];
                 const sugActs = suggs.map(sg => ({ label: '↳ ' + sg.text, run: () => send(sg.text) }));
@@ -990,6 +1004,7 @@
             } else {
                 try { res = await tools[r.intent](r.args || {}); } catch (e) { res = fail('Lỗi khi thực hiện: ' + e.message); }
                 if (viaAi) res.source = viaAi === 'cloud' ? 'cloud' : 'ai';
+                if (understoodAs && res && typeof res.text === 'string') res.text = `(Hiểu là: "${understoodAs}")\n` + res.text;
                 session.lastIntent = r.intent;
             }
             ui.bot(res);

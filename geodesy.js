@@ -224,7 +224,8 @@ class ProjTransverseMercator {
     }
 }
 
-// 63 Tỉnh Thành Việt Nam & Kinh Tuyến Trục chuẩn Quyết định 05/2007/QĐ-BTNMT
+// 63 Tỉnh Thành Việt Nam & Kinh Tuyến Trục theo Thông tư 973/2001/TT-TCĐC (Tổng cục Địa chính)
+// (QĐ 05/2007/QĐ-BTNMT là văn bản ban hành 7 tham số tính chuyển WGS-84 ⇄ VN-2000, không quy định KTT).
 const VN_PROVINCES = [
     { name: "TP. Hồ Chí Minh", deg: 105, min: 45, ktt: 105.75 },
     { name: "TP. Hà Nội", deg: 105, min: 0, ktt: 105.0 },
@@ -339,64 +340,127 @@ VN_PROVINCES.push(...VN_PROVINCES_2025);
 /**
  * Định dạng tọa độ Lat / Long theo 3 kiểu hiển thị
  * @param {number} val 
- * @param {number} type 0: dd.dddddd°, 1: dd° mm.mmmm', 2: dd° mm' ss.ss"
+ * @param {number} type 0: dd.dddddddd° (8 số lẻ ≈ 1 mm), 1: dd° mm.mmmmmm' (6 số lẻ), 2: dd° mm' ss.ssss" (4 số lẻ ≈ 3 mm)
+ * Làm tròn trên TỔNG số phút/giây rồi mới tách độ-phút-giây (có nhớ) → không bao giờ ra 60.0000' hay 60.0000".
  */
 function formatLatLong(val, type = 0) {
-    if (isNaN(val) || val === null || val === undefined) return "";
+    if (val === null || val === undefined || isNaN(val)) return "";
     const sign = val < 0 ? "-" : "";
     const absVal = Math.abs(val);
 
-    if (type === 0) {
-        return sign + absVal.toFixed(6) + "°";
-    }
-
-    const deg = Math.floor(absVal);
-    const remainder = absVal - deg;
-
     if (type === 1) {
-        const min = remainder * 60.0;
-        return `${sign}${deg}° ${min.toFixed(4)}'`;
+        const U = 1e6;                                   // đơn vị: 1e-6 phút
+        const total = Math.round(absVal * 60 * U);
+        const deg = Math.floor(total / (60 * U));
+        const min = (total - deg * 60 * U) / U;
+        return `${sign}${deg}° ${min.toFixed(6)}'`;
     }
 
     if (type === 2) {
-        const min = Math.floor(remainder * 60.0);
-        const sec = (remainder * 60.0 - min) * 60.0;
-        return `${sign}${deg}° ${min}' ${sec.toFixed(2)}"`;
+        const U = 1e4;                                   // đơn vị: 1e-4 giây
+        const total = Math.round(absVal * 3600 * U);
+        const deg = Math.floor(total / (3600 * U));
+        const rest = total - deg * 3600 * U;
+        const min = Math.floor(rest / (60 * U));
+        const sec = (rest - min * 60 * U) / U;
+        return `${sign}${deg}° ${min}' ${sec.toFixed(4)}"`;
     }
 
-    return sign + absVal.toFixed(6) + "°";
+    return sign + absVal.toFixed(8) + "°";
 }
 
 /**
- * Parse chuỗi tọa độ (hỗ trợ cả thập phân, độ-phút-giây, dấu phẩy, v.v.)
+ * Đọc MỘT số kiểu Việt Nam / quốc tế (cùng cách đọc với parseNum của vn2000-rezone.js, mở rộng):
+ *   "1.191.842,445" → 1191842.445 (chấm ngăn nghìn, phẩy thập phân) · "1.191.842" → 1191842
+ *   "1191842,445" / "10,776" → phẩy thập phân · "1,191,842.445" → phẩy ngăn nghìn, chấm thập phân
+ *   "603.699" / "10.776" → chấm thập phân (MỘT nhóm chấm không coi là ngăn nghìn).
+ * @returns {number} NaN khi không phải số.
+ */
+function parseLocaleNumber(token) {
+    let t = String(token === undefined || token === null ? '' : token).trim();
+    let neg = false;
+    if (/^[+-]/.test(t)) { neg = t[0] === '-'; t = t.slice(1); }
+    if (/^\d{1,3}(\.\d{3})+,\d+$/.test(t) || /^\d{1,3}(\.\d{3}){2,}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(,\d{3})+\.\d+$/.test(t) || /^\d{1,3}(,\d{3}){2,}$/.test(t)) t = t.replace(/,/g, '');
+    else if (/^\d*,\d+$/.test(t)) t = t.replace(',', '.');
+    if (!/^(\d+(\.\d*)?|\.\d+)$/.test(t)) return NaN;
+    return (neg ? -1 : 1) * Number(t);
+}
+
+/**
+ * Parse chuỗi tọa độ: số thập phân (kiểu VN "1.191.842,445" hoặc quốc tế), độ-phút / độ-phút-giây,
+ * ký hiệu bán cầu ở đầu hoặc cuối (N/S/E/W, B/Đ, Bắc/Nam/Đông/Tây: S, W, Nam, Tây → âm),
+ * số có khoảng trắng ngăn nghìn ("1 191 842,445").
+ * @returns {number} 0 khi không đọc được (giữ quy ước cũ của các nơi gọi).
  */
 function parseCoordinateNumber(str) {
-    if (!str) return 0;
+    if (str === null || str === undefined) return 0;
     let s = String(str).trim();
-    // Thay thế ký tự đặc biệt
-    s = s.replace(/°|'|"|″|′/g, " ").replace(/\s+/g, " ").trim();
-    const parts = s.split(" ");
-    if (parts.length === 1) {
-        const clean = parts[0].replace(/,/g, ".");
-        const val = parseFloat(clean);
-        return isNaN(val) ? 0 : val;
-    } else if (parts.length === 2) {
-        // Deg Min
-        const d = parseFloat(parts[0].replace(/,/g, "."));
-        const m = parseFloat(parts[1].replace(/,/g, "."));
-        if (isNaN(d) || isNaN(m)) return 0;
-        const sign = d < 0 ? -1 : 1;
-        return sign * (Math.abs(d) + m / 60.0);
-    } else if (parts.length >= 3) {
-        // Deg Min Sec
-        const d = parseFloat(parts[0].replace(/,/g, "."));
-        const m = parseFloat(parts[1].replace(/,/g, "."));
-        const sec = parseFloat(parts[2].replace(/,/g, "."));
-        if (isNaN(d) || isNaN(m) || isNaN(sec)) return 0;
-        const sign = d < 0 ? -1 : 1;
-        return sign * (Math.abs(d) + m / 60.0 + sec / 3600.0);
+    if (!s) return 0;
+    let sign = 1;
+    const hemi = { n: 1, b: 1, 'bắc': 1, e: 1, 'đ': 1, 'đông': 1, s: -1, nam: -1, w: -1, 'tây': -1 };
+    const lead = s.match(/^(bắc|nam|đông|tây|[nsewbđ])\.?(?=[\s\d+\-.]|$)/i);
+    if (lead && hemi[lead[1].toLowerCase()]) { sign = hemi[lead[1].toLowerCase()]; s = s.slice(lead[0].length).trim(); }
+    const tail = s.match(/(^|[^a-zà-ỹ])(bắc|nam|đông|tây|[nsewbđ])\.?$/i);
+    if (tail && hemi[tail[2].toLowerCase()]) { sign *= hemi[tail[2].toLowerCase()]; s = s.slice(0, s.length - tail[0].length + tail[1].length).trim(); }
+    s = s.replace(/(\d)\s*[dĐđoO](?=\s*\d)/g, "$1 ");     // 105Đ45, 10d46 (gõ thay ký hiệu độ)
+    s = s.replace(/[°º˚'′’"″”]/g, " ").replace(/\s+/g, " ").trim();
+    let parts = s ? s.split(" ") : [];
+    // "1 191 842,445": khoảng trắng ngăn nghìn (nhóm sau đúng 3 chữ số, nhóm thứ hai ≥ 60 nên không thể là phút)
+    if (parts.length >= 2 && /^[+-]?\d{1,3}$/.test(parts[0]) && parts.slice(1).every((p, i, a) => /^\d{3}$/.test(p) || (i === a.length - 1 && /^\d{3}[.,]\d+$/.test(p))) && parseInt(parts[1], 10) >= 60) {
+        parts = [parts.join('')];
     }
-    return 0;
+    let val = NaN;
+    if (parts.length === 1) {
+        val = parseLocaleNumber(parts[0]);
+    } else if (parts.length === 2 || parts.length === 3) {
+        // Độ Phút [Giây]
+        const d = parseLocaleNumber(parts[0]);
+        const m = parseLocaleNumber(parts[1]);
+        const sec = parts.length === 3 ? parseLocaleNumber(parts[2]) : 0;
+        if ([d, m, sec].every(Number.isFinite) && m >= 0 && m < 60 && sec >= 0 && sec < 60) {
+            const sg = (d < 0 || Object.is(d, -0) || /^-/.test(parts[0])) ? -1 : 1;
+            val = sg * (Math.abs(d) + m / 60.0 + sec / 3600.0);
+        }
+    }
+    return Number.isFinite(val) ? sign * val : 0;
+}
+
+/**
+ * Kinh tuyến giữa THỰC DÙNG để chiếu theo múi.
+ * - Múi 3° (k0 = 0.9999): KTT tỉnh (TT 973/2001/TT-TCĐC).
+ * - Múi 6° (k0 = 0.9996): kinh tuyến giữa múi UTM 105° (múi 48), 111° (múi 49), 117° (múi 50) — KHÔNG ghép
+ *   k0 = 0.9996 với KTT tỉnh (phép chiếu đó không phải VN-2000/UTM chuẩn, lệch ΔY hàng chục km).
+ *   Chọn múi theo KTT tỉnh: < 108° → 105°, < 114° → 111°, còn lại 117°.
+ * @param {number} kttVal KTT tỉnh (độ thập phân)
+ * @param {number} mui 3 | 6
+ */
+function effectiveCentralMeridian(kttVal, mui) {
+    const k = Number(kttVal);
+    if (Number(mui) !== 6 || !Number.isFinite(k)) return k;
+    return k < 108 ? 105 : (k < 114 ? 111 : 117);
+}
+
+/** Số hiệu múi UTM của kinh tuyến giữa múi 6° (105° → 48, 111° → 49, 117° → 50). */
+function utmZoneNumber(cm) {
+    return Math.round((Number(cm) + 183) / 6);
+}
+
+/**
+ * Nhãn múi chiếu cho giao diện: "Múi 3° (KTT 105°45')" hoặc "Múi 48 (KTT 105°)" khi múi 6°.
+ * @param {number} kttVal KTT tỉnh; @param {number} mui 3 | 6; @param {boolean} [isEn]
+ */
+function zoneDisplayLabel(kttVal, mui, isEn) {
+    const cm = effectiveCentralMeridian(kttVal, mui);
+    const d = Math.floor(cm + 1e-9), m = Math.round((cm - d) * 60);
+    const cmStr = m ? `${d}°${String(m).padStart(2, '0')}'` : `${d}°`;
+    if (Number(mui) === 6) return isEn ? `Zone ${utmZoneNumber(cm)} (CM ${cmStr})` : `Múi ${utmZoneNumber(cm)} (KTT ${cmStr})`;
+    return isEn ? `Zone 3° (CM ${cmStr})` : `Múi 3° (KTT ${cmStr})`;
+}
+
+// k0 = 0.9996 là múi 6° → luôn chiếu theo kinh tuyến giữa múi UTM (một chỗ dùng chung cho mọi phép đổi).
+function kttForScale(ktt, k0) {
+    return Math.abs(Number(k0) - 0.9996) < 1e-9 ? effectiveCentralMeridian(ktt, 6) : ktt;
 }
 
 /**
@@ -408,6 +472,7 @@ function parseCoordinateNumber(str) {
  * @returns {{ X: number, Y: number }} X (Bắc ~ 7 chữ số), Y (Đông ~ 6 chữ số)
  */
 function convertWgsToVn2k(lat, lng, ktt, k0 = 0.9999) {
+    ktt = kttForScale(ktt, k0);
     const coord = new CoordLatLong(lat, lng, 0, ModCS.Datum_WGS84);
     coord.toVN2000();
     const proj = new ProjTransverseMercator(
@@ -433,6 +498,7 @@ function convertWgsToVn2k(lat, lng, ktt, k0 = 0.9999) {
  * @returns {{ lat: number, lng: number }} Vĩ độ & Kinh độ WGS84
  */
 function convertVn2kToWgs(X, Y, ktt, k0 = 0.9999) {
+    ktt = kttForScale(ktt, k0);
     const proj = new ProjTransverseMercator(
         ModCS.Ellipsoid_WGS84.SemiMajorAxis,
         ModCS.Ellipsoid_WGS84.SemiMinorAxis,
@@ -460,6 +526,8 @@ function convertVn2kToVn2k(X, Y, srcKtt, srcK0, dstKtt, dstK0) {
     const a = ModCS.Ellipsoid_WGS84.SemiMajorAxis, b = ModCS.Ellipsoid_WGS84.SemiMinorAxis;
     const values = [X, Y, srcKtt, srcK0, dstKtt, dstK0];
     if (!values.every(v => typeof v === 'number' && Number.isFinite(v)) || srcK0 <= 0 || dstK0 <= 0) return null;
+    srcKtt = kttForScale(srcKtt, srcK0);
+    dstKtt = kttForScale(dstKtt, dstK0);
     const geo = new ProjTransverseMercator(a, b, srcK0, srcKtt, 0, 0, 500000.0).inverse(X, Y);
     const out = new ProjTransverseMercator(a, b, dstK0, dstKtt, 0, 0, 500000.0).forward(geo.lat, geo.lng);
     if (!Number.isFinite(out.X) || !Number.isFinite(out.Y)) return null;
@@ -627,7 +695,8 @@ function csvCell(v) {
 }
 
 /**
- * Tính khoảng cách và góc phương vị giữa 2 điểm VN2000 A(x1, y1) và B(x2, y2)
+ * Tính cự ly trên mặt phẳng chiếu (lưới) và GÓC ĐỊNH HƯỚNG α = atan2(ΔY, ΔX) (so với trục X lưới) giữa
+ * 2 điểm VN2000 A(x1, y1) và B(x2, y2). Góc phương vị thật A = α + γ (γ: độ hội tụ kinh tuyến) — chưa tính ở đây.
  */
 function calculateDistanceAndAzimuth(x1, y1, x2, y2) {
     const dX = x2 - x1;
@@ -637,15 +706,18 @@ function calculateDistanceAndAzimuth(x1, y1, x2, y2) {
     let rad = Math.atan2(dY, dX);
     if (rad < 0) rad += 2 * Math.PI;
     const degTotal = rad * (180.0 / Math.PI);
-    const dDeg = Math.floor(degTotal);
-    const dMin = Math.floor((degTotal - dDeg) * 60.0);
-    const dSec = ((degTotal - dDeg) * 60.0 - dMin) * 60.0;
+    // Làm tròn trên tổng số 0.1" rồi tách (có nhớ): 45°59'59.97" → 46°00'00.0", không ra 59'60.0".
+    const tenths = Math.round(degTotal * 36000) % (360 * 36000);
+    const dDeg = Math.floor(tenths / 36000);
+    const dMin = Math.floor((tenths % 36000) / 600);
+    const dSec = (tenths % 600) / 10;
 
+    // Góc phần tư theo quy ước trắc địa (gọi theo hướng Bắc/Nam trước): I – BĐ, II – NĐ, III – NT, IV – BT
     let quarter = "";
-    if (degTotal >= 0 && degTotal < 90) quarter = "Góc phần tư I (Đông - Bắc)";
-    else if (degTotal >= 90 && degTotal < 180) quarter = "Góc phần tư II (Đông - Nam)";
-    else if (degTotal >= 180 && degTotal < 270) quarter = "Góc phần tư III (Tây - Nam)";
-    else quarter = "Góc phần tư IV (Tây - Bắc)";
+    if (degTotal >= 0 && degTotal < 90) quarter = "Góc phần tư I – Bắc Đông (BĐ)";
+    else if (degTotal >= 90 && degTotal < 180) quarter = "Góc phần tư II – Nam Đông (NĐ)";
+    else if (degTotal >= 180 && degTotal < 270) quarter = "Góc phần tư III – Nam Tây (NT)";
+    else quarter = "Góc phần tư IV – Bắc Tây (BT)";
 
     return {
         dist,
@@ -715,13 +787,13 @@ function validateWgsCoordinates(lat, lng) {
     if (numLng < -180 || numLng > 180) {
         return Err(`Kinh độ vượt dải hợp lệ [-180, 180]: ${numLng}`);
     }
-    // Cảnh báo phạm vi lãnh thổ Việt Nam (8°N - 24°N, 102°E - 110°E)
-    const isInsideVietnam = (numLat >= 8.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 110.0);
+    // Phạm vi lãnh thổ & vùng biển Việt Nam, gồm cả Hoàng Sa (~112°Đ) và Trường Sa (~117°Đ, ~6.5°B)
+    const isInsideVietnam = (numLat >= 6.0 && numLat <= 24.0 && numLng >= 102.0 && numLng <= 118.0);
     return Ok({
         lat: numLat,
         lng: numLng,
         isInsideVietnam,
-        warning: isInsideVietnam ? null : "⚠️ Tọa độ nằm ngoài phạm vi lãnh thổ Việt Nam (8° - 24°B, 102° - 110°Đ)."
+        warning: isInsideVietnam ? null : "⚠️ Tọa độ nằm ngoài phạm vi Việt Nam (6° - 24°B, 102° - 118°Đ)."
     });
 }
 
@@ -745,35 +817,53 @@ function validateVn2kCoordinates(x, y) {
 }
 
 /**
- * Kiểm tra 2 đoạn thẳng AB và CD có cắt chéo nhau không (Cross Product Ray Test)
+ * Kiểm tra 2 đoạn thẳng AB và CD có cắt nhau không: cắt chéo thật, HOẶC chạm / chồng thẳng hàng
+ * (hướng = 0 và điểm nằm trên đoạn kia). Bản cũ dùng so sánh `>` nghiêm ngặt nên bỏ sót cạnh chồng, đỉnh chạm cạnh.
  */
 function doLineSegmentsIntersect(p1, p2, p3, p4) {
-    const ccw = (a, b, c) => (c.y - a.y) * (b.x - a.x) > (b.y - a.y) * (c.x - a.x);
-    const isSamePoint = (a, b) => Math.abs(a.x - b.x) < 1e-7 && Math.abs(a.y - b.y) < 1e-7;
-    if (isSamePoint(p1, p3) || isSamePoint(p1, p4) || isSamePoint(p2, p3) || isSamePoint(p2, p4)) {
-        return false;
-    }
-    return (ccw(p1, p3, p4) !== ccw(p2, p3, p4)) && (ccw(p1, p2, p3) !== ccw(p1, p2, p4));
+    const orient = (a, b, c) => {
+        const v = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        const tol = 1e-9 * Math.hypot(b.x - a.x, b.y - a.y) * Math.hypot(c.x - a.x, c.y - a.y);
+        return Math.abs(v) <= tol ? 0 : (v > 0 ? 1 : -1);
+    };
+    const onSeg = (a, b, c) => c.x >= Math.min(a.x, b.x) - 1e-9 && c.x <= Math.max(a.x, b.x) + 1e-9 &&
+        c.y >= Math.min(a.y, b.y) - 1e-9 && c.y <= Math.max(a.y, b.y) + 1e-9;
+    const o1 = orient(p1, p2, p3), o2 = orient(p1, p2, p4), o3 = orient(p3, p4, p1), o4 = orient(p3, p4, p2);
+    if (o1 !== o2 && o3 !== o4) return true;
+    return (o1 === 0 && onSeg(p1, p2, p3)) || (o2 === 0 && onSeg(p1, p2, p4)) ||
+        (o3 === 0 && onSeg(p3, p4, p1)) || (o4 === 0 && onSeg(p3, p4, p2));
 }
 
 /**
- * Kiểm tra đa giác có bị tự cắt chéo (self-intersecting polygon) không
+ * Kiểm tra đa giác có bị tự cắt (cắt chéo, chạm hoặc chồng thẳng hàng) không.
+ * Bỏ đỉnh trùng liên tiếp và đỉnh cuối trùng đỉnh đầu (vòng khép kín kiểu GIS) trước khi xét; số thứ tự
+ * cạnh trong cảnh báo theo đỉnh gốc người dùng nhập.
  */
 function checkPolygonSelfIntersection(vertices) {
     if (!vertices || vertices.length < 4) return Ok({ hasSelfIntersection: false });
-    const n = vertices.length;
+    const xy = v => ({ x: Number(v.x ?? v.lng ?? v.X), y: Number(v.y ?? v.lat ?? v.Y) });
+    const same = (a, b) => Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9;
+    const pts = [], orig = [];
+    vertices.forEach((v, k) => {
+        const p = xy(v);
+        if (pts.length && same(pts[pts.length - 1], p)) return;
+        pts.push(p); orig.push(k);
+    });
+    while (pts.length > 1 && same(pts[0], pts[pts.length - 1])) { pts.pop(); orig.pop(); }
+    const n = pts.length;
+    if (n < 4) return Ok({ hasSelfIntersection: false });
     for (let i = 0; i < n; i++) {
-        const p1 = { x: vertices[i].x ?? vertices[i].lng ?? vertices[i].X, y: vertices[i].y ?? vertices[i].lat ?? vertices[i].Y };
-        const p2 = { x: vertices[(i + 1) % n].x ?? vertices[(i + 1) % n].lng ?? vertices[(i + 1) % n].X, y: vertices[(i + 1) % n].y ?? vertices[(i + 1) % n].lat ?? vertices[(i + 1) % n].Y };
+        const p1 = pts[i], p2 = pts[(i + 1) % n];
         for (let j = i + 2; j < n; j++) {
             if (i === 0 && j === n - 1) continue; // Cạnh liền kề chia sẻ đỉnh đầu-cuối
-            const p3 = { x: vertices[j].x ?? vertices[j].lng ?? vertices[j].X, y: vertices[j].y ?? vertices[j].lat ?? vertices[j].Y };
-            const p4 = { x: vertices[(j + 1) % n].x ?? vertices[(j + 1) % n].lng ?? vertices[(j + 1) % n].X, y: vertices[(j + 1) % n].y ?? vertices[(j + 1) % n].lat ?? vertices[(j + 1) % n].Y };
+            const p3 = pts[j], p4 = pts[(j + 1) % n];
             if (doLineSegmentsIntersect(p1, p2, p3, p4)) {
+                const a1 = orig[i] + 1, a2 = orig[(i + 1) % n] + 1, b1 = orig[j] + 1, b2 = orig[(j + 1) % n] + 1;
                 return Ok({
                     hasSelfIntersection: true,
-                    intersectingSegments: [i, j],
-                    warning: `⚠️ Cạnh [${i + 1}-${((i + 1) % n) + 1}] và cạnh [${j + 1}-${((j + 1) % n) + 1}] tự cắt chéo nhau!`
+                    intersectingSegments: [orig[i], orig[j]],
+                    edgeLabels: [`${a1}-${a2}`, `${b1}-${b2}`],
+                    warning: `⚠️ Cạnh [${a1}-${a2}] và cạnh [${b1}-${b2}] tự cắt chéo nhau!`
                 });
             }
         }
@@ -898,9 +988,13 @@ if (typeof module !== 'undefined' && module.exports) {
         parseKttString,
         formatLatLong,
         parseCoordinateNumber,
+        parseLocaleNumber,
         convertWgsToVn2k,
         convertVn2kToWgs,
         convertVn2kToVn2k,
+        effectiveCentralMeridian,
+        utmZoneNumber,
+        zoneDisplayLabel,
         normalizeSurveyPoints,
         parseHeaderedTable,
         mapHeaderColumns,

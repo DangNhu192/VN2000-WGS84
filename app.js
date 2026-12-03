@@ -2471,7 +2471,9 @@ const appNav = window.appNav = {
 
         const pName = AppState.provinceName || (isEn ? 'Custom CM' : 'Tùy chỉnh');
         if (provEl) provEl.innerText = `${pName} (${dmsStr} ⇄ ${decStr}°)`;
-        if (muiEl) muiEl.innerText = isEn ? `Zone ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})` : `Múi ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})`;
+        // Múi 6°: chiếu theo kinh tuyến giữa múi UTM (105°/111°/117°), không theo KTT tỉnh → ghi rõ "Múi 48 (KTT 105°)".
+        const zone6Lbl = (AppState.muiVal === 6 && typeof zoneDisplayLabel === 'function') ? zoneDisplayLabel(kttVal, 6, isEn) : '';
+        if (muiEl) muiEl.innerText = zone6Lbl ? `${zone6Lbl} (k0 = ${AppState.scaleFactor})` : (isEn ? `Zone ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})` : `Múi ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})`);
 
         // Cập nhật chip hiển thị KTT ở màn hình chuyển đổi
         const tfDms = document.getElementById('tfKttDmsText');
@@ -2486,10 +2488,16 @@ const appNav = window.appNav = {
             // Thanh tiêu đề điện thoại chỉ còn ~120 px: ưu tiên KTT + múi; tên tỉnh ở chú thích và màn hình Cài đặt.
             // Biểu tượng 📍 vẽ bằng CSS (::before) để màn hẹp bỏ được mà vẫn đủ chỗ cho số KTT + múi.
             // Múi chiếu nằm trong span riêng: chip hẹp (màn con có nút ◀) thì ẩn múi, giữ nguyên số KTT thay vì cắt giữa chừng.
+            if (zone6Lbl) {
+                const cm6 = effectiveCentralMeridian(kttVal, 6);
+                headChip.innerHTML = `<span class="hk-cm">${escapeHtml(cm6 + '°')}</span><span class="hk-zone">&nbsp;· ${isEn ? 'zone' : 'múi'} ${escapeHtml(String(utmZoneNumber(cm6)))}</span>`;
+                headChip.title = isEn ? `${shortProv}: ${zone6Lbl}, k0 = 0.9996 — tap to change` : `${shortProv}: ${zone6Lbl}, k0 = 0.9996 — chạm để đổi`;
+            } else {
             headChip.innerHTML = `<span class="hk-cm">${escapeHtml(dmsStr)}</span><span class="hk-zone">&nbsp;· ${escapeHtml(String(AppState.muiVal))}°</span>`;
             headChip.title = isEn
                 ? `${shortProv}: CM ${dmsStr}, zone ${AppState.muiVal}° — tap to change`
                 : `${shortProv}: KTT ${dmsStr}, múi ${AppState.muiVal}° — chạm để đổi`;
+            }
         }
 
         // Cập nhật chip trên Dashboard
@@ -2517,7 +2525,7 @@ const appNav = window.appNav = {
             const kttLabel = isEn ? 'CM' : 'KTT';
             const zoneLabel = isEn ? 'Zone' : 'Múi';
             const subTitleTooltip = isEn ? 'Click to change Province & Central Meridian' : 'Nhấp để đổi Tỉnh thành & Kinh tuyến trục';
-            subTitleEl.innerHTML = `<span class="header-geodetic-pill" onclick="appModal.openUnifiedSettings('ktt')" title="${subTitleTooltip}">📍 ${AppState.provinceName} • ${kttLabel} ${dmsStr} (${decStr}°) • ${zoneLabel} ${AppState.muiVal}° ▾</span>`;
+            subTitleEl.innerHTML = `<span class="header-geodetic-pill" onclick="appModal.openUnifiedSettings('ktt')" title="${subTitleTooltip}">📍 ${AppState.provinceName} • ${zone6Lbl ? zone6Lbl : `${kttLabel} ${dmsStr} (${decStr}°) • ${zoneLabel} ${AppState.muiVal}°`} ▾</span>`;
         }
 
         if (typeof appDashboard !== 'undefined') {
@@ -2561,7 +2569,7 @@ const appDashboard = {
         { id: 'stakeout', name: '3. Cắm Mốc Thực Địa (Stakeout)', short: 'Cắm Mốc Thực Địa', dock: 'Cắm Mốc', icon: '🎯', color: 'amber', tag: 'La bàn số 360°', sub: 'Dẫn đường • Radar bíp đích', metric: 'La Bàn HUD', action: () => appNav.showScreen('stakeout') },
         { id: 'datamgmt', name: '4. Sổ Đo Mốc & Quản Lý Dự Án', short: 'Sổ Đo & Dự Án', dock: 'Sổ Đo', icon: '📁', color: 'purple', tag: 'Quản lý số liệu', sub: 'AutoCAD DWG • KML • CSV', metric: () => `${(typeof appData !== 'undefined' && appData.getPoints) ? appData.getPoints(AppState.currentProject).length : 0} Điểm Mốc`, action: () => appNav.showScreen('datamgmt') },
         { id: 'camera', name: '5. GPS live shots', short: 'GPS live shots', dock: 'Live Shots', icon: '📸', color: 'pink', tag: 'Chụp ảnh GPS', sub: 'Chụp ảnh/video in VN-2000, WGS-84 & La bàn', metric: 'GPS live shots', action: () => appNav.showScreen('camera') },
-        { id: 'resection', name: '6. Giao Hội & Bài Toán Geodesy', short: 'Giao Hội & Geodesy', dock: 'Giao Hội', icon: '📐', color: 'yellow', tag: 'Định vị khuất sóng', sub: 'Giao hội nghịch từ 2 mốc chuẩn', metric: 'Geodesy', action: () => appModal.openUnifiedSettings('resection') },
+        { id: 'resection', name: '6. Giao Hội & Bài Toán Geodesy', short: 'Giao Hội & Geodesy', dock: 'Giao Hội', icon: '📐', color: 'yellow', tag: 'Định vị khuất sóng', sub: 'Giao hội cạnh từ 2 mốc chuẩn', metric: 'Geodesy', action: () => appModal.openUnifiedSettings('resection') },
         { id: 'profile', name: '7. Trắc Dọc Địa Hình & Đào Đắp', short: 'Trắc Dọc & Đào Đắp', dock: 'Trắc Dọc', icon: '📈', color: 'teal', tag: 'Cao trình tự nhiên/thiết kế', sub: 'Vẽ mặt cắt & Khối lượng Cut/Fill m³', metric: 'Đào Đắp m³', action: () => appNav.showScreen('profile') },
         { id: 'rtk', name: '8. RTK Rover Bluetooth Ngoài', short: 'RTK Bluetooth Rover', dock: 'RTK', icon: '🛰️', color: 'blue', tag: 'Web Bluetooth NMEA', sub: 'Định vị chính xác cỡ milimet', metric: 'RTK Rover Fix', action: () => appModal.openUnifiedSettings('rtk') },
         { id: 'about', name: '9. Thông Tin & Hướng Dẫn Nghiệp Vụ', short: 'Thông Tin & Cẩm Nang', dock: 'Cẩm Nang', icon: 'ℹ️', color: 'slate', tag: 'Quy chuẩn kỹ thuật', sub: 'Cẩm nang 10 nghiệp vụ • Cài PWA • 7 tham số BTNMT', metric: 'v2.8.0 Pro', action: () => appNav.showScreen('about') },
@@ -3292,7 +3300,9 @@ const appTransform = {
         document.getElementById('btnMui6').classList.toggle('active', mui === 6);
         appNav.updateBanner();
         appSettings.save();
-        showToast(`Đã chọn Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
+        showToast(mui === 6 && typeof zoneDisplayLabel === 'function'
+            ? `Đã chọn ${zoneDisplayLabel(AppState.kttVal, 6)} — k0 = 0.9996, chiếu theo kinh tuyến giữa múi UTM, không theo KTT tỉnh`
+            : `Đã chọn Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
     },
 
     onProvinceChange() {
@@ -3359,9 +3369,19 @@ const appTransform = {
             showToast("🔄 Đã tự động đảo đúng vị trí Vĩ độ (B) và Kinh độ (L)!", true);
         }
 
+        // Kiểm tra miền giá trị: số đọc sai (vd. "10.5°N" trước đây ra 0) hoặc ngoài Việt Nam → báo lỗi rõ, không đổi.
+        if (typeof validateWgsCoordinates === 'function') {
+            const vw = validateWgsCoordinates(lat, lng);
+            if (!vw.ok || !vw.val.isInsideVietnam) {
+                showToast(`⛔ Tọa độ WGS-84 ngoài miền hợp lệ: B = ${lat}, L = ${lng} — cần trong phạm vi Việt Nam (6°–24°B, 102°–118°Đ). Kiểm tra lại số đã nhập.`, true);
+                return;
+            }
+        }
+
         // Cảnh báo nếu kinh độ lệch xa kinh tuyến trục
-        if (Math.abs(lng - AppState.kttVal) > 2.5) {
-            showToast(`⚠️ Lưu ý: Kinh độ (${lng.toFixed(2)}°) lệch nhiều so với KTT (${AppState.kttVal.toFixed(2)}°)!`, true);
+        const cmUsed = typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(AppState.kttVal, AppState.muiVal) : AppState.kttVal;
+        if (Math.abs(lng - cmUsed) > (AppState.muiVal === 6 ? 3.5 : 2.5)) {
+            showToast(`⚠️ Lưu ý: Kinh độ (${lng.toFixed(2)}°) lệch nhiều so với KTT (${cmUsed.toFixed(2)}°)!`, true);
         }
 
         try {
@@ -3423,6 +3443,15 @@ const appTransform = {
             document.getElementById('txtVn2kX').value = x.toFixed(3);
             document.getElementById('txtVn2kY').value = y.toFixed(3);
             showToast("🔄 Đã tự động đảo đúng vị trí X (Bắc ~ 7 số) và Y (Đông ~ 6 số)!", true);
+        }
+
+        // Kiểm tra miền giá trị VN-2000: "1.191.842,445" trước đây đọc thành 1.191 rồi vẫn đổi ra lat ≈ 0° mà không báo.
+        if (typeof validateVn2kCoordinates === 'function') {
+            const vv = validateVn2kCoordinates(x, y);
+            if (!vv.ok || !vv.val.isNormalVnRange) {
+                showToast(`⛔ Tọa độ VN-2000 ngoài miền hợp lệ: X = ${x}, Y = ${y} — cần X (Bắc) 500 000–3 000 000 m, Y (Đông) 100 000–900 000 m. Kiểm tra dấu chấm/phẩy ngăn nghìn và thứ tự X, Y.`, true);
+                return;
+            }
         }
 
         try {
@@ -6124,7 +6153,9 @@ const appTransformMap = {
         const btn6 = document.getElementById('btnSheetMui6');
         if (btn3) btn3.classList.toggle('active', mui === 3);
         if (btn6) btn6.classList.toggle('active', mui === 6);
-        showToast(`⚙️ Đã chuyển sang Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
+        showToast(mui === 6 && typeof zoneDisplayLabel === 'function'
+            ? `⚙️ Đã chuyển sang ${zoneDisplayLabel(AppState.kttVal, 6)} (k0 = 0.9996)`
+            : `⚙️ Đã chuyển sang Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
         if (this.pickedSinglePoint) {
             this.executeSingleConvert('auto');
         }
@@ -7676,43 +7707,33 @@ function calcGaussPolygonArea(pts) {
 
 // ================= TIỆN ÍCH HIỂN THỊ TỈ LỆ PHÓNG TO TẠI VỊ TRÍ TRỎ CHUỘT (60FPS HUD) =================
 const appMapZoomIndicator = {
-    // Bảng quy đổi cấp độ zoom sang tỉ lệ bản đồ khảo sát xấp xỉ tại Việt Nam (TCVN / UTM)
-    getScaleRatioText(zoom) {
-        const z = Math.round(zoom * 2) / 2;
-        const scaleTable = {
-            24: '1:50',
-            23.5: '1:75',
-            23: '1:100',
-            22.5: '1:150',
-            22: '1:200',
-            21.5: '1:300',
-            21: '1:500',
-            20.5: '1:750',
-            20: '1:1.000',
-            19.5: '1:1.500',
-            19: '1:2.000',
-            18.5: '1:3.000',
-            18: '1:5.000',
-            17.5: '1:7.500',
-            17: '1:10.000',
-            16.5: '1:15.000',
-            16: '1:25.000',
-            15.5: '1:35.000',
-            15: '1:50.000',
-            14.5: '1:75.000',
-            14: '1:100.000',
-            13.5: '1:150.000',
-            13: '1:200.000',
-            12.5: '1:350.000',
-            12: '1:500.000',
-            11: '1:1.000.000',
-            10: '1:2.000.000'
-        };
-        if (scaleTable[z]) return scaleTable[z];
-        const approxScale = Math.round(582664000 / Math.pow(2, zoom));
-        if (approxScale >= 1000000) return `1:${(approxScale / 1000000).toFixed(1)}M`;
-        if (approxScale >= 1000) return `1:${Math.round(approxScale / 100) * 100}`;
-        return `1:${Math.round(approxScale / 10) * 10}`;
+    // Tỷ lệ màn hình ≈ 1:x tính THẬT từ bản đồ: mét/điểm ảnh ở tâm khung nhìn (map.distance giữa 2 điểm ảnh cách 100 px)
+    // quy về màn hình chuẩn 96 dpi (1 px = 0.0254/96 m). Không dùng bảng gán cứng (sai 1.8–3.5 lần ở vĩ độ Việt Nam).
+    // Không có map (hoặc lỗi): công thức Web Mercator 156543.03392·cosφ / 2^z, φ mặc định 16° (giữa Việt Nam).
+    SCREEN_M_PER_PX: 0.0254 / 96,
+    metersPerPixel(zoom, mapOrLat) {
+        const map = (mapOrLat && typeof mapOrLat === 'object') ? mapOrLat : null;
+        if (map && typeof map.getSize === 'function' && typeof map.containerPointToLatLng === 'function' && typeof map.distance === 'function') {
+            try {
+                const size = map.getSize();
+                const cx = size.x / 2, cy = size.y / 2;
+                const d = map.distance(map.containerPointToLatLng([cx - 50, cy]), map.containerPointToLatLng([cx + 50, cy]));
+                if (isFinite(d) && d > 0) return d / 100;
+            } catch (e) { /* bản đồ chưa sẵn sàng → công thức */ }
+        }
+        let lat = (typeof mapOrLat === 'number') ? mapOrLat : 16;
+        if (map && typeof map.getCenter === 'function') { try { lat = map.getCenter().lat; } catch (e) {} }
+        return 156543.03392 * Math.cos(lat * Math.PI / 180) / Math.pow(2, zoom);
+    },
+
+    getScaleRatioText(zoom, mapOrLat) {
+        const denom = this.metersPerPixel(zoom, mapOrLat) / this.SCREEN_M_PER_PX;
+        if (!isFinite(denom) || denom <= 0) return '--';
+        // Làm tròn 2 chữ số có nghĩa (con số trên màn hình chỉ là xấp xỉ, phụ thuộc mật độ điểm ảnh)
+        const p = Math.pow(10, Math.max(0, Math.floor(Math.log10(denom)) - 1));
+        const v = Math.round(denom / p) * p;
+        if (v >= 1000000) return `≈1:${(v / 1000000).toFixed(1)}M`;
+        return `≈1:${String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
     },
 
     attach(map, containerOrId) {
@@ -7768,7 +7789,7 @@ const appMapZoomIndicator = {
             const levelEl = badge.querySelector('.zoom-badge-level');
             const scaleEl = badge.querySelector('.zoom-badge-scale');
             if (levelEl) levelEl.textContent = `Zoom ${currentZoom.toFixed(1)}x`;
-            if (scaleEl) scaleEl.textContent = this.getScaleRatioText(currentZoom);
+            if (scaleEl) scaleEl.textContent = this.getScaleRatioText(currentZoom, map);
 
             const w = cachedWidth || container.clientWidth || 500;
             const h = cachedHeight || container.clientHeight || 500;
@@ -7824,6 +7845,8 @@ const appMap = {
 
         // Kích hoạt hiển thị tỉ lệ phóng to tại vị trí trỏ chuột
         appMapZoomIndicator.attach(map, mapContainer);
+        // Thước tỷ lệ đồ họa (mét) — đúng ở mọi vĩ độ/màn hình, thay cho con số "1:x" vốn phụ thuộc mật độ điểm ảnh
+        L.control.scale({ metric: true, imperial: false, position: 'bottomleft', maxWidth: 140 }).addTo(map);
 
         const tileOpt = (typeof window !== 'undefined' && window.PixOptimizer) 
             ? window.PixOptimizer.getTileLayerOptions() 
@@ -8601,22 +8624,34 @@ const appMap = {
         const xB = parseFloat(pB.x);
         const yB = parseFloat(pB.y);
 
+        // Cự ly & góc định hướng tính trên LƯỚI VN-2000 (ΔX Bắc, ΔY Đông) khi 2 mốc có X,Y cùng một KTT;
+        // không trộn với phương vị trắc địa WGS-84 (lệch đúng bằng độ hội tụ kinh tuyến, ~0.2° ở TP.HCM).
+        const kttOf = p => (typeof p.kttVal === 'number') ? p.kttVal.toFixed(4) : String(p.ktt || '').replace(/\s+/g, '');
+        const gridOk = !isNaN(xA) && !isNaN(yA) && !isNaN(xB) && !isNaN(yB) && xA !== 0 && xB !== 0 && kttOf(pA) === kttOf(pB);
+
         let dist = 0;
         let dx = 0;
         let dy = 0;
+        let dirHtml = '';
+        // Độ-phút-giây có nhớ (359°59'59.6" → 0°00'00")
+        const dms = (deg) => {
+            const t = Math.round(((deg % 360) + 360) % 360 * 3600) % 1296000;
+            return `${Math.floor(t / 3600)}°${String(Math.floor((t % 3600) / 60)).padStart(2, '0')}'${String(t % 60).padStart(2, '0')}"`;
+        };
 
-        if (!isNaN(xA) && !isNaN(yA) && !isNaN(xB) && !isNaN(yB) && xA !== 0 && xB !== 0) {
+        if (gridOk) {
             dx = xB - xA;
             dy = yB - yA;
             dist = Math.sqrt(dx * dx + dy * dy);
+            const alpha = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+            dirHtml = `• Góc định hướng (lưới): <b>${dms(alpha)}</b> | <b>ΔX:</b> ${dx >= 0 ? '+' : ''}${dx.toFixed(2)} m | <b>ΔY:</b> ${dy >= 0 ? '+' : ''}${dy.toFixed(2)} m`;
         } else {
             const geo = calcGeoDistanceAndAzimuth(latA, lngA, latB, lngB);
             dist = geo.distance;
+            dirHtml = `• Phương vị trên mặt cầu (gần đúng): <b>${dms(geo.azimuth)}</b> <span style="color:#94a3b8;">(2 mốc không cùng lưới VN-2000 — không ghi ΔX, ΔY)</span>`;
         }
 
-        const geo = calcGeoDistanceAndAzimuth(latA, lngA, latB, lngB);
         const distStr = dist < 1000 ? `${dist.toFixed(2)} m` : `${(dist / 1000).toFixed(3)} km`;
-        const azStr = `${geo.azimuth.toFixed(1)}°`;
 
         // Vẽ đường đo màu vàng nổi bật
         if (AppState.measureActiveLine && AppState.leafletMap.hasLayer(AppState.measureActiveLine)) {
@@ -8633,9 +8668,9 @@ const appMap = {
         const details = document.getElementById('measureDetails');
         if (box && details) {
             details.innerHTML = `
-                <div style="margin-bottom: 4px;"><b>Đoạn:</b> <span style="color:#38bdf8; font-weight:700;">${pA.name || 'Mốc A'}</span> ➔ <span style="color:#fde047; font-weight:700;">${pB.name || 'Mốc B'}</span></div>
-                <div style="font-size: 13.5px; font-weight: 800; color: #fde047; margin-bottom: 4px;">• Cự ly phẳng: ${distStr}</div>
-                <div style="color: #cbd5e1; font-size: 11.5px;">• Góc phương vị: <b>${azStr}</b> | <b>ΔX:</b> ${dx >= 0 ? '+' : ''}${dx.toFixed(2)} m | <b>ΔY:</b> ${dy >= 0 ? '+' : ''}${dy.toFixed(2)} m</div>
+                <div style="margin-bottom: 4px;"><b>Đoạn:</b> <span style="color:#38bdf8; font-weight:700;">${escapeHtml(pA.name || 'Mốc A')}</span> ➔ <span style="color:#fde047; font-weight:700;">${escapeHtml(pB.name || 'Mốc B')}</span></div>
+                <div style="font-size: 13.5px; font-weight: 800; color: #fde047; margin-bottom: 4px;">• ${gridOk ? 'Cự ly lưới (mặt phẳng chiếu VN-2000)' : 'Cự ly trên mặt cầu (gần đúng)'}: ${distStr}</div>
+                <div style="color: #cbd5e1; font-size: 11.5px;">${dirHtml}</div>
             `;
             box.style.display = 'block';
         }
@@ -12093,7 +12128,7 @@ function doGet(e) {
         let shapes = [];
         try { shapes = appCadTool.shapesFromTaggedPoints(pts.map(p => Object.assign({}, p)), curProj) || []; } catch (e) { shapes = []; }
         if (!shapes.length) return null;
-        shapes.forEach(sh => { sh.selected = true; });
+        shapes.forEach((sh, i) => { sh.selected = true; if (!sh.symbol) sh.symbol = cadParcelNumber(sh, i); });
         const paperKey = String(o.paperSize || 'A4-L').replace(/-L$/, '');
         const dims = EXPORT_PAPER_DIMS[paperKey] || EXPORT_PAPER_DIMS.A4;
         const sv = parseInt(o.scaleVal, 10);
@@ -12104,7 +12139,7 @@ function doGet(e) {
             scaleVal: (isFinite(sv) && sv > 0) ? sv : null, rawScaleVal: (isFinite(sv) && sv > 0) ? String(sv) : 'auto',
             paper: EXPORT_PAPER_DIMS[paperKey] ? paperKey : 'A4', paperW: dims.w, paperH: dims.h, paperLabel: dims.label,
             drawingName: o.meta.drawingTitle, projectName: fileBase, surveyor: o.meta.surveyor === 'Kỹ sư đo đạc' ? '' : o.meta.surveyor,
-            drawingDate: o.meta.drawingDate, notes: o.meta.notes || '', titleRows: o.meta.titleRows,
+            drawingDate: fmtDateVN(o.meta.drawingDate), notes: o.meta.notes || '', titleRows: o.meta.titleRows,
             showPercent: true, showBlockInfo: false, customTotalArea: null,
             showPoints: ly.points !== false, showVertices: ly.points !== false, showLabels: ly.names !== false,
             showDistances: ly.lengths !== false, showCenterLabels: true, showAnnotations: false, showBoundaries: ly.lines !== false,
@@ -12142,8 +12177,11 @@ function doGet(e) {
         const kttStr = (AppState.kttDeg ? (AppState.kttDeg + '°' + String(AppState.kttMin).padStart(2,'0') + "'") : "105°45'");
 
         const features = [];
+        // Đỉnh chung của nhiều thửa lưu một lần mỗi thửa → chỉ ghi một điểm
+        const seenPt = new Set();
+        const uniq = pts.filter(p => { const k = (p.name || '') + '|' + (parseFloat(p.lat) || 0).toFixed(8) + '|' + (parseFloat(p.lng) || 0).toFixed(8); if (seenPt.has(k)) return false; seenPt.add(k); return true; });
 
-        pts.forEach((p, idx) => {
+        uniq.forEach((p, idx) => {
             const lat = parseFloat(p.lat) || 0;
             const lng = parseFloat(p.lng) || 0;
             const elev = parseFloat(p.h || 0);
@@ -12172,36 +12210,10 @@ function doGet(e) {
             });
         });
 
-        if (pts.length >= 2) {
-            const coords = pts.map(p => [parseFloat(p.lng) || 0, parseFloat(p.lat) || 0, parseFloat(p.h || 0)]);
-            if (pts.length >= 3) {
-                coords.push([parseFloat(pts[0].lng) || 0, parseFloat(pts[0].lat) || 0, parseFloat(pts[0].h || 0)]);
-                features.push({
-                    type: "Feature",
-                    geometry: {
-                        type: "Polygon",
-                        coordinates: [coords]
-                    },
-                    properties: {
-                        name: `Ranh_${projName}`,
-                        type: "Ranh thửa đất / Tuyến đo",
-                        total_points: pts.length
-                    }
-                });
-            } else {
-                features.push({
-                    type: "Feature",
-                    geometry: {
-                        type: "LineString",
-                        coordinates: coords
-                    },
-                    properties: {
-                        name: `Tuyen_${projName}`,
-                        type: "Tuyến đo trắc địa",
-                        total_points: pts.length
-                    }
-                });
-            }
+        // Ranh / tuyến: đúng từng khối đã gắn mã (không tự nối mọi mốc thành một đa giác); GisIO khép vòng + đúng chiều RFC 7946
+        const geo = this.getExportGeometry();
+        if (geo.geometry.length && typeof GisIO !== 'undefined') {
+            JSON.parse(GisIO.toGeoJsonText(geo.geometry)).features.forEach(f => features.push(f));
         }
 
         const geojsonObj = {
@@ -12245,9 +12257,12 @@ function doGet(e) {
         setTimeout(() => URL.revokeObjectURL(url), 60000);
     },
 
-    // Mốc của phân hệ dự án chỉ có một ranh/tuyến nối tuần tự, khác với CAD (nhiều khối riêng lẻ)
+    // Mốc dự án → đối tượng GIS. KHÔNG nối mọi mốc theo thứ tự sổ thành một "ranh" (dự án nhiều thửa / tuyến / điểm rời
+    // sẽ ra đa giác tự cắt). Chỉ mốc có gắn mã khối (shapeName/blockName — khối MiniCAD đã lưu, như bản vẽ DXF/PDF dùng)
+    // mới dựng lại thành ĐÚNG từng ranh/tuyến; mốc còn lại chỉ xuất dạng điểm.
     getExportGeometry() {
         const raw = (this.getExportPoints ? this.getExportPoints() : null) || appData.getPoints(AppState.currentProject) || [];
+        const seen = new Set();
         const points = raw
             .map(p => ({
                 lat: parseFloat(p.lat), lng: parseFloat(p.lng), h: parseFloat(p.h) || 0,
@@ -12255,18 +12270,17 @@ function doGet(e) {
                 x: parseFloat(p.x) || 0, y: parseFloat(p.y) || 0,
                 style: p.pointStyle || p.style || 'circle', color: p.pointColor || p.color || ''
             }))
-            .filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat !== 0 && p.lng !== 0);
+            .filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat !== 0 && p.lng !== 0)
+            // Đỉnh chung của nhiều thửa được lưu một lần mỗi thửa: chỉ ghi một điểm
+            .filter(p => { const k = p.name + '|' + p.lat.toFixed(8) + '|' + p.lng.toFixed(8); if (seen.has(k)) return false; seen.add(k); return true; });
 
         const geometry = [];
-        const projName = this._exportBaseName();
-        if (points.length >= 2) {
-            const ring = points.map(p => ({ lng: p.lng, lat: p.lat, h: p.h }));
-            if (points.length >= 3) {
-                ring.push({ lng: ring[0].lng, lat: ring[0].lat, h: ring[0].h });
-                geometry.push({ kind: 'polygon', name: `Ranh_${projName}`, note: '', crs: 'wgs84', rings: [ring] });
-            } else {
-                geometry.push({ kind: 'line', name: `Tuyen_${projName}`, note: '', crs: 'wgs84', rings: [ring] });
-            }
+        const tagged = (raw || []).filter(p => p && (p.shapeName || p.blockName));
+        if (tagged.length && typeof appCadTool !== 'undefined' && typeof appCadTool.shapesFromTaggedPoints === 'function'
+            && typeof appGis !== 'undefined' && typeof appGis.featuresFromShapes === 'function') {
+            let shapes = [];
+            try { shapes = appCadTool.shapesFromTaggedPoints(tagged.map(p => Object.assign({}, p)), AppState.currentProject || 'DuAn') || []; } catch (e) { shapes = []; }
+            appGis.featuresFromShapes(shapes.filter(sh => sh.mode !== 'point')).forEach(f => geometry.push(f));
         }
         return { points, geometry };
     },
@@ -12374,7 +12388,7 @@ function doGet(e) {
         showToast(`✓ Đã tải file tọa độ máy đo toàn đạc (.txt): ${filename}`);
     },
 
-    // 7. Xuất Bản vẽ AutoCAD (.dxf) chuẩn kỹ thuật địa chính TCVN 7285 & Thông tư 25/2014/TT-BTNMT
+    // 7. Xuất Bản vẽ AutoCAD (.dxf) chuẩn kỹ thuật địa chính TCVN 7285 & Thông tư 26/2024/TT-BTNMT
     // Khắc phục triệt để lỗi "Missing symbol table" - Chuẩn 100% Autodesk AC1015
     exportDwgFile() { return this._exportDrawing('dwg', 'bản vẽ AutoCAD (.dxf)'); },
 
@@ -12390,7 +12404,8 @@ function doGet(e) {
         kml += `<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\r\n`;
         kml += `<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle><PolyStyle><color>4000ffff</color></PolyStyle></Style>\r\n`;
 
-        pts.forEach(p => {
+        const seenPt = new Set();
+        pts.filter(p => { const k = (p.name || '') + '|' + (parseFloat(p.lat) || 0).toFixed(8) + '|' + (parseFloat(p.lng) || 0).toFixed(8); if (seenPt.has(k)) return false; seenPt.add(k); return true; }).forEach(p => {
             const lat = parseFloat(p.lat) || 0;
             const lng = parseFloat(p.lng) || 0;
             const cleanName = escapeXml(p.name || 'Moc');
@@ -12407,19 +12422,15 @@ function doGet(e) {
             kml += `<Point><coordinates>${lng.toFixed(8)},${lat.toFixed(8)},${(parseFloat(p.h) || 0).toFixed(3)}</coordinates></Point>\r\n</Placemark>\r\n`;
         });
 
-        if (pts.length >= 2) {
-            kml += `<Placemark>\r\n<name>Ranh: ${escapeXml(projName)}</name>\r\n<styleUrl>#lineStyle</styleUrl>\r\n`;
-            if (pts.length >= 3) {
-                kml += `<Polygon><outerBoundaryIs><LinearRing><coordinates>\r\n`;
-                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
-                kml += `${pts[0].lng},${pts[0].lat},0\r\n`;
-                kml += `</coordinates></LinearRing></outerBoundaryIs></Polygon>\r\n`;
-            } else {
-                kml += `<LineString><coordinates>\r\n`;
-                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
-                kml += `</coordinates></LineString>\r\n`;
-            }
-            kml += `</Placemark>\r\n`;
+        // Ranh / tuyến: đúng từng khối đã gắn mã (Polygon / LineString), không tự nối mọi mốc thành một ranh
+        const geo = this.getExportGeometry();
+        if (geo.geometry.length && typeof GisIO !== 'undefined' && GisIO.toKmlPlacemarks) {
+            kml += `<Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>\r\n`;
+            kml += GisIO.toKmlPlacemarks(geo.geometry.map(f => Object.assign({}, f, {
+                description: f.kind === 'polygon'
+                    ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
+                    : `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m`
+            })));
         }
 
         kml += `</Document>\r\n</kml>`;
@@ -13144,7 +13155,10 @@ function doGet(e) {
             summaryEl.innerHTML = `✓ Nhận diện được <b>${parsed.length}</b> mốc | Kiểu: <span style="color: #38bdf8;">${parsed[0].coordTypeInferred}</span>`;
         }
         if (kttInfoEl) {
-            kttInfoEl.innerText = `KTT: ${opts.kttStr} (Múi ${opts.muiVal}°) - ${opts.provName}`;
+            // Múi 6°: phép đổi chiếu theo 105°/111°/117° (effectiveCentralMeridian), ghi rõ "Múi 48 (KTT 105°)".
+            kttInfoEl.innerText = (opts.muiVal === 6 && typeof zoneDisplayLabel === 'function')
+                ? `${zoneDisplayLabel(opts.ktt, 6)} - ${opts.provName}`
+                : `KTT: ${opts.kttStr} (Múi ${opts.muiVal}°) - ${opts.provName}`;
         }
 
         let html = '';
@@ -13277,14 +13291,14 @@ const appGeodesy = {
         const content = document.getElementById('resDistAzimuthContent');
 
         content.innerHTML = `
-            <div>📏 <b>Cự ly ngang:</b> <span style="color:#38bdf8; font-weight:800; font-size:15px;">S = ${res.dist.toFixed(3)} m</span></div>
-            <div>🧭 <b>Góc phương vị:</b> <span style="color:#fbbf24; font-weight:800;">α = ${res.dDeg}° ${res.dMin}' ${res.dSec.toFixed(1)}"</span> (${res.azimuthDeg.toFixed(4)}°)</div>
+            <div>📏 <b>Cự ly trên mặt phẳng chiếu (lưới):</b> <span style="color:#38bdf8; font-weight:800; font-size:15px;">S = ${res.dist.toFixed(3)} m</span></div>
+            <div>🧭 <b>Góc định hướng:</b> <span style="color:#fbbf24; font-weight:800;">α = ${res.dDeg}° ${res.dMin}' ${res.dSec.toFixed(1)}"</span> (${res.azimuthDeg.toFixed(4)}°)</div>
             <div style="color:#a78bfa;">🧭 ${res.quarter}</div>
             <div style="color:#94a3b8; font-size:11.5px; margin-top:4px;">📐 ΔX = ${res.dX.toFixed(3)} m  |  ΔY = ${res.dY.toFixed(3)} m</div>
         `;
 
         box.style.display = 'block';
-        showToast("✓ Đã tính xong cự ly & góc phương vị!");
+        showToast("✓ Đã tính xong cự ly & góc định hướng!");
     },
 
     copyResult() {
@@ -13349,9 +13363,24 @@ const appGeodesy = {
             return;
         }
 
-        const res = calculatePolygonAreaAndPerimeter(AppState.boundaryPoints);
         const box = document.getElementById('boxAreaResult');
         const content = document.getElementById('resAreaContent');
+
+        // Ranh tự cắt (hình số 8, đỉnh chạm cạnh, cạnh chồng): công thức Gauss cho số SAI (các thùy triệt tiêu nhau)
+        // → không ra diện tích, chỉ báo cặp cạnh lỗi.
+        const selfX = typeof checkPolygonSelfIntersection === 'function' ? checkPolygonSelfIntersection(AppState.boundaryPoints) : null;
+        if (selfX && selfX.ok && selfX.val.hasSelfIntersection) {
+            content.innerHTML = `
+            <div style="color:#f87171; font-weight:800;">⛔ Ranh thửa tự cắt — không tính diện tích</div>
+            <div>${escapeHtml(selfX.val.warning)}</div>
+            <div style="color:#94a3b8; font-size:11.5px; margin-top:4px;">Sắp lại thứ tự đỉnh theo đường ranh (cùng chiều) rồi tính lại.</div>
+        `;
+            box.style.display = 'block';
+            showToast(`⛔ Không tính diện tích: ${selfX.val.warning.replace(/^⚠️\s*/, '')}`, true);
+            return;
+        }
+
+        const res = calculatePolygonAreaAndPerimeter(AppState.boundaryPoints);
 
         const ha = res.area / 10000.0;
 
@@ -13730,7 +13759,22 @@ const appModal = {
         }
     },
 
+    // Thanh tab Cài đặt cuộn ngang (điện thoại): đánh dấu cạnh nào còn tab để CSS làm mờ dần cạnh đó.
+    _syncSettingsDockFade() {
+        const dock = document.getElementById('macSettingsDock');
+        if (!dock || typeof dock.addEventListener !== 'function' || !dock.classList) return;
+        if (!dock._fadeBound) {
+            dock._fadeBound = true;
+            dock.addEventListener('scroll', () => this._syncSettingsDockFade(), { passive: true });
+            window.addEventListener('resize', () => this._syncSettingsDockFade());
+        }
+        const max = dock.scrollWidth - dock.clientWidth;
+        dock.classList.toggle('stg-dock-more-left', max > 4 && dock.scrollLeft > 4);
+        dock.classList.toggle('stg-dock-more-right', max > 4 && dock.scrollLeft < max - 4);
+    },
+
     switchSettingsTab(tab = 'welcome') {
+        setTimeout(() => this._syncSettingsDockFade(), 350);
         appModal.currentSettingsTab = tab;
         const tabList = ['welcome', 'general', 'storage', 'ktt', 'datetime', 'rtk', 'resection', 'optimizer'];
         
@@ -14358,6 +14402,41 @@ const appStakeout = {
         }
     },
 
+    /**
+     * Tọa độ lưới của mốc theo KTT/múi HIỆN HÀNH. Mốc lưu theo KTT/múi khác (p.kttVal / p.ktt / p.mui) được đổi
+     * về KTT hiện hành (convertVn2kToVn2k) trước khi tính ΔX, ΔY — nếu không ΔX/ΔY lệch hàng km.
+     * Thiếu X/Y thì tính từ lat/lng; thiếu lat/lng thì tính từ X/Y.
+     */
+    stakeTarget(p) {
+        const num = v => (typeof v === 'number' ? v : parseFloat(v));
+        const curKtt = AppState.kttVal, curK0 = AppState.scaleFactor || 0.9999;
+        let x = num(p.x), y = num(p.y), lat = num(p.lat), lng = num(p.lng);
+        let srcKtt = num(p.kttVal !== undefined ? p.kttVal : p.kttDecimal);
+        if (!(srcKtt > 100 && srcKtt < 115) && typeof p.ktt === 'string') {
+            const m = p.ktt.match(/(1[01]\d)\s*[°o]\s*(\d{1,2})/);
+            if (m) srcKtt = Number(m[1]) + Number(m[2]) / 60;
+        }
+        const hasSrc = srcKtt > 100 && srcKtt < 115;
+        const srcK0 = Number(p.mui) === 6 ? 0.9996 : (Number(p.mui) === 3 ? 0.9999 : curK0);
+        const hasXY = Number.isFinite(x) && Number.isFinite(y) && x > 100000;
+        const hasLL = Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+        let converted = false;
+        try {
+            if (hasXY && hasSrc && (Math.abs(srcKtt - curKtt) > 1e-9 || Math.abs(srcK0 - curK0) > 1e-9)) {
+                const r = convertVn2kToVn2k(x, y, srcKtt, srcK0, curKtt, curK0);
+                if (r) { x = r.X; y = r.Y; converted = true; }
+            } else if (!hasXY && hasLL) {
+                const v = convertWgsToVn2k(lat, lng, curKtt, curK0);
+                x = v.X; y = v.Y; converted = true;
+            }
+            if (!hasLL && Number.isFinite(x) && Number.isFinite(y)) {
+                const w = convertVn2kToWgs(x, y, curKtt, curK0);
+                lat = w.lat; lng = w.lng;
+            }
+        } catch (e) {}
+        return { X: x, Y: y, lat, lng, converted, srcKtt: hasSrc ? srcKtt : curKtt };
+    },
+
     updateTargetCard() {
         const nameEl = document.getElementById('txtStakeoutTargetName');
         const xEl = document.getElementById('txtStakeoutTargetX');
@@ -14373,10 +14452,14 @@ const appStakeout = {
         }
 
         const p = appStakeout.selectedPoint;
+        // X, Y hiển thị theo KTT hiện hành (cùng hệ với ΔX, ΔY khi dẫn đường)
+        const T = appStakeout.stakeTarget(p);
         if (nameEl) nameEl.innerText = p.name;
-        if (xEl) xEl.innerText = parseFloat(p.x).toFixed(3);
-        if (yEl) yEl.innerText = parseFloat(p.y).toFixed(3);
-        if (latLngEl) latLngEl.innerText = `Lat: ${parseFloat(p.lat).toFixed(6)} | Lng: ${parseFloat(p.lng).toFixed(6)}`;
+        if (xEl) xEl.innerText = Number(T.X).toFixed(3);
+        if (yEl) yEl.innerText = Number(T.Y).toFixed(3);
+        const kttNote = T.converted && T.srcKtt !== AppState.kttVal
+            ? ` | X,Y đổi từ KTT ${Math.floor(T.srcKtt + 1e-9)}°${String(Math.round((T.srcKtt - Math.floor(T.srcKtt + 1e-9)) * 60)).padStart(2, '0')}' về KTT hiện hành` : '';
+        if (latLngEl) latLngEl.innerText = `Lat: ${Number(T.lat).toFixed(6)} | Lng: ${Number(T.lng).toFixed(6)}${kttNote}`;
     },
 
     initOrientationListener() {
@@ -14387,9 +14470,12 @@ const appStakeout = {
             if (e.webkitCompassHeading !== undefined) {
                 // iOS Safari
                 heading = e.webkitCompassHeading;
-            } else if (e.alpha !== null) {
-                // Android Chrome
+            } else if (e.alpha !== null && e.alpha !== undefined && (e.type === 'deviceorientationabsolute' || e.absolute === true)) {
+                // Android: chỉ dùng alpha TUYỆT ĐỐI (theo hướng Bắc). Alpha tương đối của 'deviceorientation'
+                // trên Chrome Android không theo hướng Bắc → bỏ, tránh hai nguồn ghi đè nhau làm mũi tên nhảy.
                 heading = 360 - e.alpha;
+            } else {
+                return;
             }
             appStakeout.compassHeading = (heading + 360) % 360;
             appStakeout.updatePointerRotation();
@@ -14398,8 +14484,10 @@ const appStakeout = {
         if (window.DeviceOrientationEvent) {
             if (typeof DeviceOrientationEvent.requestPermission === 'function') {
                 window.addEventListener('deviceorientation', handleOrientation, true);
-            } else {
+            } else if ('ondeviceorientationabsolute' in window) {
                 window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+            } else {
+                // Trình duyệt không có sự kiện absolute: chỉ nhận khi e.absolute === true (lọc trong handler).
                 window.addEventListener('deviceorientation', handleOrientation, true);
             }
             appStakeout.hasOrientationListener = true;
@@ -14427,34 +14515,49 @@ const appStakeout = {
         }
 
         const p = appStakeout.selectedPoint;
-        const targetLat = parseFloat(p.lat);
-        const targetLng = parseFloat(p.lng);
-        const targetX = parseFloat(p.x);
-        const targetY = parseFloat(p.y);
+        // Mốc theo KTT/múi hiện hành (đổi về nếu mốc lưu theo KTT khác)
+        const T = appStakeout.stakeTarget(p);
+        const targetLat = T.lat;
+        const targetLng = T.lng;
 
-        // Tính khoảng cách và góc phương vị
+        // Mũi tên la bàn: phương vị thật (theo hướng Bắc thật) từ lat/lng
         const nav = calcGeoDistanceAndAzimuth(gps.lat, gps.lng, targetLat, targetLng);
-        const dist = nav.distance;
+        let dist = nav.distance;
         const targetAzimuth = nav.azimuth;
 
-        // Tính delta theo VN-2000 nếu có tọa độ hiện tại
+        // Số hiển thị: cự ly S = √(ΔX²+ΔY²) và góc định hướng α = atan2(ΔY, ΔX) trên LƯỚI VN-2000 — cùng hệ với
+        // ΔX, ΔY bên cạnh (haversine trên mặt cầu lệch tới 0.6%: 100 m lưới ra 100.635 m).
+        let gridAz = null;
         try {
             const curPt = convertWgsToVn2k(gps.lat, gps.lng, AppState.kttVal, AppState.scaleFactor);
-            const dX = targetX - curPt.X;
-            const dY = targetY - curPt.Y;
-            if (dxEl) dxEl.innerText = `${dX >= 0 ? '+' : ''}${dX.toFixed(2)}m`;
-            if (dyEl) dyEl.innerText = `${dY >= 0 ? '+' : ''}${dY.toFixed(2)}m`;
+            const dX = T.X - curPt.X;
+            const dY = T.Y - curPt.Y;
+            if (Number.isFinite(dX) && Number.isFinite(dY)) {
+                dist = Math.hypot(dX, dY);
+                gridAz = (Math.atan2(dY, dX) * 180 / Math.PI + 360) % 360;
+                const signed = v => { const r = Math.abs(v) < 0.005 ? 0 : v; return `${r >= 0 ? '+' : ''}${r.toFixed(2)}m`; };
+                if (dxEl) dxEl.innerText = signed(dX);
+                if (dyEl) dyEl.innerText = signed(dY);
+            }
         } catch (e) {}
+        const azSec = gridAz === null ? 0 : Math.round(gridAz * 3600) % 1296000;
+        const azText = gridAz === null ? '' : ` · α = ${Math.floor(azSec / 3600)}°${String(Math.floor((azSec % 3600) / 60)).padStart(2, '0')}'${String(azSec % 60).padStart(2, '0')}"`;
 
-        if (accEl) accEl.innerText = `±${gps.accuracy.toFixed(1)}m`;
+        const acc = Number(gps.accuracy);
+        const accOk = Number.isFinite(acc) && acc > 0;
+        if (accEl) accEl.innerText = accOk ? `±${acc.toFixed(acc < 0.1 ? 2 : 1)}m` : '±?';   // RTK 0.02 m không hiện ±0.0
+        // GPS không phân biệt được vị trí tốt hơn sai số của nó: chỉ báo "đã đến" khi S < max(0.5 m, 2·sai số)
+        // và luôn ghi khoảng cách thật kèm ±sai số (không làm tròn thành 0.0 m, không báo "chính xác").
+        const arriveTol = Math.max(0.5, accOk ? 2 * acc : 0.5);
+        appStakeout.arriveTolerance = arriveTol;
 
         // Hiển thị cự ly và class màu sắc
         if (distEl) {
             distEl.className = 'stakeout-dist-val';
-            if (dist < 0.5) {
+            if (dist < arriveTol) {
                 distEl.classList.add('arrived');
-                distEl.innerText = "🎯 0.0 m";
-                if (dirEl) dirEl.innerText = "✓ ĐÃ ĐẾN VỊ TRÍ MỐC CHÍNH XÁC!";
+                distEl.innerText = `🎯 ${dist.toFixed(2)} m${accOk ? ` (±${acc.toFixed(acc < 0.1 ? 2 : 1)} m)` : ''}`;
+                if (dirEl) dirEl.innerText = `✓ Đã đến mốc trong phạm vi sai số GPS${accOk ? ` ±${acc.toFixed(acc < 0.1 ? 2 : 1)} m` : ''} — còn ${dist.toFixed(2)} m`;
                 triggerHaptic('success');
                 appStakeout.playBeepSound(880, 200);
             } else if (dist < 2.0) {
@@ -14470,7 +14573,7 @@ const appStakeout = {
                 if (Math.abs(relAngle) > 20) {
                     turnText = relAngle > 0 ? `Rẽ phải ${Math.round(relAngle)}°` : `Rẽ trái ${Math.round(-relAngle)}°`;
                 }
-                if (dirEl) dirEl.innerText = `${turnText} ➔ Khoảng ${dist < 100 ? dist.toFixed(1) + 'm' : Math.round(dist) + 'm'}`;
+                if (dirEl) dirEl.innerText = `${turnText} ➔ Khoảng ${dist < 100 ? dist.toFixed(2) + 'm' : Math.round(dist) + 'm'}${azText}`;
             }
         }
 
@@ -16513,7 +16616,37 @@ const appCamera = {
             return this.downloadSingleMedia(selected[0].id);
         }
 
-        showToast(`⏳ Đang tải ${selected.length} ảnh/video đã chọn về máy...`);
+        // Chrome / Edge máy tính: chọn thư mục MỘT lần rồi ghi thẳng mọi tệp vào đó. Tải nhiều lượt liên tiếp
+        // bị trình duyệt chặn từ tệp thứ hai ("trang muốn tải nhiều tệp") nếu người dùng không bấm Cho phép.
+        if (typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function') {
+            let dir = null;
+            try {
+                dir = await window.showDirectoryPicker({ id: 'vn2k-gallery', mode: 'readwrite', startIn: 'downloads' });
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;   // người dùng đóng hộp chọn thư mục
+                dir = null;                                    // bị chặn / hết hiệu lực thao tác → tải lần lượt
+            }
+            if (dir) {
+                let ok = 0;
+                for (let i = 0; i < selected.length; i++) {
+                    const meta = this.getMediaFileMeta(selected[i], i);
+                    if (!meta.blob) continue;
+                    try {
+                        const fh = await dir.getFileHandle(meta.filename, { create: true });
+                        const w = await fh.createWritable();
+                        await w.write(meta.blob);
+                        await w.close();
+                        ok++;
+                    } catch (e) { console.warn('Ghi tệp vào thư mục lỗi:', meta.filename, e); }
+                }
+                showToast(ok === selected.length
+                    ? `✓ Đã lưu ${ok} ảnh/video vào thư mục "${dir.name}"`
+                    : `⚠️ Đã lưu ${ok}/${selected.length} tệp vào "${dir.name}" — thử lại hoặc dùng Tải gói ZIP`, ok !== selected.length);
+                return;
+            }
+        }
+
+        showToast(`⏳ Đang tải ${selected.length} ảnh/video… Nếu trình duyệt hỏi "Tải xuống nhiều tệp", chọn Cho phép (hoặc dùng 📦 Tải gói ZIP).`);
         let delay = 0;
         selected.forEach((item, index) => {
             setTimeout(() => {
@@ -16919,13 +17052,15 @@ const appBluetoothRtk = {
 
         if (solTypeEl) solTypeEl.innerText = appBluetoothRtk.rtkData.solType;
         if (satCountEl) satCountEl.innerText = `${appBluetoothRtk.rtkData.satCount} SVs`;
-        if (hrmsEl) hrmsEl.innerText = appBluetoothRtk.rtkData.hrms ? `± ${appBluetoothRtk.rtkData.hrms} mm` : '± -- mm';
-        if (vrmsEl) vrmsEl.innerText = appBluetoothRtk.rtkData.vrms ? `± ${appBluetoothRtk.rtkData.vrms} mm` : '± -- mm';
+        // HRMS/VRMS hiện là ƯỚC LƯỢNG từ HDOP × hệ số theo loại nghiệm (chưa đọc $GxGST) → ghi "≈", không như số đo.
+        if (hrmsEl) hrmsEl.innerText = appBluetoothRtk.rtkData.hrms ? `≈ ± ${appBluetoothRtk.rtkData.hrms} mm` : '± -- mm';
+        if (vrmsEl) vrmsEl.innerText = appBluetoothRtk.rtkData.vrms ? `≈ ± ${appBluetoothRtk.rtkData.vrms} mm` : '± -- mm';
         if (vn2kEl) {
             if (appBluetoothRtk.rtkData.vn2kX) {
-                vn2kEl.innerText = `X: ${appBluetoothRtk.rtkData.vn2kX.toFixed(3)} | Y: ${appBluetoothRtk.rtkData.vn2kY.toFixed(3)} | Z: ${(appBluetoothRtk.rtkData.alt || 0).toFixed(3)}`;
+                // GGA trường 9: độ cao so với mực nước biển theo geoid của máy thu — không phải cao độ Hòn Dấu
+                vn2kEl.innerText = `X: ${appBluetoothRtk.rtkData.vn2kX.toFixed(3)} | Y: ${appBluetoothRtk.rtkData.vn2kY.toFixed(3)} | H (MSL): ${(appBluetoothRtk.rtkData.alt || 0).toFixed(3)}`;
             } else {
-                vn2kEl.innerText = "X: -- | Y: -- | Z: --";
+                vn2kEl.innerText = "X: -- | Y: -- | H (MSL): --";
             }
         }
     },
@@ -18295,7 +18430,18 @@ const appElevationProfile = {
         const designH = designHEl ? (parseFloat(designHEl.value) || 0) : 0;
         const avgNatH = pts.reduce((sum, p) => sum + (p.z || 0), 0) / n;
         let hBar = avgNatH - designH;
-        if (hBar <= 0) hBar = 0.1; // Bảo vệ tối thiểu
+        // Tự nhiên thấp hơn (hoặc bằng) cao độ đáy thiết kế → thực chất là ĐẮP, không đào: V = 0 và báo rõ
+        // (trước đây ép h = 0.1 m nên vẫn báo một khối lượng đào giả).
+        const noCut = !(hBar > 0);
+        if (noCut) {
+            if (!this._pitNoCutWarned && typeof showToast === 'function') {
+                showToast(`⚠️ Không đào: cao độ tự nhiên TB (${avgNatH.toFixed(2)} m) không cao hơn cao độ đáy thiết kế (${designH.toFixed(2)} m) — khối lượng đào = 0.`, true);
+            }
+            this._pitNoCutWarned = true;
+            hBar = 0;
+        } else {
+            this._pitNoCutWarned = false;
+        }
 
         // Đồng bộ ô Chiều sâu đào h
         const avgDepthInput = document.getElementById('txtPitAvgDepthInput');
@@ -18306,12 +18452,15 @@ const appElevationProfile = {
         // 3. Mái dốc taluy m và độ mở rộng delta_d
         const talusEl = document.getElementById('txtPitTalusM');
         const alphaEl = document.getElementById('txtPitSlopeAngleAlpha');
-        let m = talusEl ? parseFloat(talusEl.value) : 0.58;
-        if (isNaN(m) || m <= 0.01) m = 0.58;
+        let m = talusEl ? parseFloat(String(talusEl.value ?? '').replace(',', '.')) : 0.58;
+        // m = 0 (vách đứng, có cừ) là hợp lệ; chỉ lấy mặc định khi rỗng / không phải số / âm.
+        if (!Number.isFinite(m) || m < 0) m = 0.58;
         const alpha = alphaEl ? parseFloat(alphaEl.value) : 60;
         const deltaD = m * hBar;
 
         // 4. Tính toán tọa độ đỉnh miệng hố đào (Offset đa giác ra ngoài theo pháp tuyến)
+        // Dùng chung cho miệng hố (offset deltaD) và tiết diện giữa (offset deltaD/2) của công thức lăng trụ.
+        const offsetPolygon = (dist) => {
         const topPts = [];
         for (let i = 0; i < n; i++) {
             const prev = pts[(i - 1 + n) % n];
@@ -18351,9 +18500,9 @@ const appElevationProfile = {
 
             // Khoảng cách dịch đỉnh ra ngoài
             const dot = n1x * bx + n1y * by;
-            let expandDist = deltaD;
+            let expandDist = dist;
             if (dot > 0.2) {
-                expandDist = Math.min(deltaD / dot, deltaD * 2.5);
+                expandDist = Math.min(dist / dot, dist * 2.5);
             }
 
             topPts.push({
@@ -18364,36 +18513,44 @@ const appElevationProfile = {
                 deltaH: (cur.z || avgNatH) - designH
             });
         }
+        return topPts;
+        };
+        const polyArea = (poly, dist) => {
+            let dbl = 0;
+            for (let i = 0; i < n; i++) {
+                const cur = poly[i];
+                const next = poly[(i + 1) % n];
+                dbl += (cur.x * next.y - next.x * cur.y);
+            }
+            const a = Math.abs(dbl) / 2.0;
+            return (isNaN(a) || a <= 0) ? f1 + p1 * dist + Math.PI * dist * dist : a;
+        };
+        const topPts = offsetPolygon(deltaD);
 
         // Tính diện tích miệng hố F2
-        let f2Double = 0;
-        for (let i = 0; i < n; i++) {
-            const cur = topPts[i];
-            const next = topPts[(i + 1) % n];
-            f2Double += (cur.x * next.y - next.x * cur.y);
-        }
-        let f2 = Math.abs(f2Double) / 2.0;
-        if (isNaN(f2) || f2 <= 0) {
-            f2 = f1 + p1 * deltaD + Math.PI * deltaD * deltaD;
-        }
+        const f2 = polyArea(topPts, deltaD);
 
-        // 5. Thể tích hình chóp cụt theo TCVN 4447:2012 / Simpson Prismoidal
-        const fMid = Math.pow((Math.sqrt(f1) + Math.sqrt(f2)), 2) / 4.0;
-        const vDao = (hBar / 6.0) * (f1 + f2 + 4.0 * fMid);
+        // 5. Thể tích theo công thức LĂNG TRỤ (prismoidal): V = h/6·(F1 + F2 + 4·F_giữa), F_giữa = diện tích
+        // tiết diện ở độ sâu h/2 (đa giác đáy offset m·h/2). Không dùng chóp cụt ((√F1+√F2)/2)² vì đáy và miệng
+        // hố có mái taluy KHÔNG đồng dạng (rãnh 2×50 m, h 3, m 1: chóp cụt 759.7 m³, đúng 804.0 m³).
+        const fMid = polyArea(offsetPolygon(deltaD / 2), deltaD / 2);
+        const vDao = noCut ? 0 : (hBar / 6.0) * (f1 + f2 + 4.0 * fMid);
 
         // 6. Thể tích đất tơi xốp & số chuyến xe ben
         const bulkingEl = document.getElementById('txtPitBulkingK');
-        const kTx = bulkingEl ? (parseFloat(bulkingEl.value) || 1.25) : 1.25;
+        const kTxIn = bulkingEl ? parseFloat(String(bulkingEl.value ?? '').replace(',', '.')) : NaN;
+        const kTx = Number.isFinite(kTxIn) && kTxIn > 0 ? kTxIn : 1.25;
         const vNo = vDao * kTx;
 
         const truckVEl = document.getElementById('txtPitTruckV');
-        const vTruck = truckVEl ? (parseFloat(truckVEl.value) || 10) : 10;
+        const vTruckIn = truckVEl ? parseFloat(String(truckVEl.value ?? '').replace(',', '.')) : NaN;
+        const vTruck = Number.isFinite(vTruckIn) && vTruckIn > 0 ? vTruckIn : 10;
         const numTrucks = Math.ceil(vNo / (vTruck > 0 ? vTruck : 10));
 
         // Lưu thông số vào object để xuất DWG / CSV
         this.lastPitStats = {
-            f1, f2, p1, hBar, deltaD, m, alpha, kTx, vDao, vNo, vTruck, numTrucks,
-            designH, avgNatH, bottomPts: pts, topPts
+            f1, f2, fMid, p1, hBar, deltaD, m, alpha, kTx, vDao, vNo, vTruck, numTrucks,
+            designH, avgNatH, bottomPts: pts, topPts, noCut
         };
 
         // Cập nhật DOM
@@ -18405,7 +18562,7 @@ const appElevationProfile = {
         if (topAreaEl) topAreaEl.innerText = f2.toFixed(2);
         if (topHaEl) topHaEl.innerText = (f2 / 10000).toFixed(4) + ' ha';
         if (slopeInfoEl) slopeInfoEl.innerText = `${alpha.toFixed(1)}° (1:${m.toFixed(2)})`;
-        if (inSituVolEl) inSituVolEl.innerText = vDao.toFixed(1) + ' m³';
+        if (inSituVolEl) inSituVolEl.innerText = noCut ? '0.0 m³ (không đào)' : vDao.toFixed(1) + ' m³';
         if (looseVolEl) looseVolEl.innerText = vNo.toFixed(1) + ' m³';
         if (truckCountEl) truckCountEl.innerText = numTrucks.toLocaleString('vi-VN');
 
@@ -18694,38 +18851,31 @@ const appElevationProfile = {
         const n = bPts.length;
         const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "Project_Pit";
 
-        let dwg = "0\r\nSECTION\r\n2\r\nHEADER\r\n";
-        dwg += "9\r\n$ACADVER\r\n1\r\nAC1015\r\n";
-        dwg += "9\r\n$INSUNITS\r\n70\r\n6\r\n";       // 6 = Meters
-        dwg += "9\r\n$MEASUREMENT\r\n70\r\n1\r\n";    // 1 = Metric
-        dwg += "0\r\nENDSEC\r\n";
-
-        dwg += "0\r\nSECTION\r\n2\r\nTABLES\r\n0\r\nTABLE\r\n2\r\nLAYER\r\n70\r\n7\r\n";
-        dwg += "0\r\nLAYER\r\n2\r\n0\r\n70\r\n0\r\n62\r\n7\r\n6\r\nCONTINUOUS\r\n";
-        dwg += "0\r\nLAYER\r\n2\r\nHODAO_DAY\r\n70\r\n0\r\n62\r\n2\r\n6\r\nCONTINUOUS\r\n";       // 2: Yellow
-        dwg += "0\r\nLAYER\r\n2\r\nHODAO_MIENG\r\n70\r\n0\r\n62\r\n4\r\n6\r\nDASHED\r\n";           // 4: Cyan
-        dwg += "0\r\nLAYER\r\n2\r\nHODAO_TALUY\r\n70\r\n0\r\n62\r\n1\r\n6\r\nCONTINUOUS\r\n";       // 1: Red
-        dwg += "0\r\nLAYER\r\n2\r\nHODAO_DINH_MOC\r\n70\r\n0\r\n62\r\n3\r\n6\r\nCONTINUOUS\r\n";    // 3: Green
-        dwg += "0\r\nLAYER\r\n2\r\nHODAO_KICH_THUOC\r\n70\r\n0\r\n62\r\n6\r\n6\r\nCONTINUOUS\r\n";  // 6: Magenta
-        dwg += "0\r\nLAYER\r\n2\r\nHODAO_BANG_KHOILUONG\r\n70\r\n0\r\n62\r\n7\r\n6\r\nCONTINUOUS\r\n0\r\nENDTAB\r\n0\r\nENDSEC\r\n"; // 7: White
-
-        dwg += "0\r\nSECTION\r\n2\r\nENTITIES\r\n";
-
-        // 1. Closed Polyline Đáy Hố Đào (X: Đông/Y, Y: Bắc/X)
-        dwg += "0\r\nPOLYLINE\r\n8\r\nHODAO_DAY\r\n66\r\n1\r\n70\r\n1\r\n";
-        bPts.forEach(p => {
-            dwg += `0\r\nVERTEX\r\n8\r\nHODAO_DAY\r\n10\r\n${p.y.toFixed(3)}\r\n20\r\n${p.x.toFixed(3)}\r\n30\r\n${stats.designH.toFixed(3)}\r\n`;
+        if (typeof DxfR2000 === 'undefined') {
+            showToast('❌ Chưa nạp bộ ghi DXF (src/core/dxf_writer.js)!', true);
+            return;
+        }
+        // Bộ ghi DXF R2000 dùng chung: đủ handle/subclass/BLOCK_RECORD/LTYPE, chữ tiếng Việt mã \U+XXXX
+        const w = DxfR2000.createWriter({
+            ltScale: 0.25, textSize: 1.5,
+            layers: [
+                { name: 'HODAO_DAY', color: 2, lw: 35 },                     // 2: Vàng
+                { name: 'HODAO_MIENG', color: 4, ltype: 'DASHED', lw: 25 },  // 4: Xanh lơ
+                { name: 'HODAO_TALUY', color: 1, lw: 13 },                   // 1: Đỏ
+                { name: 'HODAO_DINH_MOC', color: 3, lw: 18 },                // 3: Xanh lá
+                { name: 'HODAO_KICH_THUOC', color: 6, lw: 18 },              // 6: Tím
+                { name: 'HODAO_BANG_KHOILUONG', color: 7, lw: 18 }           // 7: Trắng
+            ]
         });
-        dwg += "0\r\nSEQEND\r\n";
+        const zOf = p => (isFinite(Number(p.z)) ? Number(p.z) : 0);
 
-        // 2. Closed Polyline Miệng Hố Đào
-        dwg += "0\r\nPOLYLINE\r\n8\r\nHODAO_MIENG\r\n66\r\n1\r\n70\r\n1\r\n";
-        tPts.forEach(p => {
-            dwg += `0\r\nVERTEX\r\n8\r\nHODAO_MIENG\r\n10\r\n${p.y.toFixed(3)}\r\n20\r\n${p.x.toFixed(3)}\r\n30\r\n${p.z.toFixed(3)}\r\n`;
-        });
-        dwg += "0\r\nSEQEND\r\n";
+        // 1. Đáy hố đào: đa tuyến khép kín phẳng tại cao độ đáy thiết kế (X: Đông/Y, Y: Bắc/X)
+        w.lwpolyline('HODAO_DAY', bPts.map(p => ({ x: p.y, y: p.x })), true, stats.designH);
 
-        // 3. Các vạch Taluy dốc
+        // 2. Miệng hố đào: đa tuyến 3D khép kín (POLYLINE 70 = 9, VERTEX 70 = 32) giữ cao độ tự nhiên từng đỉnh
+        w.polyline3d('HODAO_MIENG', tPts.map(p => ({ x: p.y, y: p.x, z: zOf(p) })), true);
+
+        // 3. Các vạch Taluy dốc: nối từ mép miệng xuống phía đáy, cao độ nội suy theo mái dốc
         for (let i = 0; i < n; i++) {
             const tA = tPts[i];
             const tB = tPts[(i + 1) % n];
@@ -18739,14 +18889,16 @@ const appElevationProfile = {
                 const t = k / numTicks;
                 const pxTop = tA.y + (tB.y - tA.y) * t;
                 const pyTop = tA.x + (tB.x - tA.x) * t;
+                const pzTop = zOf(tA) + (zOf(tB) - zOf(tA)) * t;
                 const pxBot = bA.y + (bB.y - bA.y) * t;
                 const pyBot = bA.x + (bB.x - bA.x) * t;
 
                 const fraction = (k % 2 === 0) ? 0.75 : 0.35;
                 const pxEnd = pxTop + (pxBot - pxTop) * fraction;
                 const pyEnd = pyTop + (pyBot - pyTop) * fraction;
+                const pzEnd = pzTop + (stats.designH - pzTop) * fraction;
 
-                dwg += `0\r\nLINE\r\n8\r\nHODAO_TALUY\r\n10\r\n${pxTop.toFixed(3)}\r\n20\r\n${pyTop.toFixed(3)}\r\n30\r\n0.0\r\n11\r\n${pxEnd.toFixed(3)}\r\n21\r\n${pyEnd.toFixed(3)}\r\n31\r\n0.0\r\n`;
+                w.line('HODAO_TALUY', pxTop, pyTop, pxEnd, pyEnd, pzTop, pzEnd);
             }
         }
 
@@ -18754,18 +18906,21 @@ const appElevationProfile = {
         bPts.forEach((p, idx) => {
             const pName = (p.name || `M${idx+1}`).replace(/[\r\n]/g, '');
             const depth = (p.z - stats.designH).toFixed(2);
-            dwg += `0\r\nPOINT\r\n8\r\nHODAO_DINH_MOC\r\n10\r\n${p.y.toFixed(3)}\r\n20\r\n${p.x.toFixed(3)}\r\n30\r\n${stats.designH.toFixed(3)}\r\n`;
-            dwg += `0\r\nTEXT\r\n8\r\nHODAO_DINH_MOC\r\n10\r\n${(p.y + 0.6).toFixed(3)}\r\n20\r\n${(p.x + 0.6).toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.5\r\n1\r\n${pName} (H_day=${stats.designH.toFixed(2)}m, h=${depth}m)\r\n`;
+            w.point('HODAO_DINH_MOC', p.y, p.x, stats.designH);
+            w.text('HODAO_DINH_MOC', p.y + 0.6, p.x + 0.6, 1.5, `${pName} (H_đáy=${stats.designH.toFixed(2)}m, h=${depth}m)`, 0, null, stats.designH);
         });
 
-        // 5. Đường kích thước cạnh đáy
+        // 5. Chiều dài cạnh đáy: chữ căn giữa cạnh, xoay theo cạnh và luôn đọc từ dưới lên / trái sang
         for (let i = 0; i < n; i++) {
             const pA = bPts[i];
             const pB = bPts[(i + 1) % n];
             const dist = Math.hypot(pB.x - pA.x, pB.y - pA.y);
             const midY = (pA.x + pB.x) / 2;
             const midX = (pA.y + pB.y) / 2;
-            dwg += `0\r\nTEXT\r\n8\r\nHODAO_KICH_THUOC\r\n10\r\n${midX.toFixed(3)}\r\n20\r\n${midY.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.2\r\n1\r\nL=${dist.toFixed(2)}m\r\n`;
+            let rot = Math.atan2(pB.x - pA.x, pB.y - pA.y) * 180 / Math.PI;
+            if (rot < 0) rot += 360;
+            if (rot > 95 && rot <= 275) rot = (rot + 180) % 360;   // lật chữ (90°, 270°], dung sai 5° quanh phương đứng
+            w.text('HODAO_KICH_THUOC', midX, midY, 1.2, `L=${dist.toFixed(2)}m`, rot, { h: 'center', v: 'bottom' }, stats.designH);
         }
 
         // 6. Bảng Kê Khối Lượng TCVN 4447 đặt bên cạnh hố đào
@@ -18776,30 +18931,31 @@ const appElevationProfile = {
         const lineH = 3.2;
 
         const tableLines = [
-            `BAN VE MAT BANG HO DAO - DU AN: ${projName.toUpperCase()}`,
-            `TIEU CHUAN AP DUNG: TCVN 4447:2012 (CONG TAC DAT)`,
+            `BẢN VẼ MẶT BẰNG HỐ ĐÀO - DỰ ÁN: ${projName.toUpperCase()}`,
+            `TIÊU CHUẨN ÁP DỤNG: TCVN 4447:2012 (CÔNG TÁC ĐẤT)`,
             `------------------------------------------------------`,
-            `• Dien tich day mong (F1):       ${stats.f1.toFixed(2)} m2 (${(stats.f1/10000).toFixed(4)} ha)`,
-            `• Dien tich mieng ho (F2):       ${stats.f2.toFixed(2)} m2 (${(stats.f2/10000).toFixed(4)} ha)`,
-            `• Chu vi day mong (P1):          ${stats.p1.toFixed(2)} m`,
-            `• Chieu sau dao binh quan (h_bar): ${stats.hBar.toFixed(2)} m`,
-            `• Cao do day ho thiet ke (H_day): ${stats.designH.toFixed(2)} m`,
-            `• Mai doc taluy ho dao:          1:${stats.m.toFixed(2)} (alpha = ${stats.alpha.toFixed(1)} deg)`,
-            `• He so no roi cua dat (k_tx):   ${stats.kTx.toFixed(2)}`,
+            `- Diện tích đáy móng (F1):       ${stats.f1.toFixed(2)} m² (${(stats.f1/10000).toFixed(4)} ha)`,
+            `- Diện tích miệng hố (F2):       ${stats.f2.toFixed(2)} m² (${(stats.f2/10000).toFixed(4)} ha)`,
+            `- Chu vi đáy móng (P1):          ${stats.p1.toFixed(2)} m`,
+            `- Chiều sâu đào bình quân (h_tb): ${stats.hBar.toFixed(2)} m`,
+            `- Cao độ đáy hố thiết kế (H_đáy): ${stats.designH.toFixed(2)} m`,
+            `- Mái dốc taluy hố đào:          1:${stats.m.toFixed(2)} (alpha = ${stats.alpha.toFixed(1)}°)`,
+            `- Công thức lăng trụ: V = h/6·(F1+F2+4·F_giữa), F_giữa (h/2) = ${(stats.fMid || 0).toFixed(2)} m²`,
+            `- Hệ số nở rời của đất (k_tx):   ${stats.kTx.toFixed(2)}`,
             `------------------------------------------------------`,
-            `* KHOI LUONG DAO NGUYEN THO (V_dao): ${stats.vDao.toFixed(1)} m3`,
-            `* KHOI LUONG DAT TOI XOP (V_noi):    ${stats.vNo.toFixed(1)} m3`,
-            `* UOC TINH VAN CHUYEN (${stats.vTruck}m3/xe):   ${stats.numTrucks} CHUYEN XE BEN`
+            `* KHỐI LƯỢNG ĐÀO NGUYÊN THỔ (V_đào): ${stats.vDao.toFixed(1)} m³`,
+            `* KHỐI LƯỢNG ĐẤT TƠI XỐP (V_nở):    ${stats.vNo.toFixed(1)} m³`,
+            `* ƯỚC TÍNH VẬN CHUYỂN (${stats.vTruck}m³/xe):   ${stats.numTrucks} CHUYẾN XE BEN`
         ];
 
-        tableLines.forEach(line => {
-            const isHeader = line.startsWith('BAN VE') || line.startsWith('*');
+        tableLines.forEach((line, li) => {
+            const isHeader = li === 0 || line.startsWith('*');
             const txtH = isHeader ? 2.2 : 1.6;
-            dwg += `0\r\nTEXT\r\n8\r\nHODAO_BANG_KHOILUONG\r\n10\r\n${tbX.toFixed(3)}\r\n20\r\n${tbY.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n${txtH}\r\n1\r\n${line}\r\n`;
+            w.text('HODAO_BANG_KHOILUONG', tbX, tbY, txtH, line);
             tbY -= lineH;
         });
 
-        dwg += "0\r\nENDSEC\r\n0\r\nEOF\r\n";
+        const dwg = w.toString();
 
         // Nội dung là DXF (AutoCAD R2000) → đặt đúng đuôi .dxf; đuôi .dwg làm AutoCAD báo tệp hỏng
         const filename = `MatBang_HoDao_${projName}.dxf`;
@@ -18833,6 +18989,8 @@ const appElevationProfile = {
         csv += `He so mai doc m (1:m):;${stats.m.toFixed(2)}\r\n`;
         csv += `Do mo rong taluy delta_d (m):;${stats.deltaD.toFixed(2)}\r\n`;
         csv += `Dien tich mieng ho F2 (m2):;${stats.f2.toFixed(2)}\r\n`;
+        csv += `Dien tich tiet dien giua F_giua o h/2 (m2):;${(stats.fMid || 0).toFixed(2)}\r\n`;
+        csv += `Cong thuc lang tru:;V = h/6*(F1+F2+4*F_giua)\r\n`;
         csv += `He so no dat k_tx:;${stats.kTx.toFixed(2)}\r\n`;
         csv += `KHOI LUONG DAO NGUYEN THO V_DAO (m3):;${stats.vDao.toFixed(2)}\r\n`;
         csv += `KHOI LUONG DAT TOI XOP V_NOI (m3):;${stats.vNo.toFixed(2)}\r\n`;
@@ -18887,10 +19045,17 @@ const appElevationProfile = {
         const widthBInput = document.getElementById('txtProfileWidthB');
         const taluyMInput = document.getElementById('txtProfileTaluyM');
 
-        const z0 = z0Input ? (parseFloat(z0Input.value) || pts[0].z || 12.0) : 12.0;
-        const slope = slopeInput ? ((parseFloat(slopeInput.value) || 0) / 100.0) : 0.0;
-        const widthB = widthBInput ? (parseFloat(widthBInput.value) || 6.0) : 6.0;
-        const taluyM = taluyMInput ? (parseFloat(taluyMInput.value) || 1.0) : 1.0;
+        // Giá trị 0 là hợp lệ (m = 0 tường đứng/cừ, B = 0 rãnh chữ V, cao độ TK 0.00 m ở ĐBSCL):
+        // chỉ dùng mặc định khi ô rỗng / không phải số (trước đây `|| mặc định` thay cả số 0).
+        const numIn = (inp, def, min = -Infinity) => {
+            if (!inp || String(inp.value ?? '').trim() === '') return def;
+            const v = parseFloat(String(inp.value).replace(',', '.'));
+            return Number.isFinite(v) && v >= min ? v : def;
+        };
+        const z0 = numIn(z0Input, Number.isFinite(pts[0].z) && pts[0].z !== 0 ? pts[0].z : 12.0);
+        const slope = numIn(slopeInput, 0) / 100.0;
+        const widthB = numIn(widthBInput, 6.0, 0);
+        const taluyM = numIn(taluyMInput, 1.0, 0);
 
         let cumDist = 0;
         const items = [];
@@ -19322,9 +19487,12 @@ const appElevationProfile = {
 
         let handleSeed = 0x25;
         const nextH = () => (handleSeed++).toString(16).toUpperCase();
+        // Mọi chữ (tên cọc, tên dự án) mã hóa chuẩn DXF R2000: NFC, ° → %%d, ký tự ngoài ASCII → \U+XXXX
+        const dxfText = (str) => DxfR2000.toDxfText(str);
 
         let dwg = "0\r\nSECTION\r\n2\r\nHEADER\r\n";
         dwg += "9\r\n$ACADVER\r\n1\r\nAC1015\r\n";
+        dwg += "9\r\n$DWGCODEPAGE\r\n3\r\nANSI_1252\r\n";   // chữ tiếng Việt ghi dạng \U+XXXX (toDxfText) nên tệp chỉ gồm ASCII
         dwg += "9\r\n$HANDSEED\r\n5\r\nFFFF\r\n";
         dwg += "9\r\n$INSUNITS\r\n70\r\n6\r\n";       // 6 = Meters
         dwg += "9\r\n$MEASUREMENT\r\n70\r\n1\r\n";    // 1 = Metric
@@ -19334,7 +19502,7 @@ const appElevationProfile = {
 
         dwg += "0\r\nSECTION\r\n2\r\nTABLES\r\n";
         dwg += "0\r\nTABLE\r\n2\r\nVPORT\r\n5\r\n8\r\n330\r\n0\r\n100\r\nAcDbSymbolTable\r\n70\r\n1\r\n";
-        dwg += "0\r\nVPORT\r\n5\r\n9\r\n330\r\n8\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbViewportTableRecord\r\n2\r\n*ACTIVE\r\n70\r\n0\r\n";
+        dwg += "0\r\nVPORT\r\n5\r\n10\r\n330\r\n8\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbViewportTableRecord\r\n2\r\n*ACTIVE\r\n70\r\n0\r\n";
         dwg += "10\r\n0.0\r\n20\r\n0.0\r\n11\r\n1.0\r\n21\r\n1.0\r\n12\r\n0.0\r\n22\r\n0.0\r\n40\r\n100.0\r\n41\r\n1.414\r\n0\r\nENDTAB\r\n";
 
         dwg += "0\r\nTABLE\r\n2\r\nLTYPE\r\n5\r\n5\r\n330\r\n0\r\n100\r\nAcDbSymbolTable\r\n70\r\n4\r\n";
@@ -19414,7 +19582,7 @@ const appElevationProfile = {
 
             dwg += `0\r\nLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_GIONG\r\n100\r\nAcDbLine\r\n10\r\n${xCad.toFixed(3)}\r\n20\r\n${yMax.toFixed(3)}\r\n30\r\n0.0\r\n11\r\n${xCad.toFixed(3)}\r\n21\r\n${tableBottom.toFixed(3)}\r\n31\r\n0.0\r\n`;
 
-            const cleanName = (p.name || `C${idx + 1}`).replace(/[\r\n]/g, '');
+            const cleanName = dxfText(p.name || `C${idx + 1}`);
             dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_SOLIEU\r\n100\r\nAcDbText\r\n10\r\n${xCad.toFixed(3)}\r\n20\r\n${(yMax + 1.0).toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.8\r\n1\r\n${cleanName}\r\n7\r\nVN_ARIAL\r\n`;
 
             // Hàng 1
@@ -19454,20 +19622,20 @@ const appElevationProfile = {
         dwg += `0\r\nLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_BANG_SO_LIEU\r\n100\r\nAcDbLine\r\n10\r\n${maxDist.toFixed(3)}\r\n20\r\n${datumY.toFixed(3)}\r\n30\r\n0.0\r\n11\r\n${maxDist.toFixed(3)}\r\n21\r\n${tableBottom.toFixed(3)}\r\n31\r\n0.0\r\n`;
 
         const rowTitlesDwg = [
-            "DO CAO THI CONG (+DAP/-DAO)",
-            "CAO DO THIET KE (Z_TK)",
-            "CAO DO TU NHIEN (Z_TN)",
-            "LY TRINH DONG (m)",
-            "KHOANG CACH LE (m)"
+            "ĐỘ CAO THI CÔNG (+ĐẮP/-ĐÀO)",
+            "CAO ĐỘ THIẾT KẾ (Z_TK)",
+            "CAO ĐỘ TỰ NHIÊN (Z_TN)",
+            "LÝ TRÌNH CỘNG DỒN (m)",
+            "KHOẢNG CÁCH LẺ (m)"
         ];
         rowTitlesDwg.forEach((title, idx) => {
             const yT = datumY - (idx + 0.6) * rowH;
-            dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_TIEUDE\r\n100\r\nAcDbText\r\n10\r\n${(leftHeaderX + 1.5).toFixed(3)}\r\n20\r\n${yT.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.6\r\n1\r\n${title}\r\n7\r\nVN_ARIAL\r\n`;
+            dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_TIEUDE\r\n100\r\nAcDbText\r\n10\r\n${(leftHeaderX + 1.5).toFixed(3)}\r\n20\r\n${yT.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.6\r\n1\r\n${dxfText(title)}\r\n7\r\nVN_ARIAL\r\n`;
         });
 
         const titleY = datumY + (Math.max(...allZ) - minZ) * scaleV + 8.0;
-        dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_TIEUDE\r\n100\r\nAcDbText\r\n10\r\n0.0\r\n20\r\n${titleY.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n3.2\r\n1\r\nBAN VE TRAC DOC THIET KE & DAO DAP - DU AN: ${projName.toUpperCase()}\r\n7\r\nVN_ARIAL\r\n`;
-        dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_SOLIEU\r\n100\r\nAcDbText\r\n10\r\n0.0\r\n20\r\n${(titleY - 4.0).toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.8\r\n1\r\nTY LE NGANG: 1/1000  -  TY LE DUNG: 1/200 (Phong dai 5x)  -  CAO DO CHUAN DATUM = ${minZ.toFixed(2)}m\r\n7\r\nVN_ARIAL\r\n`;
+        dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_TIEUDE\r\n100\r\nAcDbText\r\n10\r\n0.0\r\n20\r\n${titleY.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n3.2\r\n1\r\n${dxfText(`BẢN VẼ TRẮC DỌC THIẾT KẾ & ĐÀO ĐẮP - DỰ ÁN: ${projName.toUpperCase()}`)}\r\n7\r\nVN_ARIAL\r\n`;
+        dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\nTRACDOC_TEXT_SOLIEU\r\n100\r\nAcDbText\r\n10\r\n0.0\r\n20\r\n${(titleY - 4.0).toFixed(3)}\r\n30\r\n0.0\r\n40\r\n1.8\r\n1\r\n${dxfText(`TỶ LỆ NGANG: 1/1000  -  TỶ LỆ ĐỨNG: 1/200 (phóng đại 5x)  -  CAO ĐỘ SO SÁNH = ${minZ.toFixed(2)}m`)}\r\n7\r\nVN_ARIAL\r\n`;
 
         dwg += "0\r\nENDSEC\r\n";
 
@@ -19512,9 +19680,10 @@ const appGis = {
         const idx = parseInt(selValue, 10);
         if (!isNaN(idx) && typeof VN_PROVINCES !== 'undefined' && VN_PROVINCES[idx]) {
             const p = VN_PROVINCES[idx];
-            return { ktt: p.ktt, k0, deg: p.deg, min: p.min, name: p.name, provinceIndex: idx, changed: true };
+            // cm: kinh tuyến giữa thực dùng (múi 6° → 105°/111°/117°); các hàm đổi tọa độ tự áp theo k0.
+            return { ktt: p.ktt, k0, cm: (typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(p.ktt, mui) : p.ktt), deg: p.deg, min: p.min, name: p.name, provinceIndex: idx, changed: true };
         }
-        return { ktt: AppState.kttVal, k0: AppState.scaleFactor, deg: AppState.kttDeg, min: AppState.kttMin, name: AppState.provinceName, changed: false };
+        return { ktt: AppState.kttVal, k0: AppState.scaleFactor, cm: (typeof effectiveCentralMeridian === 'function' ? effectiveCentralMeridian(AppState.kttVal, AppState.muiVal) : AppState.kttVal), deg: AppState.kttDeg, min: AppState.kttMin, name: AppState.provinceName, changed: false };
     },
 
     // Nạp tệp GIS theo KTT của tỉnh khác thì phải đồng bộ KTT toàn dự án,
@@ -19749,6 +19918,49 @@ const appGis = {
     }
 };
 
+// Số thửa ghi trên bản vẽ (PDF/PNG/SVG/DXF): ký hiệu khối người dùng đặt; chưa đặt thì lấy số trong tên khối
+// ("Thửa 12" → "12", "Thửa đất số 7a" → "7a", "15" → "15"); không có số thửa mới dùng số thứ tự khối.
+function cadParcelNumber(shape, idx) {
+    const sym = (shape && shape.symbol != null) ? String(shape.symbol).trim() : '';
+    if (sym) return sym;
+    const name = String((shape && shape.name) || '').normalize('NFC').trim();
+    const m = name.match(/(?:^|[\s,;(\-–])th[ửưu]a(?:\s+(?:đất|dat))?\s*(?:số|so)?\s*[:#.]?\s*(\d+[a-z]?)(?=$|[\s,;)\-–\/])/i)
+        || name.match(/^(\d+[a-z]?)$/i);
+    return m ? m[1] : String((Number(idx) || 0) + 1);
+}
+
+// Ngày trên bản vẽ thống nhất dd/mm/yyyy: "2026-12-02" (ô chọn ngày) và "2/12/2026" (toLocaleDateString) → "02/12/2026"
+function fmtDateVN(v) {
+    const s = String(v == null ? '' : v).trim();
+    const pad = n => String(n).padStart(2, '0');
+    if (!s) { const d = new Date(); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`; }
+    let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (m) return `${pad(m[3])}/${pad(m[2])}/${m[1]}`;
+    m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+    if (m) return `${pad(m[1])}/${pad(m[2])}/${m[3]}`;
+    return s;
+}
+
+// Dòng hệ tọa độ trên khung tên bản in, theo múi đang dùng: "Hệ tọa độ VN-2000, KTT 105°45', múi 3°, k0 = 0.9999"
+function printCrsLabel() {
+    const mui = Number(AppState.muiVal) === 6 ? 6 : 3;
+    let ktt = Number(AppState.kttVal);
+    if (!isFinite(ktt)) ktt = (Number(AppState.kttDeg) || 0) + (Number(AppState.kttMin) || 0) / 60;
+    // Múi 6°: kinh tuyến giữa thực sự dùng khi tính chuyển (hàm dùng chung của geodesy.js, nếu có)
+    if (mui === 6 && typeof effectiveCentralMeridian === 'function') {
+        const eff = Number(effectiveCentralMeridian(ktt, 6));
+        if (isFinite(eff)) ktt = eff;
+    }
+    const t = Math.round(ktt * 60);
+    return `Hệ tọa độ VN-2000, KTT ${Math.floor(t / 60)}°${String(t % 60).padStart(2, '0')}', múi ${mui}°, k0 = ${mui === 6 ? '0.9996' : '0.9999'}`;
+}
+
+// Diện tích thửa ghi trên bản vẽ: làm tròn 0.1 m² (TT 26/2024/TT-BTNMT); cộng nhỏ để 0.05 làm tròn lên đúng
+function cadArea01(a) {
+    const v = Number(a) || 0;
+    return (Math.round(v * 10 + (v >= 0 ? 1e-7 : -1e-7)) / 10).toFixed(1);
+}
+
 // ================= 10. BỘ CÔNG CỤ VẼ MẶT BẰNG CÔNG TRÌNH CAD MINI (NHÓM 3.5) =================
 // Tích hợp chuẩn thiết kế TCVN & kiểm soát chất lượng từ vn-autocad-skill
 const appCadTool = {
@@ -19815,7 +20027,7 @@ const appCadTool = {
     
     // === CHUYỂN ĐỔI TAB CÔNG CỤ TRÊN THANH MINICAD TIẾT KIỆM KHÔNG GIAN ===
     
-    // === ƯU TIÊN 3: HỆ THỐNG QUẢN LÝ LỚP (LAYER) CHUẨN THÔNG TƯ 25/2014/TT-BTNMT ===
+    // === ƯU TIÊN 3: HỆ THỐNG QUẢN LÝ LỚP (LAYER) CHUẨN THÔNG TƯ 26/2024/TT-BTNMT ===
     layersTable: [
         { id: 'RANH_THUA', name: 'Ranh thửa đất', color: '#ef4444', visible: true, locked: false },
         { id: 'MOC_TOADO', name: 'Mốc tọa độ & Đỉnh', color: '#22c55e', visible: true, locked: false },
@@ -24324,7 +24536,7 @@ const appCadTool = {
                 id: s.id,
                 name: s.name,
                 shortName: s.shortName || `Thửa ${idx + 1}`,
-                symbol: s.symbol || String(idx + 1),
+                symbol: s.symbol || cadParcelNumber(s, idx),   // chưa đặt ký hiệu: số thửa trong tên ("Thửa 12" → 12)
                 mode: s.mode,
                 vertices: vertices,
                 stats: stats,
@@ -24408,6 +24620,11 @@ const appCadTool = {
         const pts = this.vertices;
         const n = pts.length;
         if (n < 4) return false;
+        // Dùng chung bộ kiểm tra của geodesy.js (bắt cả đỉnh chạm cạnh, cạnh chồng thẳng hàng).
+        if (typeof checkPolygonSelfIntersection === 'function') {
+            const r = checkPolygonSelfIntersection(pts);
+            return !!(r && r.ok && r.val.hasSelfIntersection);
+        }
         for (let i = 0; i < n; i++) {
             const p1 = pts[i];
             const p2 = pts[(i + 1) % n];
@@ -24424,8 +24641,20 @@ const appCadTool = {
     },
 
     /**
+     * Danh sách khối đa giác có ranh tự cắt (diện tích Gauss sai) để cảnh báo khi LƯU / XUẤT — không chặn vẽ.
+     * @returns {Array<{name:string, warning:string}>}
+     */
+    selfIntersectionReport(shapes) {
+        if (typeof checkPolygonSelfIntersection !== 'function') return [];
+        return (shapes || []).filter(s => s && s.mode === 'polygon' && Array.isArray(s.vertices) && s.vertices.length >= 4)
+            .map(s => ({ name: s.name || s.shortName || 'Khối', r: checkPolygonSelfIntersection(s.vertices) }))
+            .filter(o => o.r && o.r.ok && o.r.val.hasSelfIntersection)
+            .map(o => ({ name: o.name, warning: o.r.val.warning.replace(/^⚠️\s*/, '') }));
+    },
+
+    /**
      * Tự động tìm kiếm đỉnh của khối liền kề gần nhất trong phạm vi khoảng cách thực địa (mặc định 0.5m)
-     * Phục vụ khép góc ranh thửa và loại bỏ khe hở ranh (sliver polygon) theo chuẩn Thông tư 25/2014/TT-BTNMT
+     * Phục vụ khép góc ranh thửa và loại bỏ khe hở ranh (sliver polygon) theo chuẩn Thông tư 26/2024/TT-BTNMT
      */
     findAdjacentVertexSnap(currentLat, currentLng, excludeShapeIdx = -1, excludeVertexIdx = -1, thresholdMeters = 0.5) {
         if (!AppState.leafletMap) return null;
@@ -25554,7 +25783,12 @@ const appCadTool = {
         if (panel) panel.style.display = 'block';
 
         triggerHaptic('success');
+        const selfX = typeof this.selfIntersectionReport === 'function' ? this.selfIntersectionReport([this.savedShapes[this.savedShapes.length - 1]]) : [];
+        if (selfX.length) {
+            showToast(`⚠️ Đã lưu khối "${chosenName}" nhưng ranh TỰ CẮT (${selfX[0].warning}) — diện tích không đúng, sửa đỉnh trước khi xuất.`, true);
+        } else {
         showToast(`✅ Đã lưu khối "${chosenName}"! Bắt đầu vẽ khối tiếp theo.`);
+        }
     },
 
     clearDrawing() {
@@ -25562,9 +25796,10 @@ const appCadTool = {
             showToast("Bản vẽ hiện đang trống!");
             return;
         }
-        this.pushHistoryState('Xóa bản vẽ CAD');
+        // Ghi lịch sử SAU khi người dùng xác nhận: bấm Hủy thì không để lại bước "Xóa bản vẽ CAD" ảo cho Ctrl+Z
         if (this.savedShapes.length > 0 && this.vertices.length > 0) {
             const clearAll = confirm(`Xác nhận dọn bản vẽ:\r\n- Nhấn OK để XÓA TOÀN BỘ (cả ${this.savedShapes.length} cấu trúc đã lưu & nét vẽ đang dở)\r\n- Nhấn Cancel để chỉ xóa nét vẽ đang chấm dở.`);
+            this.pushHistoryState('Xóa bản vẽ CAD');
             if (clearAll) {
                 this.savedShapes = [];
                 this.vertices = [];
@@ -25573,10 +25808,12 @@ const appCadTool = {
             }
         } else if (this.savedShapes.length > 0) {
             if (!confirm(`Bạn có chắc chắn muốn xóa toàn bộ ${this.savedShapes.length} cấu trúc đã vẽ trên bản đồ?`)) return;
+            this.pushHistoryState('Xóa bản vẽ CAD');
             this.savedShapes = [];
             this.vertices = [];
         } else {
             if (!confirm("Bạn có chắc chắn muốn xóa nét vẽ hiện tại?")) return;
+            this.pushHistoryState('Xóa bản vẽ CAD');
             this.vertices = [];
         }
         if (this.layers.group) {
@@ -27251,9 +27488,11 @@ const appCadTool = {
             // Tính phương vị trắc địa VN2000 (Azimuth từ trục X Bắc theo chiều kim đồng hồ)
             let azDeg = Math.atan2(dy, dx) * (180.0 / Math.PI);
             if (azDeg < 0) azDeg += 360.0;
-            const dDeg = Math.floor(azDeg);
-            const dMin = Math.floor((azDeg - dDeg) * 60);
-            const dSec = Math.round(((azDeg - dDeg) * 60 - dMin) * 60);
+            // Làm tròn trên tổng số giây rồi mới tách (có nhớ) — như formatAngleDMS: 45°59'59.7" → 46°00'00".
+            const azSecTotal = Math.round(azDeg * 3600) % (360 * 3600);
+            const dDeg = Math.floor(azSecTotal / 3600);
+            const dMin = Math.floor((azSecTotal % 3600) / 60);
+            const dSec = azSecTotal % 60;
 
             edges.push({
                 from: cur.name,
@@ -29162,6 +29401,7 @@ const appCadTool = {
         const azInput = document.getElementById('txtCadPolarAzimuth');
         if (distInput) distInput.value = '';
         if (azInput) azInput.value = '';
+        this.previewPolarAzimuth('');
 
         const modal = document.getElementById('modalCadPolarInput');
         if (modal) modal.style.display = 'flex';
@@ -29172,31 +29412,75 @@ const appCadTool = {
         if (modal) modal.style.display = 'none';
     },
 
+    // Đọc góc người dùng gõ: 45°30'15" | 45 30 15 | 45-30-15 | 45d30m15s | 45°30' | độ thập phân 45.5 / 45,5.
+    // Trả về { deg, dms } (0–360°) hoặc null nếu không hiểu / phút, giây ≥ 60.
+    parseAngleInput(raw) {
+        const s = String(raw === null || raw === undefined ? '' : raw).trim()
+            .replace(/[″”“]/g, '"').replace(/[′’‘´`]/g, "'").replace(/[º˚]/g, '°').replace(/''/g, '"');
+        if (!s) return null;
+        let deg;
+        const dec = /^\+?(\d+(?:[.,]\d+)?)\s*°?$/.exec(s);
+        if (dec) {
+            deg = parseFloat(dec[1].replace(',', '.'));
+        } else {
+            const m = /^\+?(\d{1,3})\s*(?:°|d|:|-|\s)\s*(\d{1,2})\s*(?:'|m|:|-|\s)?\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:"|s)?)?$/i.exec(s);
+            if (!m) return null;
+            const mi = parseInt(m[2], 10), se = m[3] ? parseFloat(m[3].replace(',', '.')) : 0;
+            if (mi >= 60 || se >= 60) return null;
+            deg = parseInt(m[1], 10) + mi / 60 + se / 3600;
+        }
+        if (!isFinite(deg) || deg < 0 || deg > 360) return null;
+        if (deg === 360) deg = 0;
+        return { deg, dms: this.formatAngleDMS(deg, false) };
+    },
+
+    // Hiển thị lại góc đã hiểu ngay dưới ô nhập (tránh nhầm 45.30 = 45°18' với 45°30')
+    previewPolarAzimuth(raw) {
+        const el = document.getElementById('cadPolarAzimuthEcho');
+        if (!el) return null;
+        const txt = String(raw === null || raw === undefined ? '' : raw).trim();
+        const a = this.parseAngleInput(txt);
+        if (!txt) el.textContent = '';
+        else if (a) el.textContent = `= ${a.dms} (${a.deg.toFixed(6)}°)`;
+        else el.textContent = `⚠️ Chưa hiểu góc — gõ 45°30'15", 45 30 15, 45-30-15 hoặc 45.5`;
+        el.style.color = (!txt || a) ? '#93cc9c' : '#f87171';
+        return a;
+    },
+
+    // Thêm đỉnh vào nét đang vẽ từ tọa độ VN-2000 (X = Bắc, Y = Đông) — dùng chung cho bắn cự ly–góc và dòng lệnh
+    _addVertexFromVn2k(newX, newY, note) {
+        const last = this.vertices[this.vertices.length - 1];
+        const wgs = convertVn2kToWgs(newX, newY, AppState.kttVal, AppState.scaleFactor);
+        const nextIdx = this.vertices.length + 1;
+        this.addVertex(wgs.lat, wgs.lng, `Đ${nextIdx}`, false, note, newX, newY, (last && last.h) || 0);
+        return { name: `Đ${nextIdx}`, lat: wgs.lat, lng: wgs.lng };
+    },
+
     submitPolarVertex() {
         if (this.vertices.length === 0) return;
-        const dist = parseFloat(document.getElementById('txtCadPolarDist')?.value);
-        const az = parseFloat(document.getElementById('txtCadPolarAzimuth')?.value);
+        const dist = parseFloat(String(document.getElementById('txtCadPolarDist')?.value || '').replace(',', '.'));
+        const azRaw = document.getElementById('txtCadPolarAzimuth')?.value;
 
         if (isNaN(dist) || dist <= 0) {
             showToast("⚠️ Vui lòng nhập khoảng cách hợp lệ (> 0 m)!", true);
             return;
         }
-        if (isNaN(az) || az < 0 || az > 360) {
-            showToast("⚠️ Góc phương vị phải nằm trong khoảng từ 0° đến 360°!", true);
+        const az = this.parseAngleInput(azRaw);
+        if (!az) {
+            this.previewPolarAzimuth(azRaw);
+            showToast(`⚠️ Góc định hướng không hợp lệ: gõ 0–360° dạng 45°30'15", 45 30 15, 45-30-15 hoặc độ thập phân 45.5`, true);
             return;
         }
 
         const last = this.vertices[this.vertices.length - 1];
-        const rad = az * (Math.PI / 180.0);
+        const rad = az.deg * (Math.PI / 180.0);
         const newX = last.x + dist * Math.cos(rad);
         const newY = last.y + dist * Math.sin(rad);
 
-        const wgs = convertVn2kToWgs(newX, newY, AppState.kttVal, AppState.scaleFactor);
-        const nextIdx = this.vertices.length + 1;
-        this.addVertex(wgs.lat, wgs.lng, `Đ${nextIdx}`, false, `Bắn cự ly S=${dist}m, Az=${az}°`, newX, newY, last.h || 0);
+        const added = this._addVertexFromVn2k(newX, newY, `Bắn cự ly S=${dist}m, α=${az.dms}`);
 
         this.closePolarModal();
-        showToast(`✓ Đã thêm đỉnh Đ${nextIdx} (S=${dist}m, Az=${az}°)`);
+        showToast(`✓ Đã thêm đỉnh ${added.name} (S=${dist}m, α=${az.dms})`);
     },
 
     openCoordModal() {
@@ -29242,6 +29526,11 @@ const appCadTool = {
         if (allShapes.length === 0) {
             showToast("⚠️ Chưa có cấu trúc hoặc mốc ranh nào để xuất bản vẽ!", true);
             return;
+        }
+        // Cảnh báo (không chặn) khối có ranh tự cắt: diện tích trong bảng / bản vẽ xuất ra sẽ sai.
+        const selfX = typeof this.selfIntersectionReport === 'function' ? this.selfIntersectionReport(allShapes) : [];
+        if (selfX.length) {
+            showToast(`⚠️ ${selfX.length} khối có ranh tự cắt, diện tích không đúng: ${selfX.slice(0, 3).map(o => `"${o.name}" (${o.warning})`).join('; ')}${selfX.length > 3 ? '…' : ''}`, true);
         }
 
         const modal = document.getElementById('modalCadExportConfig');
@@ -32597,9 +32886,10 @@ const appCadTool = {
             { label: 'ΔX (Bắc)', value: `${d.dx.toFixed(3)} m` },
             { label: 'ΔY (Đông)', value: `${d.dy.toFixed(3)} m` },
             { label: 'Cự ly lưới VN-2000', value: `${d.dPlan.toFixed(3)} m` },
-            { label: 'Góc phương vị Az', value: d.azFormatted }
+            { label: 'Góc định hướng α (lưới)', value: d.azFormatted }
         ];
-        if (d.wgs) rows.push({ label: 'Cự ly địa tĩnh WGS84', value: `${d.wgs.distance.toFixed(3)} m • Az ${d.wgs.azFormatted}` });
+        // Đối chiếu: haversine trên mặt cầu (gần đúng, chưa phải cự ly trắc địa trên elipxoit); Az ở đây là phương vị thật.
+        if (d.wgs) rows.push({ label: 'Cự ly trên mặt cầu WGS84 (gần đúng)', value: `${d.wgs.distance.toFixed(3)} m • Az ${d.wgs.azFormatted}` });
         if (d.dz) rows.push({ label: 'Chênh cao ΔH', value: `${d.dz.toFixed(3)} m` },
             { label: 'Cự ly nghiêng 3D', value: `${d.dSlope.toFixed(3)} m` });
         return rows;
@@ -33039,6 +33329,10 @@ const appCadTool = {
         { cmd: 'E', desc: '📊 Mở bảng kê diện tích & tọa độ 6 tab [Table]' },
         { cmd: 'EXP', desc: '📤 Mở xuất bản vẽ AutoCAD DWG, PDF, Excel [Export]' },
         { cmd: 'Z', desc: '🔍 Phóng to cực đại mức 23-24 [Zoom Max]' },
+        { cmd: 'Z E', desc: '🔍 Toàn cảnh bản vẽ [Zoom Extents]' },
+        { cmd: 'U', desc: '↩ Hoàn tác thao tác vừa làm [Undo / Ctrl+Z]' },
+        { cmd: 'REDO', desc: '↪ Làm lại thao tác vừa hoàn tác [Redo / Ctrl+Y]' },
+        { cmd: 'TOADO', desc: '📌 Nhập đỉnh khi đang vẽ: X,Y (X = Bắc, Y = Đông) | @dX,dY | @S&lt;góc định hướng' },
         { cmd: 'DEL', desc: '🗑️ Xóa đối tượng đang chọn [Delete]' },
         { cmd: 'N', desc: '➕ Lưu khối hiện tại và vẽ khối mới [New/Save]' },
         { cmd: 'CLEAR', desc: '🗑️ Xóa toàn bộ bản vẽ MiniCAD [Clear All]' },
@@ -33083,6 +33377,14 @@ const appCadTool = {
             this.openToolbar();
         }
 
+        // Nhập tọa độ khi đang vẽ — quy ước TRẮC ĐỊA: X = Bắc, Y = Đông; góc định hướng tính từ Bắc theo chiều kim đồng hồ
+        const coordCmd = this.parseCadCoordinateCommand(raw);
+        if (coordCmd) {
+            this.applyCadCoordinateCommand(coordCmd);
+            this.updateCmdRibbonActiveStates();
+            return;
+        }
+
         switch (cmd) {
             case 'L':
             case 'LINE':
@@ -33091,7 +33393,7 @@ const appCadTool = {
             case 'TUYEN':
                 this.setMode('polyline');
                 this.switchToolTab('draw');
-                showToast('📏 Đã kích hoạt Vẽ Tuyến / Ranh hở [Line]');
+                showToast('📏 Đã kích hoạt Vẽ Tuyến / Ranh hở [Line] — gõ đỉnh: X,Y | @dX,dY | @S<góc (X = Bắc, Y = Đông)');
                 break;
             case 'P':
             case 'POL':
@@ -33101,7 +33403,7 @@ const appCadTool = {
             case 'DAGIAC':
                 this.setMode('polygon');
                 this.switchToolTab('draw');
-                showToast('📐 Đã kích hoạt Vẽ Đa Giác khép kín [Polygon]');
+                showToast('📐 Đã kích hoạt Vẽ Đa Giác khép kín [Polygon] — gõ đỉnh: X,Y | @dX,dY | @S<góc (X = Bắc, Y = Đông)');
                 break;
             case 'REC':
             case 'RECT':
@@ -33185,7 +33487,20 @@ const appCadTool = {
                 break;
             case 'Z':
             case 'ZOOM':
-                this.zoomMax();
+                // "Z E" / "ZOOM E" (Extents) hoặc "Z A" (All): toàn cảnh bản vẽ; "Z" trơn giữ nghĩa siêu zoom như cũ
+                if (arg && /^(E|EXT|EXTENTS|A|ALL)$/i.test(arg)) this.zoomExtents();
+                else this.zoomMax();
+                break;
+            case 'U':
+            case 'UNDO':
+                this.undo();
+                break;
+            case 'REDO':
+                this.redo();
+                break;
+            case 'TOADO':
+            case 'COORD':
+                showToast(`📌 Khi đang vẽ [P]/[L], gõ: X,Y = điểm VN-2000 (X = Bắc, Y = Đông, vd 1191850,603700) · @dX,dY = lệch so với đỉnh trước (vd @10,0 = 10 m về Bắc) · @S<góc = cự ly + góc định hướng từ Bắc thuận chiều kim đồng hồ (vd @25<45°30'15")`, true);
                 break;
             case 'DEL':
             case 'ERASE':
@@ -33369,11 +33684,77 @@ const appCadTool = {
                 showToast('✖ Đã thoát công cụ');
                 break;
             default:
-                showToast(`⚠️ Không nhận diện lệnh CAD: "${cmd}". Gõ L, P, SPLIT, MERGE, TR, EX, LA, O, E, EXP...`);
+                showToast(`⚠️ Không nhận diện lệnh CAD: "${cmd}". Gõ L, P, SPLIT, MERGE, TR, EX, LA, O, U, REDO, Z E, EXP… hoặc khi đang vẽ: X,Y | @dX,dY | @S<góc (X = Bắc, Y = Đông)`);
                 break;
         }
 
         this.updateCmdRibbonActiveStates();
+    },
+
+    // Nhận diện tọa độ gõ ở dòng lệnh (quy ước trắc địa VN, KHÁC AutoCAD: X = Bắc, Y = Đông):
+    //   "X,Y"        → điểm tuyệt đối VN-2000, ví dụ 1191850,603700
+    //   "@dX,dY"     → lệch so với đỉnh trước (dX theo Bắc, dY theo Đông), ví dụ @10,0 = 10 m về phía Bắc
+    //   "@S<góc"     → cự ly S và góc định hướng từ Bắc theo chiều kim đồng hồ (nhận 45°30'15", 45 30 15, 45.5)
+    // Trả về null nếu chuỗi không phải tọa độ (để xử lý như lệnh), hoặc { error } nếu sai cú pháp.
+    parseCadCoordinateCommand(raw) {
+        const s = String(raw || '').trim();
+        const num = '([-+]?\\d+(?:\\.\\d+)?)';
+        let m = new RegExp(`^@\\s*${num}\\s*[,;]\\s*${num}$`).exec(s);
+        if (m) return { type: 'rel', dx: parseFloat(m[1]), dy: parseFloat(m[2]) };
+        m = new RegExp(`^${num}\\s*[,;]\\s*${num}$`).exec(s);
+        if (m) return { type: 'abs', x: parseFloat(m[1]), y: parseFloat(m[2]) };
+        m = /^@\s*(\d+(?:[.,]\d+)?)\s*<\s*(.+)$/.exec(s);
+        if (m) {
+            const d = parseFloat(m[1].replace(',', '.'));
+            const a = this.parseAngleInput(m[2]);
+            if (!a) return { error: `⚠️ Góc "${m[2]}" chưa hợp lệ — gõ @S<góc, ví dụ @25<45°30'15" hoặc @25<45.5` };
+            if (!(d > 0)) return { error: '⚠️ Cự ly phải > 0 m' };
+            return { type: 'polar', d, az: a.deg, dms: a.dms };
+        }
+        if (/^@/.test(s)) return { error: '⚠️ Cú pháp tọa độ: @dX,dY (lệch Bắc, Đông) hoặc @S<góc định hướng' };
+        return null;
+    },
+
+    applyCadCoordinateCommand(c) {
+        if (c.error) { showToast(c.error, true); return false; }
+        const drawing = (this.mode === 'polygon' || this.mode === 'polyline') && !this.markupMode && !this.toolAction;
+        if (!drawing) {
+            showToast('⚠️ Nhập tọa độ chỉ dùng khi đang vẽ Đa giác [P] hoặc Tuyến [L] — gõ P hoặc L trước.', true);
+            return false;
+        }
+        const last = this.vertices[this.vertices.length - 1];
+        let X, Y, note;
+        if (c.type === 'abs') {
+            X = c.x; Y = c.y;
+            const v = (typeof validateVn2kCoordinates === 'function') ? validateVn2kCoordinates(X, Y) : null;
+            const inRange = (v && typeof v.ok === 'boolean') ? !!(v.ok && v.val && v.val.isNormalVnRange !== false)
+                : (X >= 500000 && X <= 3000000 && Y >= 100000 && Y <= 900000);
+            if (!inRange) {
+                showToast(`⚠️ ${X},${Y} ngoài miền VN-2000. Quy ước ở đây: X = Bắc (≈ 1 000 000–2 600 000), Y = Đông (≈ 300 000–800 000), gõ X,Y — ví dụ 1191850,603700.`, true);
+                return false;
+            }
+            note = `Nhập tọa độ X=${X}, Y=${Y}`;
+        } else {
+            if (!last) {
+                showToast('⚠️ Chưa có đỉnh trước: nhập điểm đầu bằng X,Y (X = Bắc, Y = Đông) hoặc chấm trên bản đồ.', true);
+                return false;
+            }
+            if (c.type === 'rel') {
+                X = last.x + c.dx; Y = last.y + c.dy;
+                note = `Nhập tương đối @${c.dx},${c.dy} (dX Bắc, dY Đông)`;
+            } else {
+                const rad = c.az * Math.PI / 180;
+                X = last.x + c.d * Math.cos(rad); Y = last.y + c.d * Math.sin(rad);
+                note = `Nhập cực @${c.d}<${c.dms} (góc định hướng)`;
+            }
+        }
+        const added = this._addVertexFromVn2k(X, Y, note);
+        try {
+            const map = AppState.leafletMap;
+            if (map && map.getBounds && !map.getBounds().contains([added.lat, added.lng])) map.panTo([added.lat, added.lng]);
+        } catch (e) {}
+        showToast(`✓ ${added.name}: X=${X.toFixed(3)}, Y=${Y.toFixed(3)} — ${note}`);
+        return true;
     },
 
     updateCmdRibbonActiveStates() {
@@ -33504,15 +33885,19 @@ const appCadTool = {
         const autoBox = document.getElementById('cadCmdAutocomplete');
         if (!autoBox) return;
 
-        if (!query) {
+        // Đang gõ tọa độ (X,Y | @dX,dY | @S<góc): không bật gợi ý để Enter thực thi đúng tọa độ vừa gõ
+        if (!query || /^[@\d+-]/.test(query)) {
             this.hideCmdAutocomplete();
             return;
         }
 
+        // Xếp hạng: đúng tên lệnh → tên lệnh bắt đầu bằng chuỗi gõ → mô tả có chuỗi gõ. Nếu không, gõ "U" + Enter
+        // sẽ chọn mục đầu tiên có chữ U trong mô tả (vd "tuyến" → L) thay vì lệnh U.
+        const rank = item => (item.cmd === query ? 0 : (item.cmd.startsWith(query) ? 1 : 2));
         const matches = this.cadCommandList.filter(item => 
             item.cmd.startsWith(query) || 
             item.desc.toUpperCase().includes(query)
-        );
+        ).sort((a, b) => rank(a) - rank(b));
 
         if (matches.length === 0) {
             this.hideCmdAutocomplete();
@@ -36017,7 +36402,7 @@ const appCadTool = {
         const drawingName = document.getElementById('cadExportDrawingName')?.value?.trim() || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT';
         const projectName = document.getElementById('cadExportProjectName')?.value?.trim() || AppState.currentProject.replace(/\.[^/.]+$/, "");
         const surveyor = document.getElementById('cadExportSurveyor')?.value?.trim() || '';
-        const drawingDate = document.getElementById('cadExportDate')?.value?.trim() || new Date().toLocaleDateString('vi-VN');
+        const drawingDate = fmtDateVN(document.getElementById('cadExportDate')?.value);   // dd/mm/yyyy
 
         const showPercent = document.getElementById('cadShowPercentRatio') ? document.getElementById('cadShowPercentRatio').checked : (this.showPercentRatio !== false);
         
@@ -36184,7 +36569,7 @@ const appCadTool = {
             .trim();
     },
 
-    // === 1. TÍNH TOÁN BỐ CỤC KHUNG BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 25/2014/TT-BTNMT ===
+    // === 1. TÍNH TOÁN BỐ CỤC KHUNG BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 26/2024/TT-BTNMT ===
     _calculatePaperLayout(selectedShapes, meta) {
         const W_paper = meta.paperW || 420; // mm (A3: 420, A4: 297)
         const H_paper = meta.paperH || 297; // mm (A3: 297, A4: 210)
@@ -36248,12 +36633,11 @@ const appCadTool = {
         const reqScaleX = (spanCadX / (W_map_mm * targetFill)) * 1000;
         const reqScaleY = (spanCadY / (H_map_mm * targetFill)) * 1000;
         const rawScale = Math.max(reqScaleX, reqScaleY);
-        const standardScales = [
-            20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500,
-            600, 750, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 10000,
-            25000, 50000, 100000
-        ];
-        let autoSuggestedScale = 500;
+        // Chế độ "Tự động" chỉ chọn trong dãy tỷ lệ bản đồ địa chính / trích đo (TT 26/2024/TT-BTNMT): 1:200 … 1:10 000,
+        // mở rộng 1:25 000, 1:50 000 khi khu đo quá lớn. Tỷ lệ lẻ (1:750, 1:1200…) chỉ dùng khi người dùng chọn "Tùy chỉnh".
+        // (hằng đặt ngay trong hàm để các bộ kiểm thử cắt riêng hàm này vẫn chạy được)
+        const standardScales = [200, 500, 1000, 2000, 5000, 10000, 25000, 50000];
+        let autoSuggestedScale = standardScales[standardScales.length - 1];
         for (const sc of standardScales) {
             if (rawScale <= sc) {
                 autoSuggestedScale = sc;
@@ -36261,7 +36645,7 @@ const appCadTool = {
             }
         }
         if (rawScale > standardScales[standardScales.length - 1]) {
-            autoSuggestedScale = Math.ceil(rawScale / 1000) * 1000;
+            autoSuggestedScale = Math.ceil(rawScale / 50000) * 50000;
         }
 
         if (isAuto) {
@@ -36307,17 +36691,9 @@ const appCadTool = {
         const H_title = H_title_mm * S;
         const YtitleTop = Yin0 + H_title;
 
-        // Khoảng cách dấu chữ thập lưới tọa độ (km / m)
-        let gridInterval = 50;
-        if (scaleVal >= 50000) gridInterval = 5000;
-        else if (scaleVal >= 25000) gridInterval = 2500;
-        else if (scaleVal >= 10000) gridInterval = 1000;
-        else if (scaleVal >= 5000) gridInterval = 500;
-        else if (scaleVal >= 2000) gridInterval = 200;
-        else if (scaleVal >= 1000) gridInterval = 100;
-        else if (scaleVal >= 500) gridInterval = 50;
-        else if (scaleVal >= 200) gridInterval = 20;
-        else gridInterval = 10;
+        // Lưới tọa độ luôn 100 mm trên giấy (10 cm × mẫu số tỷ lệ): 1:500 → 50 m, 1:1000 → 100 m, 1:750 (tùy chỉnh) → 75 m
+        const gridInterval = scaleVal / 10;   // = 0.1 m × mẫu số (chia 10 để tránh sai số dấu phẩy động 0.1·200 = 20.000000000000004)
+        const isStandardScale = standardScales.includes(scaleVal);
 
         // Kiểm tra xem thửa đất có nằm trọn vẹn trong vùng bản đồ không
         const fits = (spanCadX <= W_map * 0.95 && spanCadY <= H_map * 0.95);
@@ -36331,7 +36707,7 @@ const appCadTool = {
             spanCadX, spanCadY, Cx, Cy,
             X0, Y0, Xin0, Yin0, Xin1, Yin1,
             Xpanel0, H_title_mm, H_title, YtitleTop,
-            gridInterval, fits
+            gridInterval, isStandardScale, fits
         };
     },
 
@@ -36358,9 +36734,9 @@ const appCadTool = {
                 <div style="background: rgba(14, 165, 233, 0.15); border: 1px solid rgba(56, 189, 248, 0.45); padding: 7px 10px; border-radius: 6px; color: #38bdf8; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;">
                     <div style="display: flex; align-items: center; gap: 6px;">
                         <span>⚡</span>
-                        <span><b>Tự động tối ưu:</b> Đã chọn tỷ lệ chuẩn <b>1:${L.scaleVal}</b> trên khổ ${paperNameStr} (Ranh đất: ${L.spanCadX.toFixed(1)}×${L.spanCadY.toFixed(1)}m | Vùng vẽ: ${L.W_map.toFixed(1)}×${L.H_map.toFixed(1)}m)</span>
+                        <span><b>Tự động:</b> Đã chọn tỷ lệ <b>1:${L.scaleVal}</b> trên khổ ${paperNameStr} (Ranh đất: ${L.spanCadX.toFixed(1)}×${L.spanCadY.toFixed(1)}m | Vùng vẽ: ${L.W_map.toFixed(1)}×${L.H_map.toFixed(1)}m)</span>
                     </div>
-                    <span style="background: rgba(56,189,248,0.2); padding: 2px 8px; border-radius: 4px; color: #e0f2fe; font-size: 11px;">Chuẩn kỹ thuật (To, rõ ~85% khung nhìn)</span>
+                    <span style="background: rgba(56,189,248,0.2); padding: 2px 8px; border-radius: 4px; color: #e0f2fe; font-size: 11px;">Dãy tỷ lệ địa chính · lưới 10 cm trên giấy</span>
                 </div>
             `;
         } else if (L.fits) {
@@ -36370,6 +36746,7 @@ const appCadTool = {
                         <span>✅</span>
                         <span><b>Vừa vặn tuyệt đối:</b> Tỷ lệ 1:${L.scaleVal} trên khổ ${paperNameStr} (Ranh đất: ${L.spanCadX.toFixed(1)}×${L.spanCadY.toFixed(1)}m | Vùng vẽ: ${L.W_map.toFixed(1)}×${L.H_map.toFixed(1)}m)</span>
                     </div>
+                    ${L.isStandardScale ? '' : `<span style="color:#facc15;">⚠️ Tỷ lệ tùy chỉnh ngoài dãy địa chính (1:200 … 1:10 000)</span>`}
                 </div>
             `;
         } else {
@@ -36413,7 +36790,7 @@ const appCadTool = {
         }
     },
 
-    // === 2. XUẤT BẢN VẼ AUTOCAD (.DXF) CHUẨN KỸ THUẬT ĐỊA CHÍNH TCVN 7285 & THÔNG TƯ 25/2014 ===
+    // === 2. XUẤT BẢN VẼ AUTOCAD (.DXF) CHUẨN KỸ THUẬT ĐỊA CHÍNH TCVN 7285 & THÔNG TƯ 26/2024 ===
     exportDwg(opts) {
         opts = opts || {};
         const allShapes = Array.isArray(opts.shapes) ? opts.shapes : this._getAllExportShapes();
@@ -36453,11 +36830,13 @@ const appCadTool = {
 
         let dwg = "0\r\nSECTION\r\n2\r\nHEADER\r\n";
         dwg += "9\r\n$ACADVER\r\n1\r\nAC1015\r\n";
+        dwg += "9\r\n$DWGCODEPAGE\r\n3\r\nANSI_1252\r\n";   // chữ tiếng Việt ghi dạng \U+XXXX nên tệp chỉ gồm ASCII
         dwg += "9\r\n$HANDSEED\r\n5\r\nFFFF\r\n";
         dwg += "9\r\n$INSUNITS\r\n70\r\n6\r\n";       // 6 = Meters (TCVN)
         dwg += "9\r\n$MEASUREMENT\r\n70\r\n1\r\n";    // 1 = Metric
         dwg += "9\r\n$LTSCALE\r\n40\r\n" + S.toFixed(4) + "\r\n";
         dwg += "9\r\n$TEXTSIZE\r\n40\r\n" + (2.5 * S).toFixed(4) + "\r\n";
+        dwg += "9\r\n$LWDISPLAY\r\n290\r\n1\r\n";              // hiện bề rộng nét theo lớp (mã 370)
         dwg += "9\r\n$VIEWCTR\r\n10\r\n" + L.Cx.toFixed(3) + "\r\n20\r\n" + L.Cy.toFixed(3) + "\r\n";
         dwg += "9\r\n$VIEWSIZE\r\n40\r\n" + Math.max(L.spanCadY * 1.35, L.spanCadX * 1.05).toFixed(3) + "\r\n";
         dwg += "9\r\n$EXTMIN\r\n10\r\n" + L.X0.toFixed(3) + "\r\n20\r\n" + L.Y0.toFixed(3) + "\r\n30\r\n0.0\r\n";
@@ -36486,8 +36865,9 @@ const appCadTool = {
         dwg += "0\r\nLTYPE\r\n5\r\n14\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nBYBLOCK\r\n70\r\n0\r\n3\r\n\r\n72\r\n65\r\n73\r\n0\r\n40\r\n0.0\r\n";
         dwg += "0\r\nLTYPE\r\n5\r\n15\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nBYLAYER\r\n70\r\n0\r\n3\r\n\r\n72\r\n65\r\n73\r\n0\r\n40\r\n0.0\r\n";
         dwg += "0\r\nLTYPE\r\n5\r\n16\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nCONTINUOUS\r\n70\r\n0\r\n3\r\nSolid line\r\n72\r\n65\r\n73\r\n0\r\n40\r\n0.0\r\n";
-        dwg += "0\r\nLTYPE\r\n5\r\n17\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nDASHED\r\n70\r\n0\r\n3\r\nDashed\r\n72\r\n65\r\n73\r\n2\r\n40\r\n" + (1.0 * S).toFixed(4) + "\r\n49\r\n" + (0.6 * S).toFixed(4) + "\r\n49\r\n" + (-0.4 * S).toFixed(4) + "\r\n";
-        dwg += "0\r\nLTYPE\r\n5\r\n18\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nCENTER\r\n70\r\n0\r\n3\r\nCenter\r\n72\r\n65\r\n73\r\n4\r\n40\r\n" + (2.0 * S).toFixed(4) + "\r\n49\r\n" + (1.0 * S).toFixed(4) + "\r\n49\r\n" + (-0.3 * S).toFixed(4) + "\r\n49\r\n" + (0.3 * S).toFixed(4) + "\r\n49\r\n" + (-0.3 * S).toFixed(4) + "\r\n";
+        // Mẫu nét khai báo theo mm GIẤY; độ dài thật = mm × $LTSCALE (= S) — không nhân S lần nữa ở đây
+        dwg += "0\r\nLTYPE\r\n5\r\n17\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nDASHED\r\n70\r\n0\r\n3\r\nDashed __ __ __\r\n72\r\n65\r\n73\r\n2\r\n40\r\n8.0\r\n49\r\n6.0\r\n74\r\n0\r\n49\r\n-2.0\r\n74\r\n0\r\n";
+        dwg += "0\r\nLTYPE\r\n5\r\n18\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nCENTER\r\n70\r\n0\r\n3\r\nCenter ____ _ ____\r\n72\r\n65\r\n73\r\n4\r\n40\r\n18.0\r\n49\r\n12.0\r\n74\r\n0\r\n49\r\n-2.0\r\n74\r\n0\r\n49\r\n2.0\r\n74\r\n0\r\n49\r\n-2.0\r\n74\r\n0\r\n";
         dwg += "0\r\nENDTAB\r\n";
 
         // 3. Layer table chuẩn kỹ thuật địa chính
@@ -36516,13 +36896,16 @@ const appCadTool = {
             { name: "LUOI_TOADO", color: 8 },
             { name: "TEXT_CHINH", color: 7 },
             { name: "TEXT_SO_LIEU", color: 3 },
-            { name: "HUONG_BAC", color: 4 }
+            { name: "HUONG_BAC", color: 4 },
+            { name: "CAO_DO", color: 3 }
         ];
         // Bổ sung các lớp do người dùng định nghĩa trong Layer Manager nếu có khối xuất thuộc lớp đó
         const exportLayers = this.collectExportLayers(cadLayers, selectedShapes);
+        // Bề rộng nét theo lớp (mã 370, đơn vị 1/100 mm): ranh thửa & khung trong 0.50, khung tên/bảng 0.25, lưới 0.13, còn lại 0.18
+        const layerLw = this.dxfLayerLineweight;
         dwg += `0\r\nTABLE\r\n2\r\nLAYER\r\n5\r\n2\r\n330\r\n0\r\n100\r\nAcDbSymbolTable\r\n70\r\n${exportLayers.length}\r\n`;
         exportLayers.forEach(ly => {
-            dwg += `0\r\nLAYER\r\n5\r\n${nextH()}\r\n330\r\n2\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLayerTableRecord\r\n2\r\n${ly.name}\r\n70\r\n0\r\n62\r\n${ly.color}\r\n6\r\nCONTINUOUS\r\n`;
+            dwg += `0\r\nLAYER\r\n5\r\n${nextH()}\r\n330\r\n2\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLayerTableRecord\r\n2\r\n${ly.name}\r\n70\r\n0\r\n62\r\n${ly.color}\r\n6\r\nCONTINUOUS\r\n370\r\n${layerLw(ly.name)}\r\n`;
         });
         dwg += "0\r\nENDTAB\r\n";
 
@@ -36566,8 +36949,11 @@ const appCadTool = {
             dwg += `0\r\nLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbLine\r\n10\r\n${x1.toFixed(3)}\r\n20\r\n${y1.toFixed(3)}\r\n30\r\n${z1.toFixed(3)}\r\n11\r\n${x2.toFixed(3)}\r\n21\r\n${y2.toFixed(3)}\r\n31\r\n${z2.toFixed(3)}\r\n`;
         };
 
+        // Chữ tiếng Việt giữ nguyên dấu: NFC, "°" → %%d, ký tự ngoài ASCII → \U+XXXX (chuẩn DXF R2000, AutoCAD tự giải mã)
+        const dxfText = (typeof DxfR2000 !== 'undefined') ? DxfR2000.toDxfText : (t => this.toCadAscii(t));
+        const vnText = (t) => (t === null || t === undefined) ? '' : String(t).replace(/[\r\n\t]+/g, ' ').trim();
         const addText = (layer, x, y, h, str, rotDeg = 0, style = "VN_ARIAL", z = 0, align = null) => {
-            dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbText\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n40\r\n${h.toFixed(4)}\r\n1\r\n${str}\r\n`;
+            dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbText\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n40\r\n${h.toFixed(4)}\r\n1\r\n${dxfText(str)}\r\n`;
             if (rotDeg !== 0) {
                 dwg += `50\r\n${rotDeg.toFixed(2)}\r\n`;
             }
@@ -36682,6 +37068,8 @@ const appCadTool = {
         }
 
         // === D. CÁC ĐỐI TƯỢNG ĐỒ HỌA THỬA ĐẤT (VÙNG TRỌNG TÂM BẢN ĐỒ) ===
+        // Đỉnh chung giữa các thửa (và đỉnh lặp khép vòng) chỉ vẽ ký hiệu / tên mốc / cao độ MỘT lần (khóa theo mm)
+        const drawnMarks = new Set();
         selectedShapes.forEach((shape, shapeIdx) => {
             const rawPts = shape.vertices || [];
             const pts = rawPts.map((p, i) => this._normalizeVertex(p, i)).filter(p => isFinite(p.x) && isFinite(p.y) && p.x > 1000);
@@ -36702,6 +37090,10 @@ const appCadTool = {
                 pts.forEach((p, idx) => {
                     const cadX = p.y;
                     const cadY = p.x;
+                    const markKey = `${cadX.toFixed(3)},${cadY.toFixed(3)}`;
+                    if (drawnMarks.has(markKey)) return;
+                    drawnMarks.add(markKey);
+                    const hVal = Number(p.h) || 0;
                     const glyph = this.getPointStyleFor(shape, p);
                     const r = mRadius;
                     if (glyph === 'square') {
@@ -36728,14 +37120,20 @@ const appCadTool = {
                         addCircle("DINH_MOC", cadX, cadY, r);
                     } else {
                         addCircle("DINH_MOC", cadX, cadY, mRadius);
-                        addPoint("DINH_MOC", cadX, cadY);
                     }
+                    // POINT tại tâm mốc mang cao độ H (Z) — giữ số liệu độ cao khi mở bằng CAD / Civil 3D
+                    addPoint("DINH_MOC", cadX, cadY, hVal);
 
                     if (meta.showLabels !== false) {
-                        const cleanName = this.toCadAscii(p.name || `D${idx + 1}`);
+                        const cleanName = vnText(p.name || `D${idx + 1}`);
                         const la = this.exportLabelAnchor(shape, p, cadX, cadY, r, 2.0 * S, true);
                         if (la && la.legacy) addText("TEN_MOC", cadX + 1.5 * S, cadY + 1.2 * S, la.h, cleanName);
                         else if (la) addText("TEN_MOC", la.x, la.y, la.h, cleanName, 0, "VN_ARIAL", 0, la);
+                        // Nhãn cao độ (lớp CAO_DO) đặt dưới mốc; nếu tên mốc đang nằm dưới thì đặt lên trên
+                        if (hVal !== 0) {
+                            const below = !(la && !la.legacy && la.base === 'top');
+                            addText("CAO_DO", cadX + r * 0.8, below ? cadY - r - 0.4 * S : cadY + r + 0.4 * S, 1.5 * S, hVal.toFixed(2), 0, "VN_ARIAL", hVal, { align: 'left', base: below ? 'top' : 'bottom' });
+                        }
                     }
                 });
             }
@@ -36745,23 +37143,10 @@ const appCadTool = {
                 stats.edges.forEach((edge, idx) => {
                     const p1 = pts[idx];
                     const p2 = pts[(idx + 1) % n];
-                    const midX = (p1.y + p2.y) / 2;
-                    const midY = (p1.x + p2.x) / 2;
-
-                    const dx = p2.y - p1.y;
-                    const dy = p2.x - p1.x;
-                    const len = Math.hypot(dx, dy);
-                    let angDeg = Math.atan2(dy, dx) * (180.0 / Math.PI);
-                    if (angDeg < 0) angDeg += 360;
-
-                    const offDist = 1.4 * S;
-                    const perpX = (-dy / (len || 1)) * offDist;
-                    const perpY = (dx / (len || 1)) * offDist;
-
-                    let textRot = angDeg;
-                    if (angDeg > 90 && angDeg < 270) textRot = (angDeg + 180) % 360;
-
-                    addText("KICH_THUOC", midX + perpX, midY + perpY, 1.7 * S, `${edge.lengthFormatted}m`, textRot);
+                    if (!p1 || !p2) return;
+                    // Căn giữa cạnh (72=1, 73=1), chữ luôn đọc từ dưới lên / trái sang, nằm phía "trên" của chữ cách cạnh 0.6 mm
+                    const ep = this.dxfEdgeLabelPlacement({ x: p1.y, y: p1.x }, { x: p2.y, y: p2.x }, 0.6 * S);
+                    addText("KICH_THUOC", ep.x, ep.y, 1.7 * S, `${edge.lengthFormatted}m`, ep.rot, "VN_ARIAL", 0, { align: 'center', base: 'bottom' });
                 });
             }
 
@@ -36772,15 +37157,15 @@ const appCadTool = {
                 const cY = center.y;
 
                 const blockSymbol = shape.symbol ? shape.symbol : String(shapeIdx + 1);
-                const cleanSymbol = this.toCadAscii(blockSymbol);
+                const cleanSymbol = vnText(blockSymbol);
                 if (showBlockInfo) {
                     // Chế độ đầy đủ: ký hiệu + tên + diện tích + chu vi
                     let pctStr = '';
                     if (showPercent && baseProjectArea > 0) {
                         pctStr = ` (${((stats.area / baseProjectArea) * 100).toFixed(2)}%)`;
                     }
-                    addText("DIEN_TICH", cX - 8 * S, cY + 3.0 * S, 2.8 * S, `[${cleanSymbol}] ${this.toCadAscii(shape.name || '')}${pctStr}`);
-                    addText("DIEN_TICH", cX - 8 * S, cY, 2.4 * S, `S=${stats.areaFormatted}m2 (${stats.haFormatted}ha)`);
+                    addText("DIEN_TICH", cX - 8 * S, cY + 3.0 * S, 2.8 * S, `[${cleanSymbol}] ${vnText(shape.name || '')}${pctStr}`);
+                    addText("DIEN_TICH", cX - 8 * S, cY, 2.4 * S, `S=${cadArea01(stats.area)}m² (${stats.haFormatted}ha)`);   // 0.1 m² (TT 26/2024)
                     addText("DIEN_TICH", cX - 8 * S, cY - 2.8 * S, 1.8 * S, `P=${stats.perimeterFormatted}m`);
                 } else {
                     // Chế độ mặc định: CHỈ HIỂN THỊ SỐ THỨ TỰ HOẶC KÝ HIỆU KHỐI TẠI TÂM
@@ -36790,7 +37175,7 @@ const appCadTool = {
                 if (!showBlockInfo) {
                     const midIdx = Math.floor(pts.length / 2);
                     const mp = pts[midIdx] || pts[0];
-                    addText("DIEN_TICH", mp.y + 1.5 * S, mp.x + 1.5 * S, 2.6 * S, this.toCadAscii(shape.name));
+                    addText("DIEN_TICH", mp.y + 1.5 * S, mp.x + 1.5 * S, 2.6 * S, vnText(shape.name));
                 }
             }
         });
@@ -36818,7 +37203,7 @@ const appCadTool = {
 
                         addSolid("CAD_MUITEN", x1, y1, px1, py1, px2, py2, x1, y1);
 
-                        const textStr = this.toCadAscii(ann.arrowText || 'Ghi chu');
+                        const textStr = vnText(ann.arrowText || 'Ghi chú');
                         addText("CAD_TEXT", x2 + 1.2 * S, y2 + 0.8 * S, (ann.fontSize || 12) * 0.22 * S, textStr);
                         break;
                     }
@@ -36842,8 +37227,8 @@ const appCadTool = {
                             addLwPolyline("CAD_HINHKHOI", vnPts.map(p => ({ x: p.Y, y: p.X })), true);
 
                             const vnCenter = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
-                            const nameStr = this.toCadAscii(ann.rectName || 'Khoi nha');
-                            const dimStr = ann.widthM + "x" + ann.lengthM + "m (" + ann.rectArea + "m2)";
+                            const nameStr = vnText(ann.rectName || 'Khối nhà');
+                            const dimStr = ann.widthM + "x" + ann.lengthM + "m (" + ann.rectArea + "m²)";
                             addText("CAD_TEXT", vnCenter.Y - 5 * S, vnCenter.X + 1 * S, 2.0 * S, nameStr);
                             addText("CAD_TEXT", vnCenter.Y - 5 * S, vnCenter.X - 2 * S, 1.6 * S, dimStr);
                         }
@@ -36855,7 +37240,7 @@ const appCadTool = {
                         const cX = vn.Y, cY = vn.X;
                         const r = ann.radiusM || 10;
                         addCircle("CAD_HINHKHOI", cX, cY, r);
-                        const nameStr = this.toCadAscii(ann.circleName || 'Vung bao ve');
+                        const nameStr = vnText(ann.circleName || 'Vùng bảo vệ');
                         addText("CAD_TEXT", cX - 6 * S, cY, 1.8 * S, `${nameStr} (R=${r}m)`);
                         break;
                     }
@@ -36874,10 +37259,10 @@ const appCadTool = {
 
                         addLine("CAD_TEMNHAN", cX - stampW / 2, cY + stampH / 2 - 4 * S, cX + stampW / 2, cY + stampH / 2 - 4 * S);
 
-                        const h1 = "To: " + (ann.sheetNo || '01') + " - Thua: " + (ann.parcelNo || '01');
-                        const h2 = "DT: " + this.toCadAscii(ann.area || '--');
-                        const h3 = "Chu: " + this.toCadAscii(ann.owner || '--');
-                        const h4 = "Loai: " + this.toCadAscii(ann.landType || '--');
+                        const h1 = "Tờ: " + vnText(ann.sheetNo || '01') + " - Thửa: " + vnText(ann.parcelNo || '01');
+                        const h2 = "DT: " + vnText(ann.area || '--');
+                        const h3 = "Chủ: " + vnText(ann.owner || '--');
+                        const h4 = "Loại: " + vnText(ann.landType || '--');
 
                         addText("CAD_TEXT", cX - stampW / 2 + 1.2 * S, cY + stampH / 2 - 3.0 * S, 1.8 * S, h1);
                         addText("CAD_TEXT", cX - stampW / 2 + 1.2 * S, cY + stampH / 2 - 6.5 * S, 1.5 * S, h2);
@@ -36914,7 +37299,7 @@ const appCadTool = {
                         while (rot >= 180) rot -= 180;
                         const sgnOff = (g.isRadius ? 1 : (ann.offsetM >= 0 ? 1 : -1));
                         const tx = { x: g.mid.x + g.nx * sgnOff * 0.9 * S, y: g.mid.y + g.ny * sgnOff * 0.9 * S };
-                        addText("KICH_THUOC", tx.y, tx.x, 1.8 * S, this.dimLabelText(ann, g, true), rot);
+                        addText("KICH_THUOC", tx.y, tx.x, 1.8 * S, this.dimLabelText(ann, g, false), rot);
                         break;
                     }
 
@@ -36942,7 +37327,7 @@ const appCadTool = {
                         addArcHead(g.arcStart, g.startTanDeg);
                         addArcHead(g.arcEnd, g.endTanDeg);
 
-                        const txt = this.dimLabelText(ann, g, true);
+                        const txt = this.dimLabelText(ann, g, false);
                         const tw = txt.length * 0.9 * S;
                         addText("KICH_THUOC", g.label.y - tw / 2, g.label.x - 0.6 * S, 1.8 * S, txt);
                         break;
@@ -36951,7 +37336,7 @@ const appCadTool = {
                     case 'text': {
                         const vn = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                         const cX = vn.Y, cY = vn.X;
-                        const txt = this.toCadAscii(ann.text || 'Ghi chu');
+                        const txt = vnText(ann.text || 'Ghi chú');
                         const fSize = (ann.fontSize || 12) * 0.22 * S;
                         addText("CAD_TEXT", cX, cY, fSize, txt);
                         break;
@@ -36977,11 +37362,11 @@ const appCadTool = {
 
         // Tiêu đề bảng tổng hợp
         addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
-        addText("TEXT_CHINH", L.Xpanel0 + colWPanel / 2 - 24 * S, curTableY - 4.2 * S, 2.4 * S, "BANG TONG HOP DIEN TICH");
+        addText("TEXT_CHINH", L.Xpanel0 + colWPanel / 2 - 24 * S, curTableY - 4.2 * S, 2.4 * S, "BẢNG TỔNG HỢP DIỆN TÍCH");
         curTableY -= 6.0 * S;
         addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
 
-        const sumHeaders = ["STT", "Ten thua", "Dien tich(m2)", "Ti le(%)"];
+        const sumHeaders = ["STT", "Tên thửa", "Diện tích (m²)", "Tỉ lệ (%)"];
         let shX = L.Xpanel0;
         sumHeaders.forEach((h, idx) => {
             addText("TEXT_CHINH", shX + 1.2 * S, curTableY - 3.6 * S, 1.7 * S, h);
@@ -37016,8 +37401,8 @@ const appCadTool = {
             const area = s.stats?.area || 0;
             const pctStr = (isPoly && baseProjectArea > 0) ? ((area / baseProjectArea) * 100.0).toFixed(2) + '%' : '--';
 
-            const cleanName = this.toCadAscii(s.name || `Thua ${idx + 1}`);
-            const rowSymbol = s.symbol ? `[${this.toCadAscii(s.symbol)}] ` : '';
+            const cleanName = vnText(s.name || `Thửa ${idx + 1}`);
+            const rowSymbol = s.symbol ? `[${vnText(s.symbol)}] ` : '';
             const fullLabel = rowSymbol + cleanName;
             const nameLines = wrapCadLines(fullLabel, 18);
             const dynamicRowH = (Math.max(1, nameLines.length) * 2.8 + 2.2) * S;
@@ -37028,8 +37413,9 @@ const appCadTool = {
                 addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + 1.2 * S, curTableY - (3.4 + lIdx * 2.8) * S, 1.7 * S, line);
             });
 
-            addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + 1.2 * S, curTableY - 3.4 * S, 1.7 * S, isPoly ? area.toFixed(2) : '--');
-            addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + colWSum[2] + 1.2 * S, curTableY - 3.4 * S, 1.7 * S, pctStr);
+            // Số căn phải sát mép phải ô (72=2)
+            addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + colWSum[2] - 1.0 * S, curTableY - 3.4 * S, 1.7 * S, isPoly ? cadArea01(area) : '--', 0, "VN_ARIAL", 0, { align: 'right' });
+            addText("TEXT_SO_LIEU", L.Xpanel0 + colWSum[0] + colWSum[1] + colWSum[2] + colWSum[3] - 1.0 * S, curTableY - 3.4 * S, 1.7 * S, pctStr, 0, "VN_ARIAL", 0, { align: 'right' });
 
             curTableY -= dynamicRowH;
             addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
@@ -37037,10 +37423,12 @@ const appCadTool = {
 
         // Dòng tổng cộng bảng tổng hợp
         const totalPctVal = (baseProjectArea > 0) ? ((measuredTotalArea / baseProjectArea) * 100.0).toFixed(2) + '%' : '100.00%';
-        const sumTotalRow = ['--', 'TONG CONG', measuredTotalArea.toFixed(2), totalPctVal];
+        const printedDxfTotal = selectedShapes.reduce((t, s) => t + (s.mode === 'polygon' ? Number(cadArea01(s.stats?.area || 0)) : 0), 0);
+        const sumTotalRow = ['--', 'TỔNG CỘNG', cadArea01(printedDxfTotal), totalPctVal];
         let strX = L.Xpanel0;
         sumTotalRow.forEach((val, cIdx) => {
-            addText("TEXT_CHINH", strX + 1.2 * S, curTableY - 3.6 * S, 1.7 * S, val);
+            if (cIdx >= 2) addText("TEXT_CHINH", strX + colWSum[cIdx] - 1.0 * S, curTableY - 3.6 * S, 1.7 * S, val, 0, "VN_ARIAL", 0, { align: 'right' });
+            else addText("TEXT_CHINH", strX + 1.2 * S, curTableY - 3.6 * S, 1.7 * S, val);
             strX += colWSum[cIdx];
         });
 
@@ -37068,14 +37456,15 @@ const appCadTool = {
             colWPanel * 0.16  // Huong (Az)
         ];
         const coordRowH = 4.2 * S;
+        let coordTableWarn = '';
 
         if (tblMode.points && curTableY > L.YtitleTop + 20 * S) {
             addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
-            addText("TEXT_CHINH", L.Xpanel0 + colWPanel / 2 - 24 * S, curTableY - 3.8 * S, 2.2 * S, "BANG TONG HOP CAC DIEM");
+            addText("TEXT_CHINH", L.Xpanel0 + colWPanel / 2 - 24 * S, curTableY - 3.8 * S, 2.2 * S, "BẢNG TỔNG HỢP CÁC ĐIỂM");
             curTableY -= 5.0 * S;
             addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
 
-            const coordHeaders = ["STT", "Diem", "X(Bac)", "Y(Dong)", "Canh", "Az"];
+            const coordHeaders = ["STT", "Điểm", "X (Bắc)", "Y (Đông)", "Cạnh", "Ph.vị"];
             let chX = L.Xpanel0;
             coordHeaders.forEach((h, idx) => {
                 addText("TEXT_CHINH", chX + 1.0 * S, curTableY - 3.2 * S, 1.6 * S, h);
@@ -37086,28 +37475,38 @@ const appCadTool = {
             curTableY -= coordRowH;
             addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
 
+            // Số dòng còn chỗ phía trên khung tên; thiếu chỗ thì dòng cuối ghi "... còn N điểm" và báo người dùng
+            const coordLimitY = L.YtitleTop + 6 * S;
+            const coordRows = [];
             selectedShapes.forEach(shape => {
-                const pts = shape.vertices;
                 const stats = shape.stats || {};
-                pts.forEach((p, pIdx) => {
-                    if (curTableY <= L.YtitleTop + 6 * S) return;
-
-                    const edge = stats.edges ? stats.edges[pIdx] : null;
-                    const edgeStr = edge ? edge.lengthFormatted : '--';
-                    const azStr = (edge && typeof edge.azimuth === 'number') ? `${edge.azimuth.toFixed(1)} deg` : (edge?.azFormatted || '--');
-                    const cleanName = this.toCadAscii(p.name || `D${pIdx + 1}`);
-
-                    const row = [String(pIdx + 1), cleanName, p.x.toFixed(3), p.y.toFixed(3), edgeStr, azStr];
-                    let rx = L.Xpanel0;
-                    row.forEach((v, cIdx) => {
-                        addText("TEXT_SO_LIEU", rx + 1.0 * S, curTableY - 3.0 * S, 1.5 * S, v);
-                        rx += colWCoord[cIdx];
-                    });
-
-                    curTableY -= coordRowH;
-                    addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
-                });
+                (shape.vertices || []).forEach((p, pIdx) => coordRows.push({ p, pIdx, edge: stats.edges ? stats.edges[pIdx] : null }));
             });
+            const coordFit = this.dxfTableRowsFit(curTableY, coordLimitY, coordRowH, coordRows.length);
+            const numCols = [2, 3, 4]; // X, Y, Cạnh: căn phải
+            coordRows.slice(0, coordFit.rows).forEach(({ p, pIdx, edge }) => {
+                const edgeStr = edge ? edge.lengthFormatted : '--';
+                // Phương vị dạng độ-phút-giây (°→%%d khi ghi DXF), không ghi thập phân 0.1°
+                const azStr = (edge && typeof edge.azimuth === 'number') ? this.formatAngleDMS(edge.azimuth, false) : (edge?.azFormatted || '--');
+                const cleanName = vnText(p.name || `D${pIdx + 1}`);
+
+                const row = [String(pIdx + 1), cleanName, Number(p.x).toFixed(3), Number(p.y).toFixed(3), edgeStr, azStr];
+                let rx = L.Xpanel0;
+                row.forEach((v, cIdx) => {
+                    if (numCols.includes(cIdx)) addText("TEXT_SO_LIEU", rx + colWCoord[cIdx] - 0.8 * S, curTableY - 3.0 * S, 1.5 * S, v, 0, "VN_ARIAL", 0, { align: 'right' });
+                    else addText("TEXT_SO_LIEU", rx + 1.0 * S, curTableY - 3.0 * S, 1.5 * S, v);
+                    rx += colWCoord[cIdx];
+                });
+
+                curTableY -= coordRowH;
+                addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
+            });
+            if (coordFit.omitted > 0) {
+                addText("TEXT_SO_LIEU", L.Xpanel0 + 1.0 * S, curTableY - 3.0 * S, 1.5 * S, `... còn ${coordFit.omitted} điểm - xem bảng tọa độ kèm theo`);
+                curTableY -= coordRowH;
+                addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
+                coordTableWarn = `Bảng tọa độ DXF chỉ chứa ${coordFit.rows}/${coordRows.length} điểm (hết chỗ trên khổ giấy) — còn ${coordFit.omitted} điểm, hãy xuất kèm Bảng kê tọa độ hoặc chọn khổ giấy lớn hơn.`;
+            }
 
             const coordBottomY = curTableY;
             let cvLineX = L.Xpanel0;
@@ -37119,7 +37518,7 @@ const appCadTool = {
         }
 
         if (meta.showTitleBlock !== false) {
-            // --- 3. KHUNG TÊN BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 25/2014/TT-BTNMT ---
+            // --- 3. KHUNG TÊN BẢN VẼ CHUẨN TCVN 7285 & THÔNG TƯ 26/2024/TT-BTNMT ---
             const tY0 = L.Yin0;
             const tY_top = L.YtitleTop;
             const tX0 = L.Xpanel0;
@@ -37133,29 +37532,31 @@ const appCadTool = {
             // Chữ dài thì hạ cỡ cho vừa ô (DXF không tự co chữ)
             const fitH = (str, h, width) => Math.min(h, width / Math.max(1, String(str).length * 0.62));
             const tbWidth = tX1 - tX0 - 4.0 * S;
-            if (tbl.org) addText("KHUNG_TEN", tX0 + 2.0 * S, tY_top - 5.8 * S, fitH(tbl.org, 2.4 * S, tbWidth), this.toCadAscii(tbl.org));
+            if (tbl.org) addText("KHUNG_TEN", tX0 + 2.0 * S, tY_top - 5.8 * S, fitH(tbl.org, 2.4 * S, tbWidth), vnText(tbl.org));
 
             const yRow2 = yRow1 - 9.5 * S;
             addLine("KHUNG_TEN", tX0, yRow2, tX1, yRow2);
-            addText("KHUNG_TEN", tX0 + 2.0 * S, yRow1 - 6.2 * S, 2.8 * S, this.toCadAscii(meta.drawingName || 'BAN DO HIEN TRANG VI TRI THUA DAT').toUpperCase());
+            addText("KHUNG_TEN", tX0 + 2.0 * S, yRow1 - 6.2 * S, 2.8 * S, vnText(meta.drawingName || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT').toUpperCase());
 
             const yRow3 = yRow2 - 6.0 * S;
             addLine("KHUNG_TEN", tX0, yRow3, tX1, yRow3);
-            addText("KHUNG_TEN", tX0 + 2.0 * S, yRow2 - 4.2 * S, fitH(tbl.proj, 2.0 * S, tbWidth), this.toCadAscii(tbl.proj));
+            addText("KHUNG_TEN", tX0 + 2.0 * S, yRow2 - 4.2 * S, fitH(tbl.proj, 2.0 * S, tbWidth), vnText(tbl.proj));
 
             const midColX = tX0 + colWPanel * 0.52;
             addLine("KHUNG_TEN", midColX, yRow3, midColX, tY0);
 
-            addText("KHUNG_TEN", tX0 + 1.8 * S, yRow3 - 3.2 * S, 1.6 * S, `He VN2k: ${this.toCadAscii(AppState.provinceName || 'Tinh')} KTT:${AppState.kttDeg}`);
-            addText("KHUNG_TEN", tX0 + 1.8 * S, yRow3 - 6.8 * S, 1.6 * S, `Nguoi do: ${this.toCadAscii(meta.surveyor || '').toUpperCase()}`);
-            if (tbl.infoA) addText("KHUNG_TEN", tX0 + 1.8 * S, yRow3 - 10.2 * S, fitH(tbl.infoA, 1.6 * S, midColX - tX0 - 3.6 * S), this.toCadAscii(tbl.infoA));
+            // Hệ tọa độ đủ độ-phút của kinh tuyến trục và múi chiếu (siêu dữ liệu pháp lý của bản vẽ)
+            const crsStr = this.dxfCrsLabel();
+            addText("KHUNG_TEN", tX0 + 1.8 * S, yRow3 - 3.2 * S, fitH(crsStr, 1.6 * S, midColX - tX0 - 3.6 * S), crsStr);
+            addText("KHUNG_TEN", tX0 + 1.8 * S, yRow3 - 6.8 * S, 1.6 * S, `Người đo: ${vnText(meta.surveyor || '').toUpperCase()}`);
+            if (tbl.infoA) addText("KHUNG_TEN", tX0 + 1.8 * S, yRow3 - 10.2 * S, fitH(tbl.infoA, 1.6 * S, midColX - tX0 - 3.6 * S), vnText(tbl.infoA));
 
-            addText("KHUNG_TEN", midColX + 1.8 * S, yRow3 - 3.2 * S, 1.6 * S, `Ty le: 1:${L.scaleVal}`);
-            if (tbl.infoB) addText("KHUNG_TEN", midColX + 1.8 * S, yRow3 - 6.8 * S, fitH(tbl.infoB, 1.6 * S, tX1 - midColX - 3.6 * S), this.toCadAscii(tbl.infoB));
-            addText("KHUNG_TEN", midColX + 1.8 * S, yRow3 - 10.2 * S, 1.6 * S, `Ngay lap: ${this.toCadAscii(meta.drawingDate)}`);
+            addText("KHUNG_TEN", midColX + 1.8 * S, yRow3 - 3.2 * S, 1.6 * S, `Tỷ lệ: 1:${L.scaleVal}`);
+            if (tbl.infoB) addText("KHUNG_TEN", midColX + 1.8 * S, yRow3 - 6.8 * S, fitH(tbl.infoB, 1.6 * S, tX1 - midColX - 3.6 * S), vnText(tbl.infoB));
+            addText("KHUNG_TEN", midColX + 1.8 * S, yRow3 - 10.2 * S, 1.6 * S, `Ngày lập: ${vnText(meta.drawingDate)}`);
 
         }
-        if (meta.notes) addText("KHUNG_TEN", L.Xin0 + 4.0 * S, L.Yin0 + 2.5 * S, 2.0 * S, this.toCadAscii(`Ghi chu: ${meta.notes}`));
+        if (meta.notes) addText("KHUNG_TEN", L.Xin0 + 4.0 * S, L.Yin0 + 2.5 * S, 2.0 * S, vnText(`Ghi chú: ${meta.notes}`));
 
         dwg += "0\r\nENDSEC\r\n";
 
@@ -37169,10 +37570,61 @@ const appCadTool = {
         // AutoCAD báo "Drawing file is not valid" với tệp đó, và trình duyệt chặn lượt tải thứ hai.
         const baseFilename = `${projName}_BanDo_${meta.paper}_1-${L.scaleVal}`;
         saveBlobFile(dwg, `${baseFilename}.dxf`, 'application/dxf');
-        showToast(`✓ Đã xuất bản vẽ AutoCAD: ${baseFilename}.dxf — AutoCAD / MicroStation mở trực tiếp (cần .dwg thì Save As trong AutoCAD)`);
+        // Cảnh báo bảng tọa độ thiếu dòng phải nằm trong thông báo cuối (thông báo sau thay thế thông báo trước)
+        if (coordTableWarn) showToast(`⚠️ Đã xuất ${baseFilename}.dxf — ${coordTableWarn}`, true);
+        else showToast(`✓ Đã xuất bản vẽ AutoCAD: ${baseFilename}.dxf — AutoCAD / MicroStation mở trực tiếp (cần .dwg thì Save As trong AutoCAD)`);
     },
 
     exportDxf(opts) { return this.exportDwg(opts); },
+
+    // Bề rộng nét lớp DXF (mã 370, 1/100 mm): ranh thửa / khung trong / diện tích thửa 0.50; khung tên, bảng 0.25; lưới 0.13; còn lại 0.18
+    dxfLayerLineweight(name) {
+        const n = String(name || '');
+        if (['RANH_THUA', 'KHUNG_TRONG', 'DIEN_TICH_THUA'].includes(n)) return 50;
+        if (['KHUNG_TEN', 'BANG_BIEU'].includes(n)) return 25;
+        if (n === 'LUOI_TOADO') return 13;
+        return 18;
+    },
+
+    // Dòng hệ tọa độ trong khung tên DXF: "Hệ VN-2000: <tỉnh> KTT 105°45' múi 3°" (° ghi thành %%d khi xuất)
+    dxfCrsLabel() {
+        const mui = Number(AppState.muiVal) === 6 ? 6 : 3;
+        let ktt = Number(AppState.kttVal);
+        if (!isFinite(ktt)) ktt = (Number(AppState.kttDeg) || 0) + (Number(AppState.kttMin) || 0) / 60;
+        // Múi 6°: dùng kinh tuyến giữa thực sự áp dụng khi tính chuyển (nếu ứng dụng có hàm dùng chung)
+        if (mui === 6 && typeof effectiveCentralMeridian === 'function') {
+            const eff = Number(effectiveCentralMeridian(ktt, 6));
+            if (isFinite(eff)) ktt = eff;
+        }
+        const totalMin = Math.round(ktt * 60);
+        const deg = Math.floor(totalMin / 60), min = totalMin % 60;
+        const prov = String(AppState.provinceName || 'Tỉnh').replace(/[\r\n\t]+/g, ' ').trim();
+        return `Hệ VN-2000: ${prov} KTT ${deg}°${String(min).padStart(2, '0')}' múi ${mui}°`;
+    },
+
+    // Vị trí nhãn chiều dài cạnh (trục DXF: x = Đông, y = Bắc): trung điểm + lệch vuông góc về phía "trên" của chữ;
+    // góc chữ lật 180° khi hướng cạnh ∈ (90°, 270°] để chữ luôn đọc từ trái sang / dưới lên. Dung sai 5° quanh phương
+    // thẳng đứng (như "plan readable" của Civil 3D): cạnh 90.2° hay 270.2° đều ghi ~90° (đọc từ dưới lên), không ra 270.2°.
+    dxfEdgeLabelPlacement(a, b, off) {
+        const dx = b.x - a.x, dy = b.y - a.y;
+        let ang = Math.atan2(dy, dx) * 180 / Math.PI;
+        if (ang < 0) ang += 360;
+        let rot = ang;
+        if (ang > 95 && ang <= 275) rot = (ang + 180) % 360;
+        rot = Math.round(rot * 100) / 100 % 360;
+        const rad = rot * Math.PI / 180;
+        const ux = -Math.sin(rad), uy = Math.cos(rad);   // vectơ "lên" của chữ
+        return { x: (a.x + b.x) / 2 + ux * off, y: (a.y + b.y) / 2 + uy * off, rot };
+    },
+
+    // Số dòng bảng còn chỗ từ topY xuống tới limitY (mỗi dòng rowH); thiếu chỗ thì chừa 1 dòng "... còn N điểm"
+    dxfTableRowsFit(topY, limitY, rowH, total) {
+        let cap = 0;
+        for (let y = topY; y > limitY && cap <= total; y -= rowH) cap++;
+        if (total <= cap) return { rows: total, omitted: 0 };
+        const rows = Math.max(0, cap - 1);
+        return { rows, omitted: total - rows };
+    },
 
     // === 3. XUẤT BẢN VẼ PDF CHUẨN IN ẤN ĐỘ PHÂN GIẢI CAO (A3/A4 CHUẨN TỶ LỆ) ===
     // Bộ kết xuất bản vẽ khổ giấy DÙNG CHUNG cho mọi định dạng hình (PDF / PNG / ảnh nén WebP-JPEG / SVG):
@@ -37201,6 +37653,10 @@ const appCadTool = {
         const fmtLabel = { pdf: 'PDF', png: 'PNG', image: 'ảnh', svg: 'SVG' }[target] || 'PDF';
 
         if (!opts.basemap && target !== 'preview') showToast(`⏳ Đang kết xuất bản vẽ ${fmtLabel} khổ ${meta.paper} tỷ lệ 1:${L.scaleVal}...`);
+        // Ranh vượt khung bản đồ ở tỷ lệ đã chọn: phần ngoài khung bị cắt (không tràn lề, bảng, khung tên) — báo rõ để đổi tỷ lệ/khổ giấy
+        if (!L.fits && !opts.basemap && target !== 'preview') {
+            showToast(`⚠️ Ranh đất vượt khung bản đồ khổ ${L.paperLabel || meta.paper} ở tỷ lệ 1:${L.scaleVal}: phần ngoài khung sẽ bị cắt. Khuyến nghị 1:${L.autoSuggestedScale} hoặc khổ giấy lớn hơn.`, true);
+        }
 
         // Độ phân giải thích ứng theo kích thước khổ giấy (tránh tràn RAM Canvas trên web/mobile)
         // A0 (1189mm): 3.5 px/mm (~4161x2943 px ~ 12MP)
@@ -37253,9 +37709,11 @@ const appCadTool = {
 
         // Tọa độ CAD -> Canvas (Gốc CAD Y hướng lên, Canvas Y hướng xuống)
         const pxPerMeter = pxPerMm / S;
-        const toCvX = (cadX) => Math.round((cadX - L.X0) * pxPerMeter);
-        const toCvY = (cadY) => Math.round(H_px - (cadY - L.Y0) * pxPerMeter);
-        const toCvDist = (cadDist) => Math.round(cadDist * pxPerMeter);
+        // SVG là vector: giữ 2 số lẻ (0.0025 mm ở 4 px/mm) thay vì làm tròn số nguyên (lưới 0.25 mm = 0.5 m ở 1:2000)
+        const cvRound = (target === 'svg') ? (v => Math.round(v * 100) / 100) : Math.round;
+        const toCvX = (cadX) => cvRound((cadX - L.X0) * pxPerMeter);
+        const toCvY = (cadY) => cvRound(H_px - (cadY - L.Y0) * pxPerMeter);
+        const toCvDist = (cadDist) => cvRound(cadDist * pxPerMeter);
 
         // 1. Nền giấy trắng
         ctx.fillStyle = '#ffffff';
@@ -37392,7 +37850,12 @@ const appCadTool = {
             }
         }
 
-        // 7. Vẽ các thửa đất (Parcel)
+        // 7. Vẽ các thửa đất (Parcel) — cắt (clip) theo khung bản đồ trong: nét, nhãn, chú thích không tràn qua lề,
+        // nhãn lưới, cột bảng và khung tên (SVG: svgcanvas ghi thành <clipPath>). Khôi phục trước bước 8.
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(inX0, inY0, panelLineX - inX0, inH);
+        ctx.clip();
         selectedShapes.forEach((shape, shapeIdx) => {
             const rawPts = shape.vertices || [];
             const pts = rawPts.map((p, i) => this._normalizeVertex(p, i)).filter(p => isFinite(p.x) && isFinite(p.y) && p.x > 1000);
@@ -37467,7 +37930,7 @@ const appCadTool = {
                 const cX = cvCenter.x;
                 const cY = cvCenter.y;
 
-                const blockSymbol = shape.symbol ? shape.symbol : String(shapeIdx + 1);
+                const blockSymbol = cadParcelNumber(shape, shapeIdx);   // số thửa (ký hiệu khối hoặc số trong tên), không phải số thứ tự
                 if (showBlockInfo) {
                     ctx.font = `bold ${Math.round(3.2 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#0369a1';
@@ -37475,7 +37938,7 @@ const appCadTool = {
                     ctx.fillText(`[${blockSymbol}] ${shape.name}`, cX, cY - Math.round(3 * pxPerMm));
                     ctx.font = `bold ${Math.round(2.6 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#047857';
-                    ctx.fillText(`S = ${stats.areaFormatted} m² (${stats.haFormatted} ha)`, cX, cY + Math.round(1.5 * pxPerMm));
+                    ctx.fillText(`S = ${cadArea01(stats.area)} m² (${stats.haFormatted} ha)`, cX, cY + Math.round(1.5 * pxPerMm));
                     ctx.font = `${Math.round(2.0 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#475569';
                     ctx.fillText(`Chu vi P = ${stats.perimeterFormatted} m`, cX, cY + Math.round(5.5 * pxPerMm));
@@ -37747,6 +38210,8 @@ const appCadTool = {
             });
         }
 
+        ctx.restore();   // hết vùng cắt khung bản đồ (mở ở bước 7)
+
         // 8. Bảng Kê Bên Phải & Khung Tên TCVN
         const pX = toCvX(L.Xpanel0);
         const pW = toCvDist(L.W_panel);
@@ -37854,7 +38319,7 @@ const appCadTool = {
                 ctx.fillText(l, pX + colW_px[0] + Math.round(1.5 * pxPerMm), baselineY + lIdx * lineH_px);
             });
 
-            ctx.fillText(isPoly ? area.toFixed(2) : '--', pX + colW_px[0] + colW_px[1] + Math.round(1.5 * pxPerMm), baselineY);
+            ctx.fillText(isPoly ? cadArea01(area) : '--', pX + colW_px[0] + colW_px[1] + Math.round(1.5 * pxPerMm), baselineY);   // 0.1 m² (TT 26/2024)
             ctx.fillText(pctStr, pX + colW_px[0] + colW_px[1] + colW_px[2] + Math.round(1.5 * pxPerMm), baselineY);
 
             // Vẽ vạch kẻ dọc phân chia các cột theo chiều cao thực tế của hàng
@@ -37878,7 +38343,9 @@ const appCadTool = {
         ctx.strokeRect(pX, curY, pW, sumRowH_px);
         ctx.fillStyle = '#0f172a';
         ctx.font = `bold ${Math.round(1.9 * pxPerMm)}px Arial`;
-        const totRow = ['--', 'TỔNG CỘNG', measuredTotalArea.toFixed(2), totalPctVal];
+        // Tổng = cộng các diện tích đã làm tròn 0.1 m² in trong bảng (cột cộng khớp từng dòng)
+        const printedTotalArea = selectedShapes.reduce((t, s) => t + (s.mode === 'polygon' ? Number(cadArea01(s.stats?.area || 0)) : 0), 0);
+        const totRow = ['--', 'TỔNG CỘNG', cadArea01(printedTotalArea), totalPctVal];
         let tx = pX;
         totRow.forEach((v, cIdx) => {
             ctx.fillText(v, tx + Math.round(1.5 * pxPerMm), curY + Math.round(3.6 * pxPerMm));
@@ -37945,45 +38412,48 @@ const appCadTool = {
             ctx.strokeRect(pX, tBoxY_px, pW, tBoxH_px);
 
             // Hàng 1: Đơn vị đo vẽ
-            const h1 = Math.round(9.5 * pxPerMm);
+            const h1 = Math.round(8.0 * pxPerMm);
             ctx.strokeRect(pX, tBoxY_px, pW, h1);
             ctx.fillStyle = '#0f172a';
             ctx.font = `bold ${Math.round(2.8 * pxPerMm)}px Arial`;
             const tbl = titleBlockLines(meta);
             const tbMaxW = pW - Math.round(6 * pxPerMm);
-            fillTextFit(ctx, tbl.org, pX + Math.round(3 * pxPerMm), tBoxY_px + Math.round(6 * pxPerMm), tbMaxW);
+            fillTextFit(ctx, tbl.org, pX + Math.round(3 * pxPerMm), tBoxY_px + Math.round(5.4 * pxPerMm), tbMaxW);
 
             // Hàng 2: Tên bản vẽ
-            const h2 = Math.round(10.5 * pxPerMm);
+            const h2 = Math.round(9.0 * pxPerMm);
             ctx.strokeRect(pX, tBoxY_px + h1, pW, h2);
             ctx.fillStyle = '#0369a1';
             ctx.font = `bold ${Math.round(3.4 * pxPerMm)}px Arial`;
-            fillTextFit(ctx, (meta.drawingName || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT').toUpperCase(), pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + Math.round(7 * pxPerMm), tbMaxW);
+            fillTextFit(ctx, (meta.drawingName || 'BẢN ĐỒ HIỆN TRẠNG VỊ TRÍ THỬA ĐẤT').toUpperCase(), pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + Math.round(6.2 * pxPerMm), tbMaxW);
 
             // Hàng 3: Dự án
-            const h3 = Math.round(7.0 * pxPerMm);
+            const h3 = Math.round(6.0 * pxPerMm);
             ctx.strokeRect(pX, tBoxY_px + h1 + h2, pW, h3);
             ctx.fillStyle = '#1e293b';
             ctx.font = `${Math.round(2.3 * pxPerMm)}px Arial`;
-            fillTextFit(ctx, tbl.proj, pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + h2 + Math.round(5 * pxPerMm), tbMaxW);
+            fillTextFit(ctx, tbl.proj, pX + Math.round(3 * pxPerMm), tBoxY_px + h1 + h2 + Math.round(4.3 * pxPerMm), tbMaxW);
 
-            // Hàng 4: 2 Cột chi tiết
+            // Hàng 4: dòng hệ tọa độ đủ KTT, múi, k0 (trải hết bề rộng, không nén chữ) rồi 2 cột chi tiết
             const h4 = tBoxH_px - h1 - h2 - h3;
+            const startY4 = tBoxY_px + h1 + h2 + h3;
+            const crsH = Math.round(4.4 * pxPerMm);
             const midW = Math.round(pW * 0.55);
-            ctx.strokeRect(pX, tBoxY_px + h1 + h2 + h3, midW, h4);
-            ctx.strokeRect(pX + midW, tBoxY_px + h1 + h2 + h3, pW - midW, h4);
+            ctx.strokeRect(pX, startY4, pW, crsH);
+            ctx.strokeRect(pX, startY4 + crsH, midW, h4 - crsH);
+            ctx.strokeRect(pX + midW, startY4 + crsH, pW - midW, h4 - crsH);
 
             ctx.font = `${Math.round(1.9 * pxPerMm)}px Arial`;
             ctx.fillStyle = '#334155';
-            const startY4 = tBoxY_px + h1 + h2 + h3;
-            const colAW = midW - Math.round(4 * pxPerMm);
-            fillTextFit(ctx, `Hệ VN-2000 (${AppState.provinceName || 'Tỉnh'}) - KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`, pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.0 * pxPerMm), colAW);
-            fillTextFit(ctx, `Người đo: ${(meta.surveyor || '').toUpperCase()}`, pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(6.2 * pxPerMm), colAW);
-            fillTextFit(ctx, tbl.infoA, pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(9.4 * pxPerMm), midW - Math.round(4 * pxPerMm));
+            fillTextFit(ctx, printCrsLabel(), pX + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.2 * pxPerMm), pW - Math.round(5 * pxPerMm));
+            const colAW = midW - Math.round(4 * pxPerMm), colBW = pW - midW - Math.round(4 * pxPerMm);
+            const rowY = (i) => startY4 + crsH + Math.round((3.0 + i * 3.0) * pxPerMm);
+            fillTextFit(ctx, `Người đo: ${(meta.surveyor || '').toUpperCase()}`, pX + Math.round(2.5 * pxPerMm), rowY(0), colAW);
+            fillTextFit(ctx, tbl.infoA, pX + Math.round(2.5 * pxPerMm), rowY(1), colAW);
 
-            ctx.fillText(`Tỷ lệ: 1:${L.scaleVal}`, pX + midW + Math.round(2.5 * pxPerMm), startY4 + Math.round(3.0 * pxPerMm));
-            fillTextFit(ctx, tbl.infoB, pX + midW + Math.round(2.5 * pxPerMm), startY4 + Math.round(6.2 * pxPerMm), pW - midW - Math.round(4 * pxPerMm));
-            ctx.fillText(`Ngày lập: ${meta.drawingDate}`, pX + midW + Math.round(2.5 * pxPerMm), startY4 + Math.round(9.4 * pxPerMm));
+            ctx.fillText(`Tỷ lệ: 1:${L.scaleVal}`, pX + midW + Math.round(2.5 * pxPerMm), rowY(0));
+            fillTextFit(ctx, `Ngày lập: ${fmtDateVN(meta.drawingDate)}`, pX + midW + Math.round(2.5 * pxPerMm), rowY(1), colBW);
+            fillTextFit(ctx, tbl.infoB, pX + midW + Math.round(2.5 * pxPerMm), rowY(2), colBW);
 
         }
 
@@ -38139,6 +38609,24 @@ const appCadTool = {
     // === XUẤT DGN V7 THẬT (MicroStation J / SE, Famis) — một tệp .dgn ===
     // Lớp: 10 ranh thửa, 13 số hiệu thửa, 14 diện tích, 20 tuyến, 30 điểm rời, 31 tên điểm rời, 32 tên đỉnh.
     // Tọa độ: X của DGN = Y VN-2000 (Đông), Y của DGN = X VN-2000 (Bắc); đơn vị m, chính xác tới mm.
+    // Level DGN (V7: 1–63) theo lớp MiniCAD — quy ước của ứng dụng: [vùng, tuyến]. Lớp ranh thửa (và lớp lạ) giữ 10/20 như cũ;
+    // 13/14 (ký hiệu, diện tích thửa) và 30–32 (điểm, tên điểm, tên đỉnh) đã dùng cho chữ nên không cấp cho lớp.
+    dgnLayerLevels: {
+        RANH_THUA: [10, 20], NHA_CONGTRINH: [11, 21], TIM_DUONG: [12, 22], QUY_HOACH: [15, 25],
+        DIA_VAT: [16, 26], GHI_CHU: [17, 27], MOC_TOADO: [18, 28]
+    },
+
+    dgnLevelForShape(shape, isPoly) {
+        const id = this.sanitizeLayerId(this.getShapeLayerId(shape));
+        const fixed = this.dgnLayerLevels[id];
+        if (fixed) return isPoly ? fixed[0] : fixed[1];
+        // Lớp người dùng tự tạo trong Layer Manager: level 41, 42… theo thứ tự lớp (tối đa 63), vùng và tuyến chung level
+        const custom = (this.layersTable || []).map(l => this.sanitizeLayerId(l.id)).filter(lid => !this.dgnLayerLevels[lid]);
+        const k = custom.indexOf(id);
+        if (k >= 0 && 41 + k <= 63) return 41 + k;
+        return isPoly ? 10 : 20;
+    },
+
     exportDgn(opts = {}) {
         if (typeof GisIO === 'undefined' || typeof GisIO.writeDgn !== 'function') {
             showToast('❌ Chưa nạp động cơ GIS (src/core/gis_io.js)!', true);
@@ -38152,6 +38640,7 @@ const appCadTool = {
         const textH = Math.max(0.2, 2.0 * scaleVal / 1000);      // chữ 2 mm trên giấy
         const items = [];
         const named = new Set();
+        const usedLevels = {};
         const E = v => Number(v.y), N = v => Number(v.x);         // y VN-2000 = Đông, x = Bắc
         shapes.forEach((sh, idx) => {
             const color = this._dgnColorIndex(sh.color);
@@ -38164,7 +38653,11 @@ const appCadTool = {
                 return;
             }
             const isPoly = sh.mode === 'polygon' && pts.length >= 3;
-            items.push({ kind: isPoly ? 'shape' : 'line', level: isPoly ? 10 : 20, color, weight: isPoly ? 2 : 1, pts });
+            const level = this.dgnLevelForShape(sh, isPoly);
+            const lid = this.sanitizeLayerId(this.getShapeLayerId(sh));
+            usedLevels[lid] = usedLevels[lid] || [];
+            if (!usedLevels[lid].includes(level)) usedLevels[lid].push(level);
+            items.push({ kind: isPoly ? 'shape' : 'line', level, color, weight: isPoly ? 2 : 1, pts });
             sh.vertices.forEach(v => {
                 const key = `${E(v).toFixed(3)},${N(v).toFixed(3)}`;
                 if (!v.name || named.has(key)) return;
@@ -38186,7 +38679,8 @@ const appCadTool = {
         }
         const base = String(opts.fileBase || this._cadBaseName()).replace(/[\r\n\\/:*?"<>|]+/g, ' ').trim() || 'MiniCAD';
         saveBlobFile(new Blob([bytes], { type: 'application/octet-stream' }), `${base}.dgn`);
-        showToast(`✓ Đã xuất ${base}.dgn (DGN V7, đơn vị m) — mở bằng MicroStation / Famis rồi "Fit View" để xem toàn bộ`);
+        const lvTxt = Object.keys(usedLevels).map(k => `${k}→${usedLevels[k].join('/')}`).join(', ');
+        showToast(`✓ Đã xuất ${base}.dgn (DGN V7, đơn vị m)${lvTxt ? ` — level theo lớp: ${lvTxt}` : ''} — mở bằng MicroStation / Famis rồi "Fit View" để xem toàn bộ`);
     },
 
     // === XUẤT SỐ LIỆU FAMIS (.dat) — một tệp: STT, Tên, Y (Đông), X (Bắc), H, Mã ===
@@ -38204,58 +38698,20 @@ const appCadTool = {
         showToast(`✓ Đã xuất số liệu Famis: ${base}_Famis.dat (${i - 1} điểm)`);
     },
 
+    // KML Google Earth: đúng kiểu hình học từng khối (ranh → Polygon khép vòng, tuyến → LineString, điểm rời → Point),
+    // mọi chữ được thoát ký tự XML (tên có "&" hoặc "<" không làm vỡ tệp); không dùng <extrude> (vô nghĩa khi clampToGround).
     exportKml() {
-        const allShapes = this._getAllExportShapes();
-        const selectedShapes = allShapes.filter(s => s.selected !== false);
-        if (selectedShapes.length === 0) {
-            showToast("⚠️ Vui lòng chọn ít nhất 1 khối để xuất Google Earth KML!", true);
-            return;
-        }
-
-        const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "MiniCAD";
-        let kml = `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2">
-  <Document>
-    <name>${projName} - Bản Đồ Ranh Thửa VN2000</name>
-    <Style id="polyStyle">
-      <LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle>
-      <PolyStyle><color>4d00aaff</color></PolyStyle>
-    </Style>`;
-
-        selectedShapes.forEach((s, idx) => {
-            const coordsKml = (s.vertices || []).map(v => `${(v.lng || 0).toFixed(7)},${(v.lat || 0).toFixed(7)},0`).join(' ');
-            const first = (s.vertices && s.vertices[0]) ? `${(s.vertices[0].lng || 0).toFixed(7)},${(s.vertices[0].lat || 0).toFixed(7)},0` : '';
-            kml += `
-    <Placemark>
-      <name>${s.name || ('Khối ' + (idx + 1))}</name>
-      <description><![CDATA[Diện tích: ${(s.stats?.area || 0).toFixed(2)} m²<br>Chu vi: ${(s.stats?.perimeter || 0).toFixed(2)} m]]></description>
-      <styleUrl>#polyStyle</styleUrl>
-      <Polygon>
-        <extrude>1</extrude>
-        <altitudeMode>clampToGround</altitudeMode>
-        <outerBoundaryIs>
-          <LinearRing>
-            <coordinates>${coordsKml} ${first}</coordinates>
-          </LinearRing>
-        </outerBoundaryIs>
-      </Polygon>
-    </Placemark>`;
-        });
-
-        kml += `
-  </Document>
-</kml>`;
-
-        const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${projName}_GoogleEarth.kml`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast("✓ Đã xuất tệp Google Earth 3D (.kml)");
+        const selectedShapes = this._selectedExportShapes('Google Earth KML');
+        if (!selectedShapes) return;
+        if (typeof GisIO === 'undefined' || !GisIO.toKmlText) return showToast('❌ Chưa nạp động cơ GIS (src/core/gis_io.js)!', true);
+        const projName = this._cadBaseName();
+        const feats = appGis.featuresFromShapes(selectedShapes).map(f => Object.assign({}, f, {
+            description: f.kind === 'polygon'
+                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
+                : (f.kind === 'line' ? `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m` : (f.note || (f.properties || {}).block || ''))
+        }));
+        this._downloadText(GisIO.toKmlText(feats, { name: `${projName} - Bản đồ ranh thửa VN-2000` }), `${projName}_GoogleEarth.kml`, 'application/vnd.google-earth.kml+xml;charset=utf-8');
+        showToast(`✓ Đã xuất tệp Google Earth (.kml): ${feats.length} đối tượng`);
     },
 
     // Khối đang được chọn để xuất (các exporter vector GIS dùng chung bộ lọc này)
@@ -40860,7 +41316,7 @@ const appI18n = {
             'settings.tab.ktt': '⚙️ CM & Zone',
             'settings.tab.datetime': '⏰ Date & Time',
             'settings.tab.rtk': '🛰️ RTK Bluetooth',
-            'settings.tab.resection': '📐 GPS Resection',
+            'settings.tab.resection': '📐 Distance Intersection',
             'settings.tab.optimizer': '⚡ PixOptimizer',
 
             // Settings Welcome Hub
@@ -40876,7 +41332,7 @@ const appI18n = {
             'settings.card.datetime.sub': 'System clock • ICT timezone • Manual adjustment',
             'settings.card.rtk.title': '5. RTK Bluetooth',
             'settings.card.rtk.sub': 'External GNSS rover • Centimeter precision',
-            'settings.card.resection.title': '6. GPS Resection',
+            'settings.card.resection.title': '6. Distance Intersection',
             'settings.card.resection.sub': 'Position backup from 2 benchmarks under canopies',
             'settings.card.optimizer.title': '7. PixOptimizer',
             'settings.card.optimizer.sub': 'WebP MiniCAD compression • Offline map tile cache',
@@ -40961,8 +41417,8 @@ const appI18n = {
             'settings.resection.side_label': 'Station Side relative to A ➔ B:',
             'settings.resection.side_right': '👉 Right Side',
             'settings.resection.side_left': '👈 Left Side',
-            'settings.resection.btn_calc': '⚡ COMPUTE RESECTION',
-            'settings.resection.res_title': '🎯 RESECTION COMPUTED POSITION:',
+            'settings.resection.btn_calc': '⚡ COMPUTE INTERSECTION',
+            'settings.resection.res_title': '🎯 INTERSECTION COMPUTED POSITION:',
             'settings.resection.btn_apply': '📍 Apply as GPS',
             'settings.resection.btn_save': '💾 Save to Book',
             'settings.resection.btn_map': '🗺️ View on Map',
@@ -41200,7 +41656,7 @@ const appI18n = {
         "KTT & Múi Chiếu": "CM & Projection Zone",
         "Ngày & Giờ Hệ Thống": "System Date & Time",
         "Định Vị RTK Bluetooth": "Bluetooth RTK GNSS",
-        "Giao Hội GPS Trắc Địa": "Geodetic GPS Resection",
+        "Giao Hội GPS Trắc Địa": "Distance Intersection (Trilateration)",
         "Tối Ưu PixOptimizer": "PixOptimizer Engine",
         "WebP (Khuyên dùng - Nén tối ưu)": "WebP (Recommended - Optimal Compression)",
         "🗺️ 2. TỐI ƯU & NÂNG CAO ẢNH BẢN ĐỒ VỆ TINH:": "🗺️ 2. SATELLITE MAP TILE ENHANCEMENT:",
@@ -41236,7 +41692,7 @@ const appI18n = {
         "BƯỚC 2: TỈ LỆ BẢN ĐỒ & KHỔ GIẤY (ÁP DỤNG KHI XUẤT CAD / PDF / PNG)": "STEP 2: MAP SCALE & PAPER SIZE (FOR CAD / PDF / PNG)",
         "Tỷ lệ Tự động": "Auto Scale",
         "Tỉ lệ xuất bản đồ:": "Map Export Scale:",
-        "⚡ Tự động tối ưu (To, rõ &amp; đẹp nhất)": "⚡ Auto-optimize (Largest & clearest fit)",
+        "⚡ Tự động (dãy tỷ lệ địa chính 1:200 – 1:10.000)": "⚡ Auto (cadastral scale series 1:200 – 1:10,000)",
         "1:500 (1mm = 0.5m - Hoàn công, Đô thị)": "1:500 (1mm = 0.5m - As-built, Urban)",
         "1:1.000 (1mm = 1.0m - Địa chính chuẩn)": "1:1,000 (1mm = 1.0m - Cadastral Standard)",
         "1:2.000 (1mm = 2.0m - Tuyến, Quy hoạch)": "1:2,000 (1mm = 2.0m - Alignment, Master Plan)",
@@ -41288,7 +41744,7 @@ const appI18n = {
         "⚡ Xuất Nén Ngay": "⚡ Quick Compressed Export",
         "📋 Bảng Kê Chi Tiết": "📋 Detailed Schedule",
         "🚀 XUẤT BẢN VẼ AUTOCAD (.DXF)": "🚀 EXPORT AUTOCAD (.DXF)",
-        "📑 Quản Lý Lớp (Layer) Chuẩn TT 25/2014/TT-BTNMT": "📑 Layer Management per TT 25/2014/TT-BTNMT",
+        "📑 Quản Lý Lớp (Layer) Chuẩn TT 26/2024/TT-BTNMT": "📑 Layer Management per Circular 26/2024/TT-BTNMT",
         "Phân cấp layer kỹ thuật theo quy định bản đồ địa chính của Bộ TN&MT. Hỗ trợ bật/tắt hiển thị, khóa chống sửa nhầm và chọn lớp vẽ hiện hành.": "Engineering layers per BTNMT Cadastral Mapping Regulations. Supports visibility toggle, freeze/lock and active drawing layer selection.",
         "Mã Lớp": "Layer Code",
         "Tên Ý Nghĩa": "Description",
@@ -41434,9 +41890,9 @@ const appI18n = {
         "Biên tập: Chọn [V], Tách thửa [SPLIT], Hợp thửa [MERGE], Xén [TR], Kéo dài [EX], Offset [O], Xoay [RO], Xóa [Del]": "Modify tools: Select [V], Split [SPLIT], Merge [MERGE], Trim [TR], Extend [EX], Offset [O], Rotate [RO], Delete [Del]",
         "Ghi chú kỹ thuật: Mũi tên CAD [DIM], Tem khung tên, Chữ [T], Bảng kê [E]": "Annotations: CAD Dimension [DIM], Title Stamp, Text [T], Schedule [E]",
         "Trợ vẽ & Bắt điểm: OSNAP nam châm [F3], Dóng mở rộng, Khóa vuông góc ORTHO [F8], Bắt line [B], Thước DYN": "Drawing aids: OSNAP [F3], Extension tracking, ORTHO 90° [F8], Edge snap [B], Dynamic DYN",
-        "Quản lý Lớp (Layer) chuẩn Thông tư 25/2014/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc": "Layer Management per Circular 25/2014/TT-BTNMT: On/Off, Lock/Unlock, Colors",
+        "Quản lý Lớp (Layer) chuẩn Thông tư 26/2024/TT-BTNMT: Bật/Tắt, Khóa/Mở, Màu sắc": "Layer Management per Circular 26/2024/TT-BTNMT: On/Off, Lock/Unlock, Colors",
         "Quản lý dự án: Dự án mới, Nạp mốc, Quản lý khối, Nhập/Xuất DWG, PDF, Excel": "Project Management: New project, Load points, Parcels, Import/Export DWG, PDF, Excel",
-        "Lớp vẽ hiện hành (Chuẩn TT 25/2014/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp": "Current Drawing Layer (TT 25/2014/TT-BTNMT) - Click to switch or manage",
+        "Lớp vẽ hiện hành (Chuẩn TT 26/2024/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp": "Current Drawing Layer (Circular 26/2024/TT-BTNMT) - Click to switch or manage",
         "Vẽ khối công trình / Nhà ở (Phím tắt: REC)": "Draw building block / house structure (Shortcut: REC)",
         "Vẽ vùng đệm / Bán kính bảo vệ (Phím tắt: C)": "Draw buffer zone / protection radius (Shortcut: C)",
         "Nối đỉnh cuối về đỉnh đầu để khép góc (Phím tắt: CL)": "Connect last vertex to first to close loop (Shortcut: CL)",
@@ -42103,7 +42559,7 @@ const appI18n = {
         "📥 Xuất CSV / Excel": "📥 export CSV / Excel",
         "📐 Bản vẽ AutoCAD (.dxf)": "📐 AutoCAD Drawing (.dxf)",
         "🌍 Xuất Google Earth (.KML)": "🌍 export Google Earth (.KML)",
-        "📏 Cự ly & phương vị (A ➔ B)": "📏 Distance & bearing (A ➔ B)",
+        "📏 Cự ly & góc định hướng (A ➔ B)": "📏 Distance & grid bearing (A ➔ B)",
         "Chọn Mốc A (hoặc nhập X, Y):": "select point A (or import X, Y):",
         "-- Chọn mốc từ sổ đo --": "-- select point tu Field Book --",
         "Chọn Mốc B (hoặc nhập X, Y):": "select point B (or import X, Y):",
@@ -42242,8 +42698,8 @@ const appI18n = {
         "⚖️ Căn Cứ Pháp Lý Hệ Tọa Độ Quốc Gia": "⚖️ Legal Basis of National Coordinate System",
         "Quyết định số 05/2007/QĐ-BTNMT:": "decision so 05/2007/QD-BTNMT:",
         "Ngày 27/02/2007 của Bộ trưởng Bộ Tài nguyên và Môi trường về việc ban hành sử dụng hệ quy chiếu và hệ tọa độ quốc gia VN-2000.": "February 27, 2007 Decision by MONRE Minister on the promulgation and use of the VN-2000 national coordinate reference system.",
-        "Thông tư số 25/2014/TT-BTNMT:": "Thong tu so 25/2014/TT-BTNMT:",
-        "Ngày 19/05/2014 của Bộ Tài nguyên và Môi trường quy định về bản đồ địa chính.": "Circular dated May 19, 2014 by MONRE regulating cadastral mapping.",
+        "Thông tư số 26/2024/TT-BTNMT:": "Circular No. 26/2024/TT-BTNMT:",
+        "Ngày 26/11/2024 của Bộ Tài nguyên và Môi trường quy định kỹ thuật về đo đạc lập bản đồ địa chính (hiệu lực từ 15/01/2025, thay Thông tư 25/2014/TT-BTNMT).": "Dated November 26, 2024 by MONRE: technical regulation on cadastral surveying and mapping (effective January 15, 2025, replacing Circular 25/2014/TT-BTNMT).",
         "Quy định kinh tuyến trục:": "regulation central meridian:",
         "Ban hành bảng kinh tuyến trục cho 63 tỉnh/thành phố trực thuộc Trung ương áp dụng trong đo vẽ bản đồ địa chính và đo đạc công trình.": "Promulgated Central Meridian table for 63 provinces and centrally-run cities applied in cadastral mapping and construction surveying.",
         "🌟 7 Tham Số Chuyển Đổi Bursa-Wolf Chính Thức": "🌟 7 Tham So transform Bursa-Wolf Chinh Thuc",
@@ -42329,7 +42785,7 @@ const appI18n = {
         "💻 Xuất CAD DWG": "💻 export CAD DWG",
         "📊 Xuất Excel CSV": "📊 export Excel CSV",
         "📊 Báo Cáo Khối Lượng Đào Đắp TCVN 4447:": "📊 Bao Cao Cut & Fill Volume TCVN 4447:",
-        "Công thức Chóp cụt": "Cong thuc Chop cut",
+        "Lăng trụ: V = h/6·(F₁+F₂+4F_giữa)": "Prismoidal: V = h/6·(F₁+F₂+4F_mid)",
         "• Diện tích đáy móng (F₁):": "• Foundation Pit Base Area (F₁):",
         "• Chiều sâu đào bình quân (h̄):": "• Chieu sau dao binh quan (h):",
         "• Chu vi đáy móng (P₁):": "• Foundation Pit Base Perimeter (P₁):",
@@ -42525,7 +42981,7 @@ const appI18n = {
         "📄 Xuất CSV": "📄 Export CSV",
         "📤 Cấu Hình & Xuất Bản Vẽ (CAD/PDF)...": "📤 Configure & Export Drawing (CAD/PDF)...",
         "CẤU HÌNH & XUẤT BẢN VẼ KỸ THUẬT": "TECHNICAL DRAWING EXPORT CONFIGURATION",
-        "Quy chuẩn TCVN 7285 & Thông tư 25/2014/TT-BTNMT • Độc lập không che khuất bảng kê": "TCVN 7285 & Circular 25/2014/TT-BTNMT Standard • Non-blocking layout",
+        "Quy chuẩn TCVN 7285 & Thông tư 26/2024/TT-BTNMT • Độc lập không che khuất bảng kê": "TCVN 7285 & Circular 26/2024/TT-BTNMT Standard • Non-blocking layout",
         "1. CHỌN CÁC KHỐI / THỬA ĐẤT XUẤT BẢN VẼ:": "1. SELECT SHAPES / PARCELS TO EXPORT:",
         "✓ Chọn tất cả": "✓ Select All",
         "✕ Bỏ chọn": "✕ Deselect All",
@@ -42534,7 +42990,6 @@ const appI18n = {
         "Tổng diện tích xuất:": "Total Export Area:",
         "2. KHỔ GIẤY & TỶ LỆ IN ẤN THỰC ĐỊA:": "2. PAPER SIZE & FIELD DRAWING SCALE:",
         "Tỷ lệ bản vẽ:": "Ty le drawing:",
-        "⚡ Tự động tối ưu (To, rõ & đẹp nhất)": "⚡ automatically toi uu (To, ro & dep nhat)",
         "1:50 (Thửa rất nhỏ, chi tiết)": "1:50 (Very small parcel, high detail)",
         "1:100 (Thửa nhỏ, chi tiết cao)": "1:100 (Small parcel, high detail)",
         "1:150 (Thửa nhỏ, phóng to)": "1:150 (Small parcel, zoomed)",
@@ -42607,11 +43062,11 @@ const appI18n = {
         "📏 Nạp Tuyến": "📏 Load Polyline",
         "✓ Nạp Đa Giác": "✓ Load Polygon",
         "🎯 Bắn Đỉnh Theo Cự Ly & Phương Vị": "🎯 Ban Dinh according to distance & Azimuth",
-        "Dựng đỉnh tiếp theo từ đỉnh trước dựa trên cự ly $S$ và góc phương vị $\\alpha$ (0° - 360°).": "Dung dinh tiep according to tu dinh truoc dua on distance $S$ va angle azimuth $\\alpha$ (0° - 360°).",
+        "Dựng đỉnh tiếp theo từ đỉnh trước theo cự ly S và góc định hướng α (0° - 360°, tính từ hướng Bắc theo chiều kim đồng hồ).": "Set the next vertex from the previous one by distance S and grid bearing α (0° - 360°, clockwise from North).",
         "• Đỉnh gốc:": "• Base Vertex:",
         "• Tọa độ gốc:": "• Base Coordinates:",
         "Khoảng cách lẻ S (mét):": "distance le S (meters):",
-        "Góc phương vị α (độ thập phân 0 - 360°):": "angle azimuth α (do decimal 0 - 360°):",
+        "Góc định hướng α (0 - 360°, độ-phút-giây hoặc độ thập phân):": "Grid bearing α (0 - 360°, D-M-S or decimal degrees):",
         "+ Thêm đỉnh": "+ add dinh",
         "📌 Nhập Đỉnh Trực Tiếp (VN-2000)": "📌 import Dinh Truc Tiep (VN-2000)",
         "Tên đỉnh (tùy chọn):": "name dinh (tuy select):",
@@ -43110,7 +43565,7 @@ const appI18n = {
         "🔍 Lọc mốc theo tên hoặc ghi chú...": "🔍 Filter benchmarks by name or note...",
         "VD: Thửa đất ranh dự án": "e.g. Project Boundary Land Parcel",
         "Ví dụ: 25.50": "e.g. 25.50",
-        "Ví dụ: 90.0 (hướng Đông) hoặc 45.25": "e.g. 90.0 (East) or 45.25",
+        "Ví dụ: 45°30'15\" · 45 30 15 · 45-30-15 · 90.5": "e.g. 45°30'15\" · 45 30 15 · 45-30-15 · 90.5",
         "Ví dụ: Đ1, Ranh 1...": "e.g. V1, Bnd 1...",
         "Ví dụ: 1144050.250": "e.g. 1144050.250",
         "Ví dụ: 539620.150": "e.g. 539620.150",
@@ -43141,7 +43596,7 @@ const appI18n = {
         [/Ví dụ dán tọa độ VN-2000:[\s\S]*/gi, "Example: Paste VN-2000 points:\nM1, 1144058.623, 539624.574\nM2, 1144120.350, 539680.120\n\nOr 2 numeric columns:\n1144058.623  539624.574\n1144120.350  539680.120\n\nOr GPS (Lat, Lng):\n10.762622, 106.660172"],
         [/Ví dụ:\s*\n\s*M1[\s\S]*/gi, "Example:\nM1  1144058.62  539624.57\nM2  1144080.15  539650.22"],
         // Cụm nghiệp vụ Dashboard & Banner
-        [/Giao hội nghịch từ 2 mốc chuẩn/gi, "Resection from 2 control benchmarks"],
+        [/Giao hội cạnh từ 2 mốc chuẩn/gi, "Distance intersection (trilateration) from 2 control benchmarks"],
         [/Định vị hầm\/tán cây/gi, "Canopy / Tunnel positioning"],
         [/In GPS, VN2K & La bàn lên ảnh/gi, "Stamp GPS, VN2K & Compass on photo"],
         [/Thủy ấn pháp lý/gi, "Legal Geotag"],
@@ -43885,8 +44340,8 @@ const appGuide = {
             },
             steps: [
                 {
-                    title: { vi: '1. Cự ly & Góc phương vị (A ➔ B)', en: '1. Distance & Azimuth (A ➔ B)' },
-                    desc: { vi: 'Chọn 2 mốc bất kỳ để tính chính xác khoảng cách phẳng S (m), góc phương vị α (Độ Phút Giây) và góc dốc.', en: 'Select any 2 marks to compute grid distance S (m), azimuth α (DMS), and slope angle.' }
+                    title: { vi: '1. Cự ly & Góc định hướng (A ➔ B)', en: '1. Distance & Grid Bearing (A ➔ B)' },
+                    desc: { vi: 'Chọn 2 mốc bất kỳ để tính cự ly trên mặt phẳng chiếu S (m), góc định hướng α so với trục X lưới (Độ Phút Giây) và góc dốc.', en: 'Select any 2 marks to compute grid distance S (m), grid bearing α from the grid X axis (DMS), and slope angle.' }
                 },
                 {
                     title: { vi: '2. Bài toán trắc địa thuận', en: '2. Direct Geodetic Problem' },
@@ -45952,11 +46407,16 @@ const appPlanOverlay = {
         else {
             ok = true;
             const sc = fit.scale.toFixed(3);
-            msg = fit.rms == null
-                ? `2 điểm: dời + xoay + tỉ lệ đều · ${sc} m/điểm ảnh. Thêm điểm thứ 3 để kiểm tra sai số.`
-                : `${cps.length} điểm (affine) · sai số trung bình ±${fit.rms.toFixed(2)} m · ${sc} m/điểm ảnh${fit.rms > 5 ? ' — ⚠️ sai số lớn: kiểm tra lại số liệu X/Y hoặc vị trí chấm.' : ''}`;
+            // Câu thông báo theo phương pháp nắn: số điểm vừa đủ (Helmert 2 điểm, affine 3 điểm) thì chưa có số dư để kiểm tra
+            if (fit.method === 'similarity') {
+                msg = `2 điểm (dời + xoay + tỉ lệ đều) vừa đủ, chưa có số dư để kiểm tra · ${sc} m/điểm ảnh. Cần ≥ 4 điểm để kiểm tra sai số.`;
+            } else if (fit.sigma0 == null) {
+                msg = `${cps.length} điểm (affine) vừa đủ, chưa có số dư để kiểm tra · ${sc} m/điểm ảnh. Cần ≥ 4 điểm để kiểm tra sai số.`;
+            } else {
+                msg = `${cps.length} điểm (affine) · σ0 = ±${fit.sigma0.toFixed(2)} m (số dư ${fit.redundancy}) · RMS ±${fit.rms.toFixed(2)} m · ${sc} m/điểm ảnh${fit.sigma0 > 5 ? ' — ⚠️ sai số lớn: kiểm tra lại số liệu X/Y hoặc vị trí chấm.' : ''}`;
+            }
         }
-        if (info) { info.textContent = msg; info.style.color = ok ? (fit.rms > 5 ? '#fbbf24' : '#86efac') : '#fbbf24'; }
+        if (info) { info.textContent = msg; info.style.color = ok ? ((fit.sigma0 || 0) > 5 ? '#fbbf24' : '#86efac') : '#fbbf24'; }
         if (btn) btn.disabled = !ok;
         return ok ? fit : null;
     },

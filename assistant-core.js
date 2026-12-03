@@ -85,7 +85,7 @@
         ['drawerItem_map', ['ban do du an', 'ban do', 'xem moc', 'ban do moc']],
         ['drawerItem_stakeout', ['cam moc', 'stakeout', 'tim moc', 'dan duong toi moc']],
         ['drawerItem_camera', ['gps live shots', 'live shots', 'live shot', 'camera', 'chup anh', 'may anh', 'anh dong dau']],
-        ['drawerItem_settings_rtk', ['rtk', 'may thu gnss', 'bluetooth']],
+        ['drawerItem_settings_rtk', ['rtk', 'may thu gnss', 'gnss', 'ket noi may thu', 'bluetooth']],
         ['drawerItem_routing', ['lo trinh', 'chi duong', 'dan duong', 'tim duong']],
         ['drawerItem_datamgmt', ['so do', 'du lieu', 'quan ly du an', 'danh sach moc', 'xuat file', 'xuat dwg', 'xuat kml']],
         ['drawerItem_settings_storage', ['google sheet', 'dong bo', 'luu tru dam may']],
@@ -153,7 +153,7 @@
     function extractPointAfterKeyword(raw, pattern) {
         const m = raw.match(pattern);
         if (!m || !m[1]) return null;
-        let cand = cleanEntityToken(m[1]);
+        let cand = cleanEntityToken(m[1]).replace(/^(?:mốc|moc|điểm|diem|cọc|coc)\s+(?=\S)/i, '');
         // Cắt đuôi câu hỏi phổ biến ("ở đâu", "là bao nhiêu", "giúp tôi", "ngay"...)
         cand = cand.replace(/\s+(?:ở đâu|o dau|là gì|la gi|là bao nhiêu|la bao nhieu|có tọa độ|co toa do|giúp|giup|nhé|nhe|nha|với|voi|đi|di|ngay|luôn|luon|trong dự án|trong du an|ở dự án|o du an).*$/i, '').trim();
         cand = normalizePointCode(cand);
@@ -279,7 +279,7 @@
         if (/\b(bat|tat|chuyen|doi) (che do )?(snap|osnap|bat diem)\b/.test(t)) return { action: 'snap' };
         if (/\b(bat|tat|chuyen|doi) (che do )?(ortho|vuong goc|khoa vuong goc)\b|^khoa vuong goc$/.test(t)) return { action: 'ortho' };
         if (/\b(bat|tat|chuyen|doi) (che do )?(polar|goc cuc|bat goc)\b/.test(t)) return { action: 'polar' };
-        if (/\b(hoan tac|undo|lui buoc)\b/.test(t) && !/xuat/.test(t)) return { action: 'undo' };
+        if ((/\b(hoan tac|undo|lui buoc)\b/.test(t) || /\b(lui|quay lai) (mot|1) (buoc|thao tac)\b|\bquay lai buoc truoc\b/.test(t)) && !/xuat/.test(t)) return { action: 'undo' };
         if (/\b(lam lai|redo|tien buoc)\b/.test(t)) return { action: 'redo' };
         if (/(zoom toan canh|bao quat (ban ve|minicad|cac khoi|thua)|zoom extents|vua khung ban ve)/.test(t)) return { action: 'zoom' };
         if (/(noi diem|noi moc) (minicad|cad|thanh da giac|thanh tuyen|tren ban ve)/.test(t) || /^noi diem$/.test(t)) return { action: 'connect' };
@@ -324,7 +324,7 @@
     }
 
     // ---------------- Bộ định tuyến ----------------
-    const OPEN_VERBS = ['mo', 'vao', 'chuyen sang', 'sang', 'den', 'toi', 'xem', 'hien', 'bat', 'di toi', 'di den', 'mo giup', 'cho toi xem'];
+    const OPEN_VERBS = ['mo', 'vao', 'chuyen sang', 'sang', 'den', 'toi', 'xem', 'hien', 'bat', 'di toi', 'di den', 'mo giup', 'cho toi xem', 'ket noi', 'dung'];
 
     /** Một câu → { intent, args }. intent 'unknown' khi không chắc. Không phụ thuộc DOM. */
     function route(text, ctx) {
@@ -334,7 +334,10 @@
         if (!t) return { intent: 'empty', args: {} };
 
         if (/^(dung|thoi|huy|im|stop|ngung)( lai| noi)?$/.test(t)) return { intent: 'stop', args: {} };
-        if (/(ban lam (duoc )?gi|^(giup|tro giup)( toi| minh| em)?( voi)?$|danh sach lenh|^lenh$|^help$|huong dan (dung )?tro ly)/.test(t)) return { intent: 'help', args: {} };
+        // Ngoài phạm vi / có thể gây mất dữ liệu: không chạy lệnh nào, kể cả qua AI dự phòng.
+        if (/\b(xoa|xoa sach|delete|reset|format|lam sach)\b.*\b(het|tat ca|toan bo|du lieu|du an|so do|moc)\b/.test(t)) return { intent: 'unknown', args: { blocked: 'destructive' } };
+        if (/\bdich\b.*\b(sang|ra|qua)\s+(tieng|english)|^dich (giup|cau|doan|tu|van ban|bai)\b/.test(t)) return { intent: 'unknown', args: { blocked: 'translate' } };
+        if (/(ban lam (duoc )?gi|(tro ly|ban|app|ung dung) (lam|lam duoc|co the lam|giup) (duoc )?(nhung )?(gi|viec gi)|^(giup|tro giup)( toi| minh| em)?( voi)?$|danh sach lenh|^lenh$|^help$|huong dan (dung )?tro ly)/.test(t)) return { intent: 'help', args: {} };
         if (/(kiem thu|tu kiem tra|chan doan|kiem tra (he thong|ung dung|app|may|thiet bi|offline|ngoai tuyen)|self ?test|^test( app| ung dung)?$)/.test(t)) return { intent: 'selftest', args: {} };
         if (/(ban la ai|ten (ban|cua ban) la gi|gioi thieu ve ban)/.test(t)) return { intent: 'identity', args: {} };
         if (/(may gio|bay gio la|gio hien tai)/.test(t)) return { intent: 'time', args: {} };
@@ -342,7 +345,8 @@
 
         // Kiểm tra chất lượng số liệu đo (máy tự soát, không dùng AI)
         if (/(kiem tra|ra soat|soat|danh gia|tim loi|phat hien loi)( lai)? (chat luong |loi |giup )?((trong|cua|o) )?(so lieu|du lieu|moc|toa do|diem do|so do)/.test(t) ||
-            /(so lieu|du lieu|moc|toa do) (co )?(bi )?(loi|sai|trung|dao|nhay|on khong)\b/.test(t)) return { intent: 'checkData', args: {} };
+            /(so lieu|du lieu|moc|toa do) (co )?(bi )?(loi|sai|trung|dao|nhay|on khong)\b/.test(t) ||
+            /\b(kiem tra|soat|tim) (cac )?(moc |diem )?(trung|dao|nhay|lech)( moc| diem| x y| xy| toa do)?\b/.test(t)) return { intent: 'checkData', args: {} };
 
         // Xuất bản vẽ có tham số: "xuất PDF A3 tỷ lệ 1:500 nền vệ tinh, in cả bảng điểm"
         const ex = parseExport(t);
@@ -400,7 +404,7 @@
         if (/(bat|mo|chuyen sang|dung) (che do )?(thuc dia|ngoai nang)/.test(t)) return { intent: 'appMode', args: { target: 'field', value: 'on' } };
         if (/(tat|thoat|huy|bo) (che do )?(thuc dia|ngoai nang)/.test(t)) return { intent: 'appMode', args: { target: 'field', value: 'off' } };
         if (/(doi|chuyen|dung|bat|sang) (ngon ngu |sang )?(tieng anh|english)/.test(t) || /^english$/.test(t)) return { intent: 'appMode', args: { target: 'lang', value: 'en' } };
-        if (/(doi|chuyen|dung|bat|sang) (ngon ngu |sang )?(tieng viet|vietnamese)/.test(t)) return { intent: 'appMode', args: { target: 'lang', value: 'vi' } };
+        if (/(doi|chuyen|dung|bat|sang|ve|tro ve|quay ve|quay lai) (lai )?(ngon ngu |sang |ve )?(tieng viet|vietnamese)/.test(t)) return { intent: 'appMode', args: { target: 'lang', value: 'vi' } };
 
         // Lớp bản đồ nền, lớp phủ giao thông / ranh giới, bản đồ quy hoạch 2030
         const ml = parseMapLayer(raw, t, provinces);
@@ -421,8 +425,13 @@
         }
 
         // Cắm mốc một điểm CỤ THỂ theo tên ("cắm mốc M2", "dẫn đường tới mốc A1")
-        if (/(cam moc|stakeout|dan duong (toi|den)|chi huong (toi|den)|di toi|tim ngoai thuc dia)/.test(t)) {
-            const ptName = extractPointAfterKeyword(raw, /(?:cắm mốc|cam moc|stakeout|dẫn đường (?:tới|đến)|dan duong (?:toi|den)|chỉ hướng (?:tới|đến)|chi huong (?:toi|den)|đi tới|di toi|tìm ngoài thực địa)\s+(?:mốc\s+|moc\s+|điểm\s+|diem\s+|cọc\s+|coc\s+)?(.+)$/i);
+        const mLead = raw.match(/(?:dẫn|dan|đưa|dua|chỉ|chi)\s+(?:tôi|toi|mình|minh|em|anh)\s+(?:tới|toi|đến|den|ra)\s+(?:mốc|moc|điểm|diem|cọc|coc)\s+([A-Za-zÀ-ỹ0-9_.-]+)/i);
+        if (mLead) {
+            const nm = normalizePointCode(cleanEntityToken(mLead[1]));
+            if (isLikelyPointName(nm)) return { intent: 'stakeoutPoint', args: { name: nm } };
+        }
+        if (/(cam moc|cam diem|cam coc|stakeout|dan duong (toi|den)|chi huong (toi|den)|di toi|tim ngoai thuc dia)/.test(t)) {
+            const ptName = extractPointAfterKeyword(raw, /(?:cắm mốc|cam moc|cắm điểm|cam diem|cắm cọc|cam coc|stakeout|dẫn đường (?:tới|đến)|dan duong (?:toi|den)|chỉ hướng (?:tới|đến)|chi huong (?:toi|den)|đi tới|di toi|tìm ngoài thực địa)\s+(?:mốc\s+|moc\s+|điểm\s+|diem\s+|cọc\s+|coc\s+)?(.+)$/i);
             if (ptName && !/^(chuc nang|ngoai thuc dia|gan nhat)$/.test(fold(ptName))) {
                 return { intent: 'stakeoutPoint', args: { name: ptName } };
             }
@@ -443,7 +452,7 @@
         }
 
         // Quy đổi điểm vừa rồi sang KTT tỉnh khác (ngữ cảnh hội thoại)
-        if (pIdx >= 0 && /(diem vua|diem do|toa do vua|toa do do)/.test(t) && /(ktt|kinh tuyen|quy doi|doi he|sang)/.test(t)) {
+        if (pIdx >= 0 && (/(diem vua|diem do|toa do vua|toa do do)/.test(t) && /(ktt|kinh tuyen|quy doi|doi he|sang)/.test(t) || /\bquy doi\b.*\b(ktt|kinh tuyen|he)\b/.test(t))) {
             return { intent: 'rezone', args: { toProvince: provinces[pIdx].name, index: pIdx } };
         }
 
@@ -453,7 +462,7 @@
 
         // Múi chiếu
         const mui = t.match(/\bmui (3|6)\b/);
-        if (mui && /(doi|dat|chon|chuyen|dung|sang)/.test(t)) return { intent: 'setMui', args: { mui: +mui[1] } };
+        if (mui && (/(doi|dat|chon|chuyen|dung|sang)/.test(t) || /^mui (3|6)( do)?$/.test(t))) return { intent: 'setMui', args: { mui: +mui[1] } };
 
         // KTT / tỉnh
         const mentionsKtt = /(ktt|kinh tuyen truc|kinh tuyen|mui chieu|tinh dang dung|tinh hien tai)/.test(t);
@@ -466,7 +475,7 @@
         // GPS (tránh bắt nhầm tên chức năng "GPS live shots")
         if (!/\blive\s*shot/.test(t) && /(tat|ngat|dung) (gps|dinh vi)/.test(t)) return { intent: 'gps', args: { on: false } };
         if (!/\blive\s*shot/.test(t) && /(bat|mo) (gps|dinh vi)/.test(t)) return { intent: 'gps', args: { on: true } };
-        if (/(vi tri (cua )?(toi|minh|em|hien tai)|toa do (cua )?(toi|hien tai|o day|cho nay|noi dang dung)|(toi|minh|em) dang o dau|o day la dau|sai so gps|do chinh xac gps)/.test(t)) return { intent: 'whereAmI', args: {} };
+        if (/(vi tri (cua )?(toi|minh|em|hien tai)|toa do (cua )?(toi|hien tai|o day|cho nay|noi dang dung)|(toi|minh|em) dang (dung )?o dau|(toi|minh|em) dang dung (o )?dau|o day la dau|sai so gps|do chinh xac gps)/.test(t)) return { intent: 'whereAmI', args: {} };
 
         // Dự án
         if (/(du an (hien tai|dang mo|nao)|bao nhieu (moc|diem)|so (luong )?(moc|diem)|co may (moc|diem))/.test(t)) return { intent: 'project', args: {} };
@@ -863,12 +872,111 @@
         return hit || null;
     }
 
+    // ---------------- Hiểu câu NGOẠI TUYẾN: sửa lỗi gõ + khớp câu mẫu (không cần mạng, không cần mô hình) ----------------
+    // Từ khóa của app (đã bỏ dấu): sửa lỗi gõ chỉ đổi một từ LẠ thành từ khóa gần nhất, không đụng mã mốc (có chữ số).
+    const KEYWORD_PHRASES = [].concat(
+        ...FEATURES.map(f => f[1]), ...MAP_BASE_ALIASES.map(a => a[1]), ...MAP_OVERLAY_ALIASES.map(a => a[1]),
+        ...EXPORT_FORMAT_WORDS.map(a => a[1]), ...EXPORT_BASEMAP_WORDS.map(a => a[1]),
+        ['ve da giac', 've tuyen', 'bang ke', 'bat snap', 'bat ortho', 'hoan tac', 'lam lai', 'zoom toan canh', 'ky hieu', 'do khoang cach', 'do dien tich',
+         'quy hoach', 'kiem tra so lieu', 'tim moc', 'cam moc', 'khoang cach', 'luu diem', 'xuat pdf', 'xuat ban ve', 'kinh tuyen truc', 'ktt', 'mui chieu',
+         'chuyen doi', 'giao dien sang', 'giao dien toi', 'che do thuc dia', 'tieng viet', 'tieng anh', 'bat gps', 'tat gps', 'vi tri cua toi', 'cai dat', 'thong ke']
+    );
+    const KEYWORD_TOKENS = new Set(KEYWORD_PHRASES.join(' ').split(/\s+/).filter(Boolean));
+    const KEYWORD_BIGRAMS = new Set();
+    KEYWORD_PHRASES.forEach(ph => { const w = ph.split(/\s+/); for (let i = 0; i + 1 < w.length; i++) KEYWORD_BIGRAMS.add(w[i] + ' ' + w[i + 1]); });
+    let _vocabSrc = null, _vocab = null, _vocabArr = null;
+    function vocabOf(dataset) {
+        if (_vocab && _vocabSrc === dataset) return _vocab;
+        _vocab = new Set(KEYWORD_TOKENS);
+        (Array.isArray(dataset) ? dataset : []).forEach(e => fold(e[0]).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).forEach(w => { if (w && !/\d/.test(w)) _vocab.add(w); }));
+        _vocabSrc = dataset; _vocabArr = [..._vocab];
+        return _vocab;
+    }
+    /** Khoảng cách sửa chữ (có tính đổi chỗ 2 ký tự kề nhau: "pfd" ↔ "pdf"). */
+    function editDistance(a, b, max) {
+        if (Math.abs(a.length - b.length) > max) return max + 1;
+        const d = [];
+        for (let i = 0; i <= a.length; i++) { d[i] = [i]; }
+        for (let j = 0; j <= b.length; j++) d[0][j] = j;
+        for (let i = 1; i <= a.length; i++) {
+            for (let j = 1; j <= b.length; j++) {
+                const c = a[i - 1] === b[j - 1] ? 0 : 1;
+                d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+            }
+        }
+        return d[a.length][b.length];
+    }
+    /** "mo minicat" → "mo minicad", "ve da giat" → "ve da giac", "mo trac docj" → "mo trac doc". Trả về null nếu không sửa gì. */
+    function fixTypos(text, dataset) {
+        const vocab = vocabOf(dataset);
+        const toks = fold(text).replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+        let changed = false;
+        const out = toks.slice();
+        toks.forEach((w, i) => {
+            if (vocab.has(w) || /\d/.test(w) || w.length < 3) return;
+            let cands = [];
+            // Telex gõ dở (chữ cuối là phím dấu s f r x j) hoặc gõ lặp chữ cuối
+            if (/[sfrxj]$/.test(w) && vocab.has(w.slice(0, -1))) cands.push([w.slice(0, -1), 0]);
+            if (/(.)\1$/.test(w) && vocab.has(w.slice(0, -1))) cands.push([w.slice(0, -1), 0]);
+            if (!cands.length) {
+                const maxD = w.length >= 7 ? 2 : 1;
+                _vocabArr.forEach(v => { if (v.length >= 2) { const dd = editDistance(w, v, maxD); if (dd <= maxD) cands.push([v, dd]); } });
+            }
+            if (!cands.length) return;
+            const prev = out[i - 1], next = toks[i + 1];
+            const rank = ([v, dd]) => dd * 10
+                - ((prev && KEYWORD_BIGRAMS.has(prev + ' ' + v)) || (next && KEYWORD_BIGRAMS.has(v + ' ' + next)) ? 5 : 0)
+                - (KEYWORD_TOKENS.has(v) ? 1 : 0);
+            cands.sort((a, b) => rank(a) - rank(b));
+            if (cands.length > 1 && rank(cands[0]) === rank(cands[1]) && cands[0][0] !== cands[1][0]) return;   // không chắc → giữ nguyên
+            out[i] = cands[0][0];
+            changed = true;
+        });
+        return changed ? out.join(' ') : null;
+    }
+
+    // Khớp câu mẫu gần nhất: chỉ tự chạy khi rất giống MỘT lệnh an toàn (mở chức năng, xem thông tin, thao tác MiniCAD).
+    // Lệnh có tham số lấy từ câu (tọa độ, tên mốc, tỉnh, bật/tắt) phải do quy tắc đọc — không suy từ câu mẫu.
+    const LOCAL_SAFE = new Set(['open', 'cadAction', 'checkData', 'kttInfo', 'whereAmI', 'project', 'settings', 'selftest', 'help', 'cadSummary', 'switchProject']);
+    const LOCAL_MIN = 0.62, LOCAL_MARGIN = 0.1;
+    function localIntent(text, dataset, ctx) {
+        if (!text || !Array.isArray(dataset) || !dataset.length) return null;
+        const scored = dataset.map(e => ({ e, s: similarity(text, e[0]) })).sort((a, b) => b.s - a.s);
+        const top = scored[0];
+        if (!top || top.s < LOCAL_MIN || !LOCAL_SAFE.has(top.e[1])) return null;
+        const args = top.e[2] || {};
+        if (top.e[1] === 'cadSummary' && args.query) return null;
+        if (top.e[1] === 'switchProject' && args.action !== 'list') return null;
+        const key = top.e[1] + JSON.stringify(args);
+        const other = scored.find(x => x.e[1] + JSON.stringify(x.e[2] || {}) !== key);
+        if (other && top.s - other.s < LOCAL_MARGIN) return null;
+        const r = validateCall({ tool: top.e[1], args }, ctx);
+        if (!r) return null;
+        return { r, call: { tool: top.e[1], args }, score: Number(top.s.toFixed(3)), example: top.e[0] };
+    }
+
+    /** Một câu → { r: {intent,args}, by: 'rules'|'typo'|'local'|'none', fixed?, example? } — toàn bộ chạy trên máy. */
+    function understand(text, ctx, dataset) {
+        const r = route(text, ctx);
+        if (r.intent !== 'unknown' || (r.args && r.args.blocked)) return { r, by: 'rules' };
+        const fixed = fixTypos(text, dataset);
+        if (fixed) {
+            const r2 = route(fixed, ctx);
+            if (r2.intent !== 'unknown' && !(r2.args && r2.args.blocked)) return { r: r2, by: 'typo', fixed };
+        }
+        const li = localIntent(fixed || text, dataset, ctx);
+        if (li) return { r: li.r, by: 'local', example: li.example, score: li.score };
+        return { r, by: 'none' };
+    }
+
     // ---------------- Định dạng câu trả lời ----------------
     function fmtM(v) { return Number(v).toLocaleString('vi-VN', { minimumFractionDigits: 3, maximumFractionDigits: 3, useGrouping: false }); }
     function fmtDeg(v) { return Number(v).toFixed(7).replace('.', ',') + '°'; }
     function fmtKtt(deg, min) { return `${deg}°${String(min).padStart(2, '0')}'`; }
     function fmtAzimuth(a) {
-        const d = Math.floor(a), mf = (a - d) * 60, m = Math.floor(mf), s = (mf - m) * 60;
+        // Làm tròn trên tổng số 0.1" rồi tách (có nhớ) để không ra …59'60.0"
+        const t = Math.round(a * 36000) % (360 * 36000), d = Math.floor(t / 36000), m = Math.floor((t % 36000) / 600), s = (t % 600) / 10;
         return `${d}°${String(m).padStart(2, '0')}'${s.toFixed(1).padStart(4, '0')}"`;
     }
 
@@ -886,7 +994,8 @@
     const api = { fold, extractNumbers, readPair, findProvince, provinceKey, findFeature, splitChain, route, FEATURES,
         parseExport, qcPoints, TOOLS, CAD_ACTIONS, validateCall, callOf, buildGrammar, nearestExamples, suggestCommands, similarity,
         buildToolMessages, openAiTools, parseToolJson, PAPERS, BASEMAPS,
-        CANONICAL, buildLlmMessages, parseLlmCommand, fmtM, fmtDeg, fmtKtt, fmtAzimuth, HELP };
+        CANONICAL, buildLlmMessages, parseLlmCommand, fmtM, fmtDeg, fmtKtt, fmtAzimuth, HELP,
+        fixTypos, editDistance, localIntent, understand, LOCAL_SAFE };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.AssistantCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);
