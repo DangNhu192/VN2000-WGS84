@@ -1,5 +1,12 @@
 # Session Handoff — VN2000-PWA
 
+## Phiên hiện tại — 2026-12-03: RÀ SOÁT CHUYÊN GIA + SỬA THEO QC (v2.8.66)
+- **Quy trình**: 3 chuyên gia (đo đạc, bản đồ, AutoCAD) → QC gộp danh sách việc (/tmp/qc_backlog.md, 33 mục + mục hoãn) → 3 nhóm coder (nhánh fix/v2866-dodac, fix/v2866-bando, fix/v2866-autocad) → QC gộp vào qc/v2866 → QC độc lập: DUYỆT CÓ ĐIỀU KIỆN (hồi quy tách thửa qua đỉnh — đã sửa + test).
+- **Tệp mới**: `src/core/dxf_writer.js` (DxfR2000), `tests/dodac_v2866.test.js`, `tests/bando_v2866.test.js`, `tests/autocad_v2866.test.js`, `tests/assistant_eval_vi.test.js`, `tools/ai/eval_vi*.json`, `tools/ai/eval_router.js`.
+- **Thay đổi hành vi đáng chú ý**: múi 6° chiếu theo 105/111/117°; WGS-84 ngoài 6–24°B/102–118°Đ bị chặn; tỷ lệ Tự động theo dãy chuẩn (A4 dự án mẫu 1:1000 thay 1:750); Xuất dữ liệu sổ đo không còn tự nối ranh; định dạng độ nhiều số lẻ hơn.
+- **Còn để đợt sau (QC độc lập T1–T6)**: nhãn KTT khi múi 6 (app.js ~9437, GeoJSON properties, ghi chú điểm); nhãn "Phương vị" còn ở nút tính cự ly, hộp bắn đỉnh, cột bảng kê/CSV/Excel/DXF; miền Y VN-2000 cho Hoàng Sa/Trường Sa; chọn múi 48/49/50 theo kinh độ; cảnh báo dự án múi 6 lưu trước v2.8.66; tùy chọn nối điểm sổ đo thành ranh.
+- **Kiểm thử**: 738/738 PASS; e2e polish_check 15/15, cad_float_e2e 64/64, export_matrix 32/32, select_audit (8 lưu ý cũ), nav_e2e, ai_hybrid đạt.
+
 ## Phiên hiện tại — 2026-12-02: TINH CHỈNH GIAO DIỆN & CHỨC NĂNG (v2.8.65)
 - **Yêu cầu**: tinh chỉnh giao diện và chức năng (sau các bản v2.8.62–64 người dùng tự đẩy: Cài đặt v2, tùy chỉnh đóng dấu Camera, thư viện chọn nhiều ảnh, lộ trình & kéo thả).
 - **Soát lại** (không lỗi mới): 649/649 test; ma trận xuất 32 lượt → mỗi lượt đúng 1 tệp; menu ☰ 20/20 mục; 190 menu xổ xuống; bảng kê nổi (một lần lệch nhịp, chạy lại đạt 64/64); dẫn đường chạy thử + tự tìm đường lại; tương phản (nút Lùi/Tiến mờ là do đang vô hiệu hóa — đúng).

@@ -421,6 +421,34 @@ const CadGeometryEngine = {
         }
         polyB.push({ ...hit2, name: `Ranh_T2` });
 
+        // Đường cắt đi qua ĐỈNH có sẵn (bắt điểm mốc ranh — thao tác chuẩn): giao điểm trùng đỉnh (< 1 mm)
+        // → bỏ điểm trùng liên tiếp, giữ đỉnh gốc (tọa độ/lat/lng/tên gốc), tránh cạnh dài 0 bị coi là tự cắt.
+        const dedupe = poly => {
+            const out = [];
+            const xy = p => (p.rawX !== undefined ? { x: p.rawX, y: p.rawY } : p);
+            poly.forEach(p => {
+                const last = out[out.length - 1];
+                if (last && Math.hypot(xy(last).x - xy(p).x, xy(last).y - xy(p).y) < 1e-3) {
+                    if (last.rawX !== undefined && p.rawX === undefined) out[out.length - 1] = p;
+                    return;
+                }
+                out.push(p);
+            });
+            while (out.length > 1) {
+                const f = out[0], l = out[out.length - 1];
+                if (Math.hypot(xy(f).x - xy(l).x, xy(f).y - xy(l).y) >= 1e-3) break;
+                if (f.rawX !== undefined && l.rawX === undefined) out[0] = l;
+                out.pop();
+            }
+            return out;
+        };
+        const dA = dedupe(polyA), dB = dedupe(polyB);
+        polyA.length = 0; polyA.push(...dA);
+        polyB.length = 0; polyB.push(...dB);
+        if (polyA.length < 3 || polyB.length < 3) {
+            return { success: false, code: 'DEGENERATE', error: 'Đường cắt trùng cạnh ranh hoặc chỉ chạm thửa tại đỉnh — không tách được.' };
+        }
+
         // Đánh lại số thứ tự tên đỉnh chuẩn địa chính
         polyA.forEach((pt, idx) => { pt.name = `Đ${idx + 1}`; });
         polyB.forEach((pt, idx) => { pt.name = `Đ${idx + 1}`; });

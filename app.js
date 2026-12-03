@@ -14545,7 +14545,7 @@ const appStakeout = {
 
         const acc = Number(gps.accuracy);
         const accOk = Number.isFinite(acc) && acc > 0;
-        if (accEl) accEl.innerText = accOk ? `±${acc.toFixed(1)}m` : '±?';
+        if (accEl) accEl.innerText = accOk ? `±${acc.toFixed(acc < 0.1 ? 2 : 1)}m` : '±?';   // RTK 0.02 m không hiện ±0.0
         // GPS không phân biệt được vị trí tốt hơn sai số của nó: chỉ báo "đã đến" khi S < max(0.5 m, 2·sai số)
         // và luôn ghi khoảng cách thật kèm ±sai số (không làm tròn thành 0.0 m, không báo "chính xác").
         const arriveTol = Math.max(0.5, accOk ? 2 * acc : 0.5);
@@ -14556,8 +14556,8 @@ const appStakeout = {
             distEl.className = 'stakeout-dist-val';
             if (dist < arriveTol) {
                 distEl.classList.add('arrived');
-                distEl.innerText = `🎯 ${dist.toFixed(2)} m${accOk ? ` (±${acc.toFixed(1)} m)` : ''}`;
-                if (dirEl) dirEl.innerText = `✓ Đã đến mốc trong phạm vi sai số GPS${accOk ? ` ±${acc.toFixed(1)} m` : ''} — còn ${dist.toFixed(2)} m`;
+                distEl.innerText = `🎯 ${dist.toFixed(2)} m${accOk ? ` (±${acc.toFixed(acc < 0.1 ? 2 : 1)} m)` : ''}`;
+                if (dirEl) dirEl.innerText = `✓ Đã đến mốc trong phạm vi sai số GPS${accOk ? ` ±${acc.toFixed(acc < 0.1 ? 2 : 1)} m` : ''} — còn ${dist.toFixed(2)} m`;
                 triggerHaptic('success');
                 appStakeout.playBeepSound(880, 200);
             } else if (dist < 2.0) {

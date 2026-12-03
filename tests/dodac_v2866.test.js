@@ -589,3 +589,34 @@ test('ĐĐ14: thuật ngữ — giao hội cạnh, góc định hướng, cự l
     assert.match(app, /hrmsEl\.innerText = appBluetoothRtk\.rtkData\.hrms \? `≈ ± /);
     assert.match(html, /id="rtkHrms" title="Ước lượng từ HDOP/);
 });
+
+// QC v2.8.66 (hồi quy N1): đường cắt đi qua ĐỈNH có sẵn (bắt điểm mốc ranh) phải tách được như bản cũ
+test('[ĐĐ3 QC] Tách thửa qua đỉnh: đỉnh→đỉnh, đỉnh→cạnh, ngũ giác, tọa độ VN-2000 thật', () => {
+    const P = a => a.map(([x, y]) => ({ x, y }));
+    const SQ = () => P([[0, 0], [10, 0], [10, 10], [0, 10]]);
+    const cases = [
+        [SQ(), { x: 0, y: 0 }, { x: 10, y: 10 }, 50, 50],
+        [SQ(), { x: -1, y: -1 }, { x: 11, y: 11 }, 50, 50],
+        [SQ(), { x: 0, y: 0 }, { x: 10, y: 5 }, 75, 25],
+        [P([[0, 0], [10, 0], [12, 6], [5, 10], [-2, 6]]), { x: 5, y: 10 }, { x: 5, y: -3 }, 50, 50],
+    ];
+    cases.forEach(([poly, a, b, sA, sB]) => {
+        const r = CadGeo.splitPolygon(poly, a, b);
+        assert.ok(r.success, r.error);
+        assert.deepEqual([r.areaA, r.areaB].map(v => +v.toFixed(6)).sort((x, y) => x - y), [sA, sB].sort((x, y) => x - y));
+        [r.polygonA, r.polygonB].forEach(pg => {
+            for (let i = 0; i < pg.length; i++) {
+                const q = pg[(i + 1) % pg.length];
+                assert.ok(Math.hypot(pg[i].x - q.x, pg[i].y - q.y) >= 1e-3, 'không có cạnh dài 0 (đỉnh trùng)');
+            }
+            assert.equal(CadGeo.findSelfIntersection(pg), null);
+        });
+    });
+    const real = P([[1191800.123, 603650.456], [1191850.789, 603652.111], [1191852.333, 603720.987], [1191801.444, 603718.222]]);
+    const r = CadGeo.splitPolygon(real, real[0], real[2]);
+    assert.ok(r.success, r.error);
+    assert.ok(Math.abs(r.areaA + r.areaB - CadGeo.calculateArea(real)) < 0.01);
+    // Đường cắt trùng cạnh ranh → từ chối, không tạo thửa suy biến
+    const edge = CadGeo.splitPolygon(SQ(), { x: 0, y: 0 }, { x: 10, y: 0 });
+    assert.equal(edge.success, false);
+});
