@@ -1,5 +1,12 @@
 # Session Handoff — VN2000-PWA
 
+## Phiên hiện tại — 2026-12-04: VIỆC CÒN LẠI SAU QC (v2.8.67)
+- **Đã làm** (T1–T7 của QC độc lập v2.8.66): chọn múi UTM 48/49/50 khi múi 6°; quét & tính lại mốc múi 6° cũ; nhãn KTT múi 6°; "Góc định hướng"; Hoàng Sa / Trường Sa; nối mốc thành ranh khi xuất GIS; sai số RTK 2 số lẻ.
+- **Hàm mới**: geodesy.js `setZone6CentralMeridian`, `getZone6CentralMeridian`, `zone6LegacyCheck`, `checkVn2kInput`; app.js `currentKttLabel`, `appTransform.setZone6/syncZone6Ui/zone6NearEdge`, `appData.stampZone6/scanLegacyZone6/recomputeLegacyZone6/checkLegacyZone6/joinedRanhShape`.
+- **Dữ liệu điểm múi 6°**: thêm `cm6` (105/111/117), `ktt` = KTT múi, `kttTinh` = KTT tỉnh; mốc cũ chưa tính lại có `zone6Legacy: true`; sau khi tính lại có `xOld/yOld`.
+- **Còn để đợt sau**: BLOCK/ATTRIB DXF, TCVN3 cho DGN, PDF vector, giảm chồng nhãn, chỉnh lưới–mặt đất, hiệu chỉnh cục bộ, độ hội tụ γ / từ thiên cho la bàn cắm điểm.
+- **Kiểm thử**: 747/747 PASS; tests/v2867_zone6_followups.test.js (9 test); e2e /home/claude/scripts/v2867_e2e.py.
+
 ## Phiên hiện tại — 2026-12-03: RÀ SOÁT CHUYÊN GIA + SỬA THEO QC (v2.8.66)
 - **Quy trình**: 3 chuyên gia (đo đạc, bản đồ, AutoCAD) → QC gộp danh sách việc (/tmp/qc_backlog.md, 33 mục + mục hoãn) → 3 nhóm coder (nhánh fix/v2866-dodac, fix/v2866-bando, fix/v2866-autocad) → QC gộp vào qc/v2866 → QC độc lập: DUYỆT CÓ ĐIỀU KIỆN (hồi quy tách thửa qua đỉnh — đã sửa + test).
 - **Tệp mới**: `src/core/dxf_writer.js` (DxfR2000), `tests/dodac_v2866.test.js`, `tests/bando_v2866.test.js`, `tests/autocad_v2866.test.js`, `tests/assistant_eval_vi.test.js`, `tools/ai/eval_vi*.json`, `tools/ai/eval_router.js`.

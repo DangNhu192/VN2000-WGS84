@@ -42,13 +42,13 @@
   <link rel="preconnect" href="https://mt1.google.com" crossorigin>
 
   <!-- APPLICATION MASTER STYLESHEET (LOVABLE PRO 2026) -->
-  <link rel="stylesheet" href="style.css?v=2.8.66">
-  <link rel="stylesheet" href="field-workspace.css?v=2.8.66">
-  <link rel="stylesheet" href="ui-polish.css?v=2.8.66">
-  <link rel="stylesheet" href="ui-unified.css?v=2.8.66">
-  <link rel="stylesheet" href="ui-sylva.css?v=2.8.66">
-  <link rel="stylesheet" href="ui-assistant.css?v=2.8.66">
-  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.66">
+  <link rel="stylesheet" href="style.css?v=2.8.67">
+  <link rel="stylesheet" href="field-workspace.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-polish.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-unified.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-sylva.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-assistant.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.67">
 </head>
 
 <body>
@@ -1040,6 +1040,16 @@
                     Múi 6° (k0 = 0.9996)
                   </button>
                 </div>
+                <div class="zone6-wrap" style="display:none; margin-top:8px;">
+                  <label class="form-label" style="font-size:11.5px; margin-bottom:4px; display:block;">Múi UTM (múi 6°):</label>
+                  <select class="app-select sel-zone6" onchange="appTransform.setZone6(this.value)" aria-label="Chọn múi UTM khi dùng múi 6°" style="width:100%; min-height:32px;">
+                    <option value="">Tự động theo KTT tỉnh</option>
+                    <option value="105">Múi 48 · KTT 105° (102°–108°Đ)</option>
+                    <option value="111">Múi 49 · KTT 111° (108°–114°Đ, Hoàng Sa)</option>
+                    <option value="117">Múi 50 · KTT 117° (114°–120°Đ, Trường Sa)</option>
+                  </select>
+                  <div class="zone6-edge-hint" style="display:none; font-size:11px; color:#fbbf24; margin-top:4px;">⚠️ KTT tỉnh gần ranh múi (108°/114°Đ): chọn múi theo kinh độ khu đo.</div>
+                </div>
               </div>
 
               <!-- Card 2: Tọa độ WGS-84 -->
@@ -1975,6 +1985,16 @@
                   <button type="button" id="btnSheetMui3" class="btn-sheet-mui active" onclick="appTransformMap.setMui(3)">Múi 3°</button>
                   <button type="button" id="btnSheetMui6" class="btn-sheet-mui" onclick="appTransformMap.setMui(6)">Múi 6°</button>
                 </div>
+                <div class="zone6-wrap" style="display:none; margin-top:8px;">
+                  <label class="form-label" style="font-size:11.5px; margin-bottom:4px; display:block;">Múi UTM (múi 6°):</label>
+                  <select class="sheet-select sel-zone6" onchange="appTransform.setZone6(this.value)" aria-label="Chọn múi UTM khi dùng múi 6°" style="width:100%; min-height:32px;">
+                    <option value="">Tự động theo KTT tỉnh</option>
+                    <option value="105">Múi 48 · KTT 105° (102°–108°Đ)</option>
+                    <option value="111">Múi 49 · KTT 111° (108°–114°Đ, Hoàng Sa)</option>
+                    <option value="117">Múi 50 · KTT 117° (114°–120°Đ, Trường Sa)</option>
+                  </select>
+                  <div class="zone6-edge-hint" style="display:none; font-size:11px; color:#fbbf24; margin-top:4px;">⚠️ KTT tỉnh gần ranh múi (108°/114°Đ): chọn múi theo kinh độ khu đo.</div>
+                </div>
               </div>
 
               <!-- Hai khối nhập liệu tọa độ -->
@@ -2392,7 +2412,7 @@
               ⭕ Bán kính [C]
             </button>
             <button class="cad-btn" onclick="appCadTool.openPolarModal()"
-              title="Bắn điểm tiếp theo theo Cự ly & Góc phương vị (Phím tắt: D)">
+              title="Bắn điểm tiếp theo theo Cự ly & Góc định hướng (Phím tắt: D)">
               🎯 Bắn điểm [D]
             </button>
             <button class="cad-btn" onclick="appCadTool.openCoordModal()"
@@ -2667,7 +2687,7 @@
               📐 Ortho: TẮT [F8]
             </button>
             <button id="btnCadDynInput" class="cad-btn active" onclick="appCadTool.toggleDynamicInput()"
-              title="Thước đo động: Hiển thị cự ly cạnh và góc phương vị thời gian thực theo trỏ chuột">
+              title="Thước đo động: Hiển thị cự ly cạnh và góc định hướng thời gian thực theo trỏ chuột">
               📏 Thước DYN: BẬT
             </button>
             <button id="btnCadPolarTrack" class="cad-btn" onclick="appCadTool.togglePolarTracking()"
@@ -2787,7 +2807,7 @@
             <button type="button" id="btnCadRibbonSnapLine" class="cad-ribbon-btn active" onclick="appCadTool.toggleSnapLine()" title="Bắt cạnh khối liền kề [B]">
               <span class="ribbon-btn-icon">🔗</span><span class="ribbon-btn-text"> Cạnh [B]</span>
             </button>
-            <button type="button" id="btnCadRibbonDyn" class="cad-ribbon-btn active" onclick="appCadTool.toggleDynamicInput()" title="Hiển thị thước đo & phương vị động [DYN]">
+            <button type="button" id="btnCadRibbonDyn" class="cad-ribbon-btn active" onclick="appCadTool.toggleDynamicInput()" title="Hiển thị thước đo & góc định hướng động [DYN]">
               <span class="ribbon-btn-icon">📏</span><span class="ribbon-btn-text"> Thước [DYN]</span>
             </button>
             <button type="button" id="btnCadRibbonPolar" class="cad-ribbon-btn" onclick="appCadTool.togglePolarTracking()" title="Dóng góc theo bội số 90/45/30° từ đỉnh cuối [F10]">
@@ -3831,7 +3851,7 @@
           </div>
 
           <button class="btn-convert btn-wgs-to-vn2k" onclick="appGeodesy.calcDistAzimuth()">
-            📐 TÍNH CỰ LY & PHƯƠNG VỊ
+            📐 TÍNH CỰ LY & GÓC ĐỊNH HƯỚNG
           </button>
 
           <div id="boxGeoResult"
@@ -4050,7 +4070,7 @@
               <div class="manual-task-header-left">
                 <div class="manual-task-icon" style="color: #a78bfa;">📏</div>
                 <div>
-                  <div class="manual-task-title">2. Đo Cự Ly & Góc Phương Vị (Azimuth)</div>
+                  <div class="manual-task-title">2. Đo Cự Ly & Góc Định Hướng (α)</div>
                   <div class="manual-task-sub">Khoảng cách trắc địa • Góc định hướng thuận/nghịch</div>
                 </div>
               </div>
@@ -4058,7 +4078,7 @@
             </div>
             <div class="manual-task-body">
               Chọn 2 mốc bất kỳ từ sổ đo dự án hoặc nhập tọa độ để tính chiều dài mặt đất nằm ngang $S$ (m), chênh cao
-              $\Delta H$, độ dốc (%) và góc phương vị hướng tuyến $\alpha$ (độ, phút, giây). Hỗ trợ hiển thị trực quan
+              $\Delta H$, độ dốc (%) và góc định hướng của tuyến $\alpha$ (độ, phút, giây). Hỗ trợ hiển thị trực quan
               đoạn nối trên bản đồ vệ tinh.
             </div>
           </div>
@@ -4189,7 +4209,7 @@
             </div>
             <div class="manual-task-body">
               Bộ công cụ CAD chuyên nghiệp ngay trên nền bản đồ Leaflet: Vẽ ranh công trình, tự động hít (Snap) vào các
-              mốc tọa độ dự án, dựng điểm theo khoảng cách $L$ và góc phương vị $Az$, tạo đường song song (Offset) và
+              mốc tọa độ dự án, dựng điểm theo khoảng cách $L$ và góc định hướng $\alpha$, tạo đường song song (Offset) và
               xuất trực tiếp thành file AutoCAD (.dxf).
             </div>
           </div>
@@ -5511,6 +5531,16 @@
                     Múi 6° (k0=0.9996)
                   </button>
                 </div>
+                <div class="zone6-wrap" style="display:none; margin-top:8px;">
+                  <label class="form-label" style="font-size:11.5px; margin-bottom:4px; display:block;">Múi UTM (múi 6°):</label>
+                  <select class="app-select sel-zone6" onchange="appTransform.setZone6(this.value)" aria-label="Chọn múi UTM khi dùng múi 6°" style="width:100%; min-height:32px;">
+                    <option value="">Tự động theo KTT tỉnh</option>
+                    <option value="105">Múi 48 · KTT 105° (102°–108°Đ)</option>
+                    <option value="111">Múi 49 · KTT 111° (108°–114°Đ, Hoàng Sa)</option>
+                    <option value="117">Múi 50 · KTT 117° (114°–120°Đ, Trường Sa)</option>
+                  </select>
+                  <div class="zone6-edge-hint" style="display:none; font-size:11px; color:#fbbf24; margin-top:4px;">⚠️ KTT tỉnh gần ranh múi (108°/114°Đ): chọn múi theo kinh độ khu đo.</div>
+                </div>
               </div>
             </div>
 
@@ -5983,7 +6013,7 @@
                     <th style="text-align: right; padding-right: 12px; min-width: 115px;">X (Bắc) [m]</th>
                     <th style="text-align: right; padding-right: 12px; min-width: 115px;">Y (Đông) [m]</th>
                     <th style="text-align: right; padding-right: 12px; min-width: 110px;">Cạnh [m]</th>
-                    <th style="text-align: right; padding-right: 12px; min-width: 105px;">Phương vị (Az)</th>
+                    <th style="text-align: right; padding-right: 12px; min-width: 105px;">Góc định hướng (α)</th>
                     <th style="text-align: center; min-width: 85px;">Ghi chú</th>
                   </tr>
                 </thead>
@@ -7538,11 +7568,11 @@
   </div>
 
 
-  <!-- ================= MODAL BẮN ĐIỂM THEO CỰ LY & GÓC PHƯƠNG VỊ (3.5) ================= -->
+  <!-- ================= MODAL BẮN ĐIỂM THEO CỰ LY & GÓC ĐỊNH HƯỚNG (3.5) ================= -->
   <div id="modalCadPolarInput" class="modal-overlay">
     <div class="modal-box" style="max-width: 440px;">
       <div class="modal-title">
-        <span style="color: #93cc9c;">🎯 Bắn Đỉnh Theo Cự Ly & Phương Vị</span>
+        <span style="color: #93cc9c;">🎯 Bắn Đỉnh Theo Cự Ly & Góc Định Hướng</span>
         <button class="btn-modal-close" onclick="appCadTool.closePolarModal()">✕</button>
       </div>
       <div style="font-size: 12px; color: #a8a29e; margin-bottom: 10px;">
@@ -8527,7 +8557,7 @@
           <div class="drawer-leaf-item" id="drawerItem_geodesy" onclick="appNav.showScreen('geodesy')">
             <div class="drawer-leaf-icon" style="color: #fbbf24;">📐</div>
             <div class="drawer-leaf-text">
-              <div class="drawer-leaf-title">4.1 Bài toán trắc địa: cự ly, phương vị, diện tích</div>
+              <div class="drawer-leaf-title">4.1 Bài toán trắc địa: cự ly, góc định hướng, diện tích</div>
               <div class="drawer-leaf-sub">Thuận/nghịch tọa độ, diện tích Gauss & chu vi</div>
             </div>
             <div class="drawer-check-circle" title="Trạng thái chức năng">
@@ -8828,25 +8858,25 @@
        được nạp khi cần (loadLib trong mã nguồn chính); service worker đã lưu sẵn nên vẫn chạy ngoại tuyến. -->
   <script src="leaflet.js"></script>
   <script src="offline_regions.js"></script>
-  <script src="geodesy.js?v=2.8.66"></script>
+  <script src="geodesy.js?v=2.8.67"></script>
   <script src="pixoptimizer.js"></script>
-  <script src="src/core/cad_geometry.js?v=2.8.66"></script>
-  <script src="src/core/gis_io.js?v=2.8.66"></script>
-  <script src="src/core/dxf_writer.js?v=2.8.66"></script>
-  <script src="src/core/georef.js?v=2.8.66"></script>
-  <script src="src/core/parcel_links.js?v=2.8.66"></script>
-  <script src="src/core/nav_engine.js?v=2.8.66"></script>
-  <script src="src/ui/contrast_guard.js?v=2.8.66"></script>
-    <script src="src/core/planning_map.js?v=2.8.66"></script>
-<script src="app.js?v=2.8.66"></script>
-  <script src="field-workspace.js?v=2.8.66"></script>
-  <script src="vn2000-rezone.js?v=2.8.66"></script>
-  <script src="vn-admin-2025.js?v=2.8.66"></script>
-  <script src="import-preview.js?v=2.8.66"></script>
-  <script src="app-shell.js?v=2.8.66"></script>
-  <script src="assistant-core.js?v=2.8.66"></script>
-  <script src="assistant-dataset.js?v=2.8.66"></script>
-  <script src="assistant.js?v=2.8.66"></script>
+  <script src="src/core/cad_geometry.js?v=2.8.67"></script>
+  <script src="src/core/gis_io.js?v=2.8.67"></script>
+  <script src="src/core/dxf_writer.js?v=2.8.67"></script>
+  <script src="src/core/georef.js?v=2.8.67"></script>
+  <script src="src/core/parcel_links.js?v=2.8.67"></script>
+  <script src="src/core/nav_engine.js?v=2.8.67"></script>
+  <script src="src/ui/contrast_guard.js?v=2.8.67"></script>
+    <script src="src/core/planning_map.js?v=2.8.67"></script>
+<script src="app.js?v=2.8.67"></script>
+  <script src="field-workspace.js?v=2.8.67"></script>
+  <script src="vn2000-rezone.js?v=2.8.67"></script>
+  <script src="vn-admin-2025.js?v=2.8.67"></script>
+  <script src="import-preview.js?v=2.8.67"></script>
+  <script src="app-shell.js?v=2.8.67"></script>
+  <script src="assistant-core.js?v=2.8.67"></script>
+  <script src="assistant-dataset.js?v=2.8.67"></script>
+  <script src="assistant.js?v=2.8.67"></script>
 
   <!-- PWA SERVICE WORKER REGISTRATION -->
   <!-- Có bản mới: hiện thanh "Cập nhật" — chỉ tải lại khi người dùng bấm (không cắt ngang lúc đang đo, vẽ, nhập liệu). -->
@@ -9361,6 +9391,10 @@
             </select>
             <div style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #93cc9c; font-size: 12px;">▼</div>
           </div>
+          <label id="exportJoinRanhWrap" style="display: none; align-items: flex-start; gap: 8px; font-size: 12.5px; color: #d6d3d1; cursor: pointer; min-height: 32px; line-height: 1.35;">
+            <input type="checkbox" id="chkExportJoinRanh" style="width: 18px; height: 18px; margin-top: 1px; flex-shrink: 0; accent-color: #4fa46b;">
+            <span>Nối các mốc chưa gắn thửa thành <b>1 ranh khép kín theo thứ tự sổ đo</b> <span style="color:#a8a29e;">(chỉ dùng khi sổ đo là ranh của một thửa, đo lần lượt quanh ranh)</span></span>
+          </label>
         </div>
 
       </div>

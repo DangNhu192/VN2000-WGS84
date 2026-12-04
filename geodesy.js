@@ -435,10 +435,43 @@ function parseCoordinateNumber(str) {
  * @param {number} kttVal KTT tỉnh (độ thập phân)
  * @param {number} mui 3 | 6
  */
+// Múi 6° do người dùng chọn rõ (48/49/50 ⇄ 105°/111°/117°); null = tự động theo KTT tỉnh.
+// Tỉnh nằm vắt qua ranh múi (Đà Nẵng, Quảng Nam… KTT 107°45' nhưng phần lớn lãnh thổ ≥ 108°Đ) cần chọn tay.
+let _zone6CmOverride = null;
+function setZone6CentralMeridian(cm) {
+    const v = Number(cm);
+    _zone6CmOverride = (v === 105 || v === 111 || v === 117) ? v : null;
+    return _zone6CmOverride;
+}
+function getZone6CentralMeridian() { return _zone6CmOverride; }
+
 function effectiveCentralMeridian(kttVal, mui) {
     const k = Number(kttVal);
     if (Number(mui) !== 6 || !Number.isFinite(k)) return k;
+    // KTT đã là kinh tuyến giữa múi (điểm lưu từ v2.8.67 ghi KTT múi) → giữ nguyên, không bị lựa chọn hiện hành đè.
+    if (k === 105 || k === 111 || k === 117) return k;
+    if (_zone6CmOverride !== null) return _zone6CmOverride;
     return k < 108 ? 105 : (k < 114 ? 111 : 117);
+}
+
+/**
+ * Mốc múi 6° lưu TRƯỚC v2.8.66: X,Y chiếu theo KTT tỉnh (k0 0.9996) thay vì kinh tuyến giữa múi.
+ * Nhận diện bằng chính lat/lng của mốc: X,Y khớp phép chiếu cũ (< 5 cm) và lệch phép chiếu mới (> 1 m).
+ * @returns {null | {legacy:boolean, oldCm:number, newCm:number, X:number, Y:number}} X,Y = tọa độ tính lại theo múi mới
+ */
+function zone6LegacyCheck(p, kttVal) {
+    if (!p || Number(p.mui) !== 6) return null;
+    const x = Number(p.x), y = Number(p.y), lat = Number(p.lat), lng = Number(p.lng), k = Number(kttVal);
+    if (![x, y, lat, lng, k].every(Number.isFinite) || (lat === 0 && lng === 0)) return null;
+    const newCm = effectiveCentralMeridian(k, 6);
+    if (Math.abs(k - newCm) < 1e-9) return null;
+    const a = ModCS.Ellipsoid_WGS84.SemiMajorAxis, b = ModCS.Ellipsoid_WGS84.SemiMinorAxis;
+    const c = new CoordLatLong(lat, lng, 0, ModCS.Datum_WGS84);
+    c.toVN2000();
+    const oldP = new ProjTransverseMercator(a, b, 0.9996, k, 0, 0, 500000.0).forward(c.lat, c.lng);
+    const newP = new ProjTransverseMercator(a, b, 0.9996, newCm, 0, 0, 500000.0).forward(c.lat, c.lng);
+    const dOld = Math.hypot(oldP.X - x, oldP.Y - y), dNew = Math.hypot(newP.X - x, newP.Y - y);
+    return { legacy: dOld < 0.05 && dNew > 1, oldCm: k, newCm, X: newP.X, Y: newP.Y };
 }
 
 /** Số hiệu múi UTM của kinh tuyến giữa múi 6° (105° → 48, 111° → 49, 117° → 50). */
@@ -808,12 +841,36 @@ function validateVn2kCoordinates(x, y) {
     }
     // Kiểm tra dải giá trị thông thường của VN2000 tại Việt Nam
     const isNormalVnRange = (numX >= 500000 && numX <= 3000000 && numY >= 100000 && numY <= 900000);
+    // Xa KTT (Hoàng Sa, Trường Sa đổi theo KTT tỉnh đất liền): Y tới ~1 500 000 m vẫn là tọa độ thật.
+    const isPlausible = (numX >= 500000 && numX <= 3000000 && numY > 0 && numY < 1500000);
     return Ok({
         X: numX,
         Y: numY,
         isNormalVnRange,
+        isPlausible,
         warning: isNormalVnRange ? null : "⚠️ Tọa độ X hoặc Y có dải giá trị bất thường so với lưới chiếu VN-2000 tiêu chuẩn."
     });
+}
+
+/**
+ * Kiểm tra X,Y VN-2000 nhập tay. Chặn khi không thể là tọa độ VN-2000 (sai dấu ngăn nghìn, đảo X/Y…).
+ * Ngoài miền thường gặp (Y 100–900 km) nhưng đổi ra vẫn nằm trong lãnh thổ / vùng biển Việt Nam
+ * (Hoàng Sa, Trường Sa đổi theo KTT tỉnh đất liền, Y tới ~1 200 km) → cho đổi, kèm cảnh báo xa KTT.
+ * @returns {{ok:boolean, warn?:string, err?:string}}
+ */
+function checkVn2kInput(x, y, ktt, k0) {
+    if (typeof validateVn2kCoordinates !== 'function') return { ok: true };
+    const v = validateVn2kCoordinates(x, y);
+    if (!v.ok || !v.val.isPlausible) return { ok: false, err: `Tọa độ VN-2000 ngoài miền hợp lệ: X = ${x}, Y = ${y} — cần X (Bắc) 500 000–3 000 000 m, Y (Đông) 0–1 500 000 m. Kiểm tra dấu chấm/phẩy ngăn nghìn và thứ tự X, Y.` };
+    if (v.val.isNormalVnRange) return { ok: true };
+    try {
+        const w = convertVn2kToWgs(x, y, ktt, k0);
+        const wv = typeof validateWgsCoordinates === 'function' ? validateWgsCoordinates(w.lat, w.lng) : null;
+        if (wv && wv.ok && wv.val.isInsideVietnam) {
+            return { ok: true, warn: `Y = ${y} xa KTT (đổi ra ${w.lat.toFixed(4)}°B, ${w.lng.toFixed(4)}°Đ) — hợp lệ cho Hoàng Sa / Trường Sa, sai số chiếu lớn hơn bình thường.` };
+        }
+    } catch (e) {}
+    return { ok: false, err: `Tọa độ VN-2000 X = ${x}, Y = ${y} đổi ra nằm ngoài lãnh thổ và vùng biển Việt Nam — kiểm tra dấu ngăn nghìn, thứ tự X (Bắc), Y (Đông) và KTT.` };
 }
 
 /**
@@ -993,6 +1050,9 @@ if (typeof module !== 'undefined' && module.exports) {
         convertVn2kToWgs,
         convertVn2kToVn2k,
         effectiveCentralMeridian,
+        setZone6CentralMeridian,
+        getZone6CentralMeridian,
+        zone6LegacyCheck,
         utmZoneNumber,
         zoneDisplayLabel,
         normalizeSurveyPoints,
@@ -1007,6 +1067,7 @@ if (typeof module !== 'undefined' && module.exports) {
         Err,
         validateWgsCoordinates,
         validateVn2kCoordinates,
+        checkVn2kInput,
         doLineSegmentsIntersect,
         checkPolygonSelfIntersection
     };

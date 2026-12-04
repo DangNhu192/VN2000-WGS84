@@ -14,6 +14,7 @@ const AppState = {
     kttMin: 45,
     kttVal: 105.75,
     muiVal: 3, // 3° hoặc 6°
+    zone6Cm: null, // múi 6°: 105/111/117 do người dùng chọn (48/49/50); null = tự động theo KTT tỉnh
     scaleFactor: 0.9999, // 0.9999 cho Múi 3°, 0.9996 cho Múi 6°
     formatType: 0, // 0: dd.dddddd°, 1: dd° mm.mmm', 2: dd° mm' ss.ss"
     
@@ -126,6 +127,16 @@ function storeCadShapes(cleanKey, legacyName, json) {
 
 // ================= 1b. LƯU CÀI ĐẶT BỀN VỮNG TRÊN THIẾT BỊ =================
 // Ghi nhớ thông số người dùng (KTT, múi, định dạng, bản đồ, GPS, Snap CAD) giữa các lần mở app.
+// Nhãn hệ chiếu hiện hành cho giao diện / ghi chú / văn bản chép: múi 3° → KTT tỉnh "105°45'";
+// múi 6° → kinh tuyến giữa múi thực sự dùng để tính X,Y, vd. "105°00' (Múi 48)" — không ghi KTT tỉnh gây hiểu nhầm.
+function currentKttLabel() {
+    if (AppState.muiVal === 6 && typeof effectiveCentralMeridian === 'function') {
+        const cm = effectiveCentralMeridian(AppState.kttVal, 6);
+        return `${cm}°00' (Múi ${typeof utmZoneNumber === 'function' ? utmZoneNumber(cm) : Math.round((cm + 183) / 6)})`;
+    }
+    return `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2, '0')}'`;
+}
+
 const appSettings = {
     KEY: 'vn2k_app_settings_v1',
     _timer: null,
@@ -174,6 +185,8 @@ const appSettings = {
             AppState.muiVal = s.muiVal;
             AppState.scaleFactor = (s.muiVal === 3) ? 0.9999 : 0.9996;
         }
+        AppState.zone6Cm = [105, 111, 117].includes(s.zone6Cm) ? s.zone6Cm : null;
+        if (typeof setZone6CentralMeridian === 'function') setZone6CentralMeridian(AppState.zone6Cm);
         if ([0, 1, 2].includes(s.formatType)) AppState.formatType = s.formatType;
         if (['google_hybrid', 'esri_satellite', 'google_streets', 'opentopomap', 'google_terrain', 'osm_streets', 'none'].includes(s.activeBaseLayerId)) AppState.activeBaseLayerId = s.activeBaseLayerId;
         if (bool(s.is34ProvVisible) !== null) AppState.is34ProvVisible = s.is34ProvVisible;
@@ -201,6 +214,7 @@ const appSettings = {
             kttDeg: AppState.kttDeg,
             kttMin: AppState.kttMin,
             muiVal: AppState.muiVal,
+            zone6Cm: AppState.zone6Cm,
             formatType: AppState.formatType,
             activeBaseLayerId: AppState.activeBaseLayerId,
             is34ProvVisible: AppState.is34ProvVisible,
@@ -256,6 +270,7 @@ const appSettings = {
         const b6 = document.getElementById('btnMui6');
         if (b3) b3.classList.toggle('active', AppState.muiVal === 3);
         if (b6) b6.classList.toggle('active', AppState.muiVal === 6);
+        if (typeof appTransform !== 'undefined' && appTransform.syncZone6Ui) appTransform.syncZone6Ui();
         const fmt = document.getElementById('selFormatWgs');
         if (fmt) fmt.value = String(AppState.formatType);
         const dBtn = document.getElementById('btnToggleDistance');
@@ -2474,6 +2489,7 @@ const appNav = window.appNav = {
         // Múi 6°: chiếu theo kinh tuyến giữa múi UTM (105°/111°/117°), không theo KTT tỉnh → ghi rõ "Múi 48 (KTT 105°)".
         const zone6Lbl = (AppState.muiVal === 6 && typeof zoneDisplayLabel === 'function') ? zoneDisplayLabel(kttVal, 6, isEn) : '';
         if (muiEl) muiEl.innerText = zone6Lbl ? `${zone6Lbl} (k0 = ${AppState.scaleFactor})` : (isEn ? `Zone ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})` : `Múi ${AppState.muiVal}° (k0 = ${AppState.scaleFactor})`);
+        if (typeof appTransform !== 'undefined' && appTransform.syncZone6Ui) appTransform.syncZone6Ui();
 
         // Cập nhật chip hiển thị KTT ở màn hình chuyển đổi
         const tfDms = document.getElementById('tfKttDmsText');
@@ -2578,7 +2594,7 @@ const appDashboard = {
         { id: 'batch', name: 'Chuyển Đổi Hàng Loạt & Nhập File', short: 'Chuyển Đổi Hàng Loạt', dock: 'Hàng Loạt', icon: '📑', color: 'cyan', tag: 'Nhiều điểm', sub: 'Dán bảng • CSV/Excel • Quét ảnh OCR', action: () => appNav.navigateTo('batch_import') },
         { id: 'rezone', name: 'Đổi KTT / Múi Chiếu VN-2000', short: 'Đổi KTT / Múi', dock: 'Đổi KTT', icon: '🔁', color: 'blue', tag: 'VN-2000 ⇄ VN-2000', sub: 'Giữa các KTT, múi 3°/6°', action: () => appNav.navigateTo('rezone') },
         { id: 'transform_map', name: 'Bản Đồ Chuyển Đổi & Chấm Điểm', short: 'Chấm Tọa Độ', dock: 'Chấm Điểm', icon: '📍', color: 'emerald', tag: 'Chấm lấy tọa độ', sub: 'Chạm bản đồ để lấy tọa độ VN-2000', action: () => appNav.navigateTo('transform_map') },
-        { id: 'geodesy', name: 'Bài Toán Trắc Địa', short: 'Bài Toán Trắc Địa', dock: 'Bài Toán', icon: '🧮', color: 'yellow', tag: 'Cự ly • Phương vị', sub: 'Thuận/nghịch, diện tích Gauss & chu vi', action: () => appNav.showScreen('geodesy') },
+        { id: 'geodesy', name: 'Bài Toán Trắc Địa', short: 'Bài Toán Trắc Địa', dock: 'Bài Toán', icon: '🧮', color: 'yellow', tag: 'Cự ly • Góc định hướng', sub: 'Thuận/nghịch, diện tích Gauss & chu vi', action: () => appNav.showScreen('geodesy') },
         { id: 'settings_ktt', name: 'Cài Đặt Kinh Tuyến Trục (KTT)', short: 'Kinh Tuyến Trục', dock: 'KTT', icon: '🌐', color: 'slate', tag: 'Tỉnh / Múi', sub: '34 tỉnh mới, 63 tỉnh cũ, theo GPS', action: () => appNav.navigateTo('settings_ktt') }
     ],
 
@@ -3146,7 +3162,7 @@ const appDashboard = {
                 if (vn && (vn.x || vn.X)) {
                     const vx = vn.x || vn.X;
                     const vy = vn.y || vn.Y;
-                    vnStr = `VN-2000 (X): ${vx.toFixed(3)} m\r\nVN-2000 (Y): ${vy.toFixed(3)} m\r\nKTT: ${AppState.provinceName || 'Tỉnh'} ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'\r\n`;
+                    vnStr = `VN-2000 (X): ${vx.toFixed(3)} m\r\nVN-2000 (Y): ${vy.toFixed(3)} m\r\nKTT: ${AppState.provinceName || 'Tỉnh'} ${currentKttLabel()}\r\n`;
                 }
             }
         } catch (e) {}
@@ -3298,11 +3314,47 @@ const appTransform = {
         AppState.scaleFactor = (mui === 3) ? 0.9999 : 0.9996;
         document.getElementById('btnMui3').classList.toggle('active', mui === 3);
         document.getElementById('btnMui6').classList.toggle('active', mui === 6);
+        this.syncZone6Ui();
         appNav.updateBanner();
         appSettings.save();
         showToast(mui === 6 && typeof zoneDisplayLabel === 'function'
-            ? `Đã chọn ${zoneDisplayLabel(AppState.kttVal, 6)} — k0 = 0.9996, chiếu theo kinh tuyến giữa múi UTM, không theo KTT tỉnh`
+            ? `Đã chọn ${zoneDisplayLabel(AppState.kttVal, 6)} — k0 = 0.9996, chiếu theo kinh tuyến giữa múi UTM, không theo KTT tỉnh${this.zone6NearEdge() ? '. ⚠️ Tỉnh nằm gần ranh múi 48/49 hoặc 49/50 — chọn múi theo kinh độ khu đo ở ô "Múi UTM".' : ''}`
             : `Đã chọn Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
+    },
+
+    // KTT tỉnh cách ranh múi UTM (108°, 114°) dưới 0.5° → tự động theo KTT dễ sai múi (Đà Nẵng, Quảng Nam 107°45').
+    zone6NearEdge() {
+        const k = Number(AppState.kttVal);
+        return AppState.zone6Cm === null && [108, 114].some(e => Math.abs(k - e) < 0.5);
+    },
+
+    /** Múi 6°: chọn rõ múi UTM 48/49/50 (KTT 105°/111°/117°) hoặc '' = tự động theo KTT tỉnh. */
+    setZone6(v) {
+        const cm = parseInt(v, 10);
+        AppState.zone6Cm = [105, 111, 117].includes(cm) ? cm : null;
+        if (typeof setZone6CentralMeridian === 'function') setZone6CentralMeridian(AppState.zone6Cm);
+        this.syncZone6Ui();
+        appNav.updateBanner();
+        appSettings.save();
+        if (AppState.muiVal === 6 && typeof zoneDisplayLabel === 'function') {
+            showToast(`Đã chọn ${zoneDisplayLabel(AppState.kttVal, 6)} — k0 = 0.9996${AppState.zone6Cm === null ? ' (tự động theo KTT tỉnh)' : ''}`);
+        }
+        if (typeof appTransformMap !== 'undefined' && appTransformMap.pickedSinglePoint) appTransformMap.executeSingleConvert('auto');
+    },
+
+    // Đồng bộ mọi ô "Múi UTM" (thẻ chuyển đổi, bảng trượt bản đồ, Cài đặt): chỉ hiện khi đang múi 6°.
+    syncZone6Ui() {
+        if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+        const autoCm = (() => { const k = Number(AppState.kttVal); return k < 108 ? 105 : (k < 114 ? 111 : 117); })();
+        const zn = cm => Math.round((cm + 183) / 6);
+        document.querySelectorAll('.sel-zone6').forEach(sel => {
+            const wrap = sel.closest('.zone6-wrap') || sel;
+            wrap.style.display = AppState.muiVal === 6 ? '' : 'none';
+            const autoOpt = sel.querySelector('option[value=""]');
+            if (autoOpt) autoOpt.textContent = `Tự động theo KTT tỉnh — Múi ${zn(autoCm)} (${autoCm}°)`;
+            sel.value = AppState.zone6Cm === null ? '' : String(AppState.zone6Cm);
+        });
+        document.querySelectorAll('.zone6-edge-hint').forEach(el => { el.style.display = (AppState.muiVal === 6 && this.zone6NearEdge()) ? '' : 'none'; });
     },
 
     onProvinceChange() {
@@ -3435,8 +3487,9 @@ const appTransform = {
             return;
         }
 
-        // Tự động đảo nếu nhập ngược X và Y (VN-2000: X Bắc ~ 7 chữ số 1tr-2tr, Y Đông ~ 6 chữ số 300k-700k)
-        if (x < 1000000 && y > 1000000) {
+        // Tự động đảo nếu nhập ngược X và Y (VN-2000: X Bắc ~ 7 chữ số 1tr-2tr, Y Đông ~ 6 chữ số 300k-700k).
+        // Trường Sa (X < 1 000 000, Y > 1 000 000 theo KTT đất liền) là tọa độ thật → chỉ đảo khi thứ tự gốc không đổi được.
+        if (x < 1000000 && y > 1000000 && !checkVn2kInput(x, y, AppState.kttVal, AppState.scaleFactor).ok) {
             const temp = x;
             x = y;
             y = temp;
@@ -3446,13 +3499,9 @@ const appTransform = {
         }
 
         // Kiểm tra miền giá trị VN-2000: "1.191.842,445" trước đây đọc thành 1.191 rồi vẫn đổi ra lat ≈ 0° mà không báo.
-        if (typeof validateVn2kCoordinates === 'function') {
-            const vv = validateVn2kCoordinates(x, y);
-            if (!vv.ok || !vv.val.isNormalVnRange) {
-                showToast(`⛔ Tọa độ VN-2000 ngoài miền hợp lệ: X = ${x}, Y = ${y} — cần X (Bắc) 500 000–3 000 000 m, Y (Đông) 100 000–900 000 m. Kiểm tra dấu chấm/phẩy ngăn nghìn và thứ tự X, Y.`, true);
-                return;
-            }
-        }
+        const vin = checkVn2kInput(x, y, AppState.kttVal, AppState.scaleFactor);
+        if (!vin.ok) { showToast(`⛔ ${vin.err}`, true); return; }
+        if (vin.warn) showToast(`⚠️ ${vin.warn}`);
 
         try {
             const coord = convertVn2kToWgs(x, y, AppState.kttVal, AppState.scaleFactor);
@@ -4419,7 +4468,7 @@ const appTransform = {
                 }
             }
 
-            const kttStr = `${AppState.provinceName} (${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}', Múi ${AppState.muiVal}°)`;
+            const kttStr = `${AppState.provinceName} (${currentKttLabel()}, Múi ${AppState.muiVal}°)`;
             this.multiConvertedResults.push({
                 stt: idx + 1,
                 name: pt.name || `P${idx + 1}`,
@@ -4721,7 +4770,7 @@ const appTransform = {
         if (!tbody || !this.multiConvertedResults) return;
         tbody.innerHTML = '';
         const valid = this.multiConvertedResults.filter(r => r.x !== 'Lỗi' && r.y !== 'Lỗi');
-        const kttStr = `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (${AppState.muiVal}°)`;
+        const kttStr = `${currentKttLabel()} (${AppState.muiVal}°)`;
 
         valid.forEach((r, idx) => {
             const tr = document.createElement('tr');
@@ -4938,7 +4987,7 @@ const appTransform = {
         if (elY) elY.innerText = parseFloat(pt.y).toFixed(3);
         if (elLat) elLat.innerText = formatLatLong(pt.lat, AppState.formatType);
         if (elLng) elLng.innerText = formatLatLong(pt.lng, AppState.formatType);
-        if (elKtt) elKtt.innerText = `${AppState.provinceName} (KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}', Múi ${AppState.muiVal}°)`;
+        if (elKtt) elKtt.innerText = `${AppState.provinceName} (KTT: ${currentKttLabel()}, Múi ${AppState.muiVal}°)`;
 
         box.style.display = 'block';
 
@@ -5030,7 +5079,7 @@ const appTransform = {
             h: parseFloat(pt.h) || 0,
             ktt: AppState.kttDeg ? `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'` : '105°45\'',
             mui: AppState.muiVal || 3,
-            note: `Chuyển đổi KTT ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`
+            note: `Chuyển đổi KTT ${currentKttLabel()}`
         };
         if (typeof appData !== 'undefined' && appData.openExportModal) {
             appData._customExportPoints = [ptObj];
@@ -5100,12 +5149,12 @@ const appTransform = {
         if (nameInput) nameInput.value = pt.name || 'M_CHUYENDO';
 
         const noteInput = document.getElementById('singleSavePointNote');
-        if (noteInput) noteInput.value = `Chuyển đổi KTT ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (Múi ${AppState.muiVal || 3}°)`;
+        if (noteInput) noteInput.value = `Chuyển đổi KTT ${currentKttLabel()} (Múi ${AppState.muiVal || 3}°)`;
 
         // Bảng xem trước thông số
         const tbody = document.getElementById('singleSavePreviewBody');
         if (tbody) {
-            const kttStr = `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (Múi ${AppState.muiVal || 3}°)`;
+            const kttStr = `${currentKttLabel()} (Múi ${AppState.muiVal || 3}°)`;
             tbody.innerHTML = `
                 <tr><td style="color:#94a3b8;padding:5px 8px;">VN-2000 X (Bắc)</td><td style="text-align:right;font-family:monospace;font-weight:700;color:#fde047;padding:5px 8px;">${parseFloat(pt.x || 0).toFixed(3)} m</td></tr>
                 <tr><td style="color:#94a3b8;padding:5px 8px;">VN-2000 Y (Đông)</td><td style="text-align:right;font-family:monospace;font-weight:700;color:#fde047;padding:5px 8px;">${parseFloat(pt.y || 0).toFixed(3)} m</td></tr>
@@ -5163,7 +5212,7 @@ const appTransform = {
             h: parseFloat(pt.h) || 0,
             mui: AppState.muiVal || 3,
             ktt: `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`,
-            note: finalNote || `Chuyển đổi KTT ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`,
+            note: finalNote || `Chuyển đổi KTT ${currentKttLabel()}`,
             project: chosenProj,
             time: new Date().toISOString()
         };
@@ -5243,7 +5292,7 @@ const appTransform = {
                 h: h,
                 lat: lat,
                 lng: lng,
-                note: `Chuyển đổi KTT ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`
+                note: `Chuyển đổi KTT ${currentKttLabel()}`
             };
             appData.addPoint(projName, pointObj);
             triggerHaptic('success');
@@ -5268,7 +5317,7 @@ const appTransform = {
             showToast("⚠️ Chưa có kết quả chuyển đổi!");
             return;
         }
-        const text = `Tên điểm: ${pt.name}\r\nVN-2000: X=${parseFloat(pt.x).toFixed(3)}, Y=${parseFloat(pt.y).toFixed(3)}\r\nWGS-84: Lat=${pt.lat.toFixed(7)}°, Lng=${pt.lng.toFixed(7)}°\r\nKTT: ${AppState.provinceName} (${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}', Múi ${AppState.muiVal}°)`;
+        const text = `Tên điểm: ${pt.name}\r\nVN-2000: X=${parseFloat(pt.x).toFixed(3)}, Y=${parseFloat(pt.y).toFixed(3)}\r\nWGS-84: Lat=${pt.lat.toFixed(7)}°, Lng=${pt.lng.toFixed(7)}°\r\nKTT: ${AppState.provinceName} (${currentKttLabel()}, Múi ${AppState.muiVal}°)`;
         copyToClipboard(text);
     },
 
@@ -5567,7 +5616,7 @@ const appTransform = {
                 VN2000 X: <b style="color: #4ade80;">${xStr}</b> m<br>
                 VN2000 Y: <b style="color: #4ade80;">${yStr}</b> m<br>
                 WGS-84: <span style="color: #e2e8f0;">${latStr}, ${lngStr}</span><br>
-                <span style="font-size: 11px; color: #94a3b8;">${AppState.provinceName} (KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}', Múi ${AppState.muiVal}°)</span>
+                <span style="font-size: 11px; color: #94a3b8;">${AppState.provinceName} (KTT: ${currentKttLabel()}, Múi ${AppState.muiVal}°)</span>
             </div>
         `).openPopup();
 
@@ -6153,6 +6202,7 @@ const appTransformMap = {
         const btn6 = document.getElementById('btnSheetMui6');
         if (btn3) btn3.classList.toggle('active', mui === 3);
         if (btn6) btn6.classList.toggle('active', mui === 6);
+        if (typeof appTransform !== 'undefined' && appTransform.syncZone6Ui) appTransform.syncZone6Ui();
         showToast(mui === 6 && typeof zoneDisplayLabel === 'function'
             ? `⚙️ Đã chuyển sang ${zoneDisplayLabel(AppState.kttVal, 6)} (k0 = 0.9996)`
             : `⚙️ Đã chuyển sang Múi ${mui}° (k0 = ${AppState.scaleFactor})`);
@@ -6261,7 +6311,7 @@ const appTransformMap = {
 
         if (rVn2k) rVn2k.innerText = `X: ${x.toFixed(3)} m | Y: ${y.toFixed(3)} m`;
         if (rWgs) rWgs.innerText = `Lat: ${lat.toFixed(6)}° | Lng: ${lng.toFixed(6)}°`;
-        if (rKtt) rKtt.innerText = `KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (${AppState.provinceName || 'Mặc định'}) • Múi ${AppState.scaleFactor === 0.9999 ? '3°' : '6°'}`;
+        if (rKtt) rKtt.innerText = `KTT: ${currentKttLabel()} (${AppState.provinceName || 'Mặc định'}) • Múi ${AppState.scaleFactor === 0.9999 ? '3°' : '6°'}`;
         if (rTime) rTime.innerText = new Date().toLocaleTimeString('vi-VN');
         if (box) box.style.display = 'block';
     },
@@ -6588,7 +6638,7 @@ const appTransformMap = {
             h: 0,
             lat: parseFloat(p.lat) || 0,
             lng: parseFloat(p.lng) || 0,
-            note: `Chuyển đổi KTT ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`
+            note: `Chuyển đổi KTT ${currentKttLabel()}`
         };
         if (typeof appData !== 'undefined' && appData.addPoint) {
             appData.addPoint(curProj, newPt);
@@ -6704,7 +6754,7 @@ const appTransformMap = {
                 });
                 L.marker([fLat, fLng], { icon })
                     .addTo(this.singleConvertedLayer)
-                    .bindPopup(`<b>${p.name || 'Điểm Chuyển Đổi'}</b><br>VN-2000 X: <b>${fX.toFixed(3)}</b> m<br>VN-2000 Y: <b>${fY.toFixed(3)}</b> m<br>WGS-84: ${fLat.toFixed(6)}°, ${fLng.toFixed(6)}°<br>KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`)
+                    .bindPopup(`<b>${p.name || 'Điểm Chuyển Đổi'}</b><br>VN-2000 X: <b>${fX.toFixed(3)}</b> m<br>VN-2000 Y: <b>${fY.toFixed(3)}</b> m<br>WGS-84: ${fLat.toFixed(6)}°, ${fLng.toFixed(6)}°<br>KTT: ${currentKttLabel()}`)
                     .openPopup();
                 this.map.setView([fLat, fLng], 17);
                 setTimeout(() => this.map.invalidateSize(), 200);
@@ -7284,7 +7334,7 @@ const appGps = {
         } else if (status === 'active') {
             btn.classList.add('gps-active');
             const acc = (accuracy !== undefined && accuracy !== null) ? accuracy : (AppState.lastGps?.accuracy || 0);
-            const accStr = acc > 0 ? (acc < 10 ? `±${acc.toFixed(1)}m` : `±${Math.round(acc)}m`) : 'Bật';
+            const accStr = acc > 0 ? (acc < 10 ? `±${acc.toFixed(acc < 0.1 ? 2 : 1)}m` : `±${Math.round(acc)}m`) : 'Bật';
             btn.title = `GPS hoạt động tốt: Sai số thực tế ${accStr}. Bấm để tắt GPS`;
             if (dot) dot.className = 'gps-dot active';
             txt.innerText = `🛰️ ${accStr}`;
@@ -7418,10 +7468,10 @@ const appGps = {
 
         if (latEl) latEl.innerText = formatLatLong(AppState.lastGps.lat, 0);
         if (lngEl) lngEl.innerText = formatLatLong(AppState.lastGps.lng, 0);
-        if (accEl) accEl.innerText = `±${AppState.lastGps.accuracy.toFixed(1)} m`;
+        if (accEl) accEl.innerText = `±${AppState.lastGps.accuracy.toFixed(AppState.lastGps.accuracy < 0.1 ? 2 : 1)} m`;
         if (spdEl) spdEl.innerText = `${AppState.lastGps.speed} km/h`;
         if (altEl) altEl.innerText = `${AppState.lastGps.altitude ? AppState.lastGps.altitude.toFixed(1) : '--'} m`;
-        if (provEl) provEl.innerText = `${AppState.provinceName} (KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}')`;
+        if (provEl) provEl.innerText = `${AppState.provinceName} (KTT: ${currentKttLabel()})`;
 
         if (badge) {
             badge.innerText = "🟢 Hoạt động";
@@ -9241,7 +9291,7 @@ const appMap = {
         if (nameLabel) nameLabel.innerText = `Dự án: ${curProj}`;
 
         const kttInfo = document.getElementById('pmbKttInfo');
-        if (kttInfo) kttInfo.innerText = `KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (${AppState.provinceName})`;
+        if (kttInfo) kttInfo.innerText = `KTT: ${currentKttLabel()} (${AppState.provinceName})`;
 
         // Lấy danh sách mốc
         const pts = appData.getPoints(curProj) || [];
@@ -9434,7 +9484,7 @@ const appMap = {
         const shapes = (typeof appCadTool !== 'undefined' && appCadTool.savedShapes) ? appCadTool.savedShapes : [];
 
         let lines = [`=== BẢNG KÊ DỰ ÁN: ${curProj} ===`];
-        lines.push(`Kinh tuyến trục: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (${AppState.provinceName})`);
+        lines.push(`Kinh tuyến trục: ${currentKttLabel()} (${AppState.provinceName})`);
         lines.push("");
         lines.push("[1. DANH SÁCH CÁC KHỐI CAD / THỬA ĐẤT]");
         lines.push("STT\tTên khối\tLoại\tChu vi (m)\tDiện tích (m²)");
@@ -9695,8 +9745,100 @@ const appData = {
 
     savePoints(projectName, points) {
         const key = `vn2k_pts_${projectName}`;
-        if (Array.isArray(points)) points.forEach(sanitizeUserFields);
+        if (Array.isArray(points)) points.forEach(p => { sanitizeUserFields(p); appData.stampZone6(p); });
         return safeStorage.setItem(key, JSON.stringify(points));
+    },
+
+    // KTT (độ thập phân) ghi trên mốc: số hoặc chuỗi "105°45'".
+    _kttOfPoint(p) {
+        if (typeof p.kttVal === 'number' && p.kttVal > 100 && p.kttVal < 120) return p.kttVal;
+        if (typeof p.ktt === 'number') return p.ktt;
+        const m = String(p.ktt || '').match(/(1[01]\d)\s*[°o]\s*(\d{1,2})?/);
+        return m ? Number(m[1]) + (Number(m[2]) || 0) / 60 : NaN;
+    },
+
+    /**
+     * Mốc múi 6°: ghi rõ kinh tuyến giữa múi đã dùng để tính X,Y (cm6) và đặt KTT của mốc = KTT múi (105°/111°/117°),
+     * KTT tỉnh giữ ở kttTinh. Nhờ vậy đổi lựa chọn múi sau này không làm đọc sai X,Y đã lưu.
+     * Mốc cũ (trước v2.8.66, X,Y theo KTT tỉnh) mang cờ zone6Legacy → không đóng dấu cho tới khi tính lại.
+     */
+    stampZone6(p) {
+        if (!p || Number(p.mui) !== 6 || p.zone6Legacy || Number.isFinite(p.cm6) || typeof effectiveCentralMeridian !== 'function') return p;
+        const k = appData._kttOfPoint(p);
+        if (!Number.isFinite(k)) return p;
+        const cm = effectiveCentralMeridian(k, 6);
+        p.cm6 = cm;
+        if (Math.abs(k - cm) > 1e-9) { p.kttTinh = p.ktt; p.ktt = `${cm}°00'`; }
+        return p;
+    },
+
+    /**
+     * Quét mốc múi 6° lưu trước v2.8.66 (X,Y chiếu theo KTT tỉnh): đánh dấu zone6Legacy, mốc mới thì đóng dấu cm6.
+     * @returns {{ total:number, byProject:Object<string,number> }}
+     */
+    scanLegacyZone6() {
+        const res = { total: 0, byProject: {} };
+        if (typeof zone6LegacyCheck !== 'function') return res;
+        (AppState.projectsList || []).forEach(proj => {
+            let raw;
+            try { raw = JSON.parse(localStorage.getItem(`vn2k_pts_${proj}`) || '[]'); } catch (e) { return; }
+            if (!Array.isArray(raw)) return;
+            let changed = false, n = 0;
+            raw.forEach(p => {
+                if (!p || Number(p.mui) !== 6 || Number.isFinite(p.cm6)) return;
+                if (p.zone6Legacy) { n++; return; }
+                const chk = zone6LegacyCheck(p, appData._kttOfPoint(p));
+                if (chk && chk.legacy) { p.zone6Legacy = true; n++; changed = true; }
+                else if (chk || Number.isFinite(appData._kttOfPoint(p))) { appData.stampZone6(p); changed = true; }
+            });
+            if (changed) safeStorage.setItem(`vn2k_pts_${proj}`, JSON.stringify(raw));
+            if (n) { res.byProject[proj] = n; res.total += n; }
+        });
+        return res;
+    },
+
+    /** Tính lại X,Y của mốc múi 6° cũ từ lat/lng theo kinh tuyến giữa múi hiện hành; giữ X,Y cũ ở xOld/yOld. */
+    recomputeLegacyZone6() {
+        let done = 0, skipped = 0;
+        (AppState.projectsList || []).forEach(proj => {
+            let raw;
+            try { raw = JSON.parse(localStorage.getItem(`vn2k_pts_${proj}`) || '[]'); } catch (e) { return; }
+            if (!Array.isArray(raw)) return;
+            let changed = false;
+            raw.forEach(p => {
+                if (!p || !p.zone6Legacy) return;
+                const chk = zone6LegacyCheck(p, appData._kttOfPoint(p));
+                if (!chk) { skipped++; return; }
+                p.xOld = p.x; p.yOld = p.y;
+                p.x = chk.X.toFixed(3); p.y = chk.Y.toFixed(3);
+                delete p.zone6Legacy;
+                p.cm6 = chk.newCm;
+                p.kttTinh = p.ktt; p.ktt = `${chk.newCm}°00'`;
+                p.note = `${p.note ? p.note + ' · ' : ''}Tính lại X,Y theo múi 6° KTT ${chk.newCm}° (v2.8.67)`;
+                done++; changed = true;
+            });
+            if (changed) safeStorage.setItem(`vn2k_pts_${proj}`, JSON.stringify(raw));
+        });
+        return { done, skipped };
+    },
+
+    // Khởi động: có mốc múi 6° cũ → hỏi tính lại (hỏi mỗi lần mở app tới khi xử lý xong, trừ khi chọn "không hỏi lại").
+    checkLegacyZone6() {
+        let r;
+        try { r = appData.scanLegacyZone6(); } catch (e) { return null; }
+        if (!r.total) return r;
+        try { if (localStorage.getItem('vn2k_zone6_legacy_dismiss') === String(r.total)) return r; } catch (e) {}
+        const list = Object.entries(r.byProject).slice(0, 5).map(([k, v]) => `• ${k}: ${v} mốc`).join('\n');
+        const msg = `Phát hiện ${r.total} mốc múi 6° lưu trước bản 2.8.66: X,Y của chúng tính theo KTT tỉnh, trong khi app nay chiếu múi 6° theo kinh tuyến giữa múi UTM (105°/111°/117°) — đọc tiếp sẽ lệch hàng chục km.\n\n${list}\n\nOK = tính lại X,Y từ kinh độ/vĩ độ đã lưu (X,Y cũ giữ ở cột xOld/yOld).\nHủy = để sau (sẽ hỏi lại lần mở sau).`;
+        setTimeout(() => {
+            if (typeof confirm !== 'function') return;
+            if (confirm(msg)) {
+                const out = appData.recomputeLegacyZone6();
+                showToast(`✓ Đã tính lại ${out.done} mốc múi 6° theo kinh tuyến giữa múi${out.skipped ? ` — ${out.skipped} mốc thiếu kinh/vĩ độ, giữ nguyên` : ''}.`);
+                if (AppState.currentScreen === 'datamgmt' && appData.refreshTable) appData.refreshTable();
+            }
+        }, 1800);
+        return r;
     },
 
     addPoint(projectName, point) {
@@ -11521,7 +11663,7 @@ function doGet(e) {
         if (projEl) projEl.innerText = projName;
         const kttEl = document.getElementById('exportModalKttInfo');
         if (kttEl) {
-            const kttStr = AppState.kttDeg ? `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2, '0')}'` : "105°45'";
+            const kttStr = AppState.kttDeg ? `${currentKttLabel()}` : "105°45'";
             kttEl.innerText = `KTT: ${kttStr} • Múi ${AppState.muiVal || 3}° • ${AppState.provinceName || 'Việt Nam'}`;
         }
         const badgeEl = document.getElementById('exportModalPointBadge');
@@ -11800,6 +11942,9 @@ function doGet(e) {
         if (selDropdown && selDropdown.value !== fmt) {
             selDropdown.value = fmt;
         }
+        // Tùy chọn nối mốc thành ranh: chỉ cho các định dạng vector GIS (KML / GeoJSON / GPX / WKT)
+        const joinWrap = document.getElementById('exportJoinRanhWrap');
+        if (joinWrap) joinWrap.style.display = ['kml', 'geojson', 'gpx', 'wkt'].includes(fmt) ? 'flex' : 'none';
 
         const radio = document.querySelector(`input[name="exportFormatRadio"][value="${fmt}"]`);
         if (radio) radio.checked = true;
@@ -12174,7 +12319,9 @@ function doGet(e) {
         }
 
         const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "DuAn";
-        const kttStr = (AppState.kttDeg ? (AppState.kttDeg + '°' + String(AppState.kttMin).padStart(2,'0') + "'") : "105°45'");
+        const kttStr = (AppState.muiVal === 6 && typeof effectiveCentralMeridian === 'function')
+            ? `${effectiveCentralMeridian(AppState.kttVal, 6)}°00'`   // múi 6°: KTT múi thực sự dùng để tính X,Y
+            : (AppState.kttDeg ? (AppState.kttDeg + '°' + String(AppState.kttMin).padStart(2,'0') + "'") : "105°45'");
 
         const features = [];
         // Đỉnh chung của nhiều thửa lưu một lần mỗi thửa → chỉ ghi một điểm
@@ -12237,7 +12384,7 @@ function doGet(e) {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast(`✓ Đã xuất tệp dữ liệu Vector GeoJSON: ${filename}`);
+        showToast(`✓ Đã xuất tệp dữ liệu Vector GeoJSON: ${filename}${geo.joinNote ? '\n' + geo.joinNote : ''}`, !!geo.joinNote);
     },
 
     // ===== Bộ xuất vector GIS dùng chung cho sổ đo dự án (GPX / WKT) =====
@@ -12282,7 +12429,31 @@ function doGet(e) {
             try { shapes = appCadTool.shapesFromTaggedPoints(tagged.map(p => Object.assign({}, p)), AppState.currentProject || 'DuAn') || []; } catch (e) { shapes = []; }
             appGis.featuresFromShapes(shapes.filter(sh => sh.mode !== 'point')).forEach(f => geometry.push(f));
         }
-        return { points, geometry };
+        // Người dùng chọn rõ "nối mốc thành ranh": các mốc CHƯA gắn thửa nối theo thứ tự sổ đo thành 1 đa giác khép kín.
+        let joinNote = '';
+        const joinChk = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('chkExportJoinRanh') : null;
+        if (joinChk && joinChk.checked && typeof appGis !== 'undefined' && typeof appGis.featuresFromShapes === 'function') {
+            const r = this.joinedRanhShape(raw);
+            if (r.shape) appGis.featuresFromShapes([r.shape]).forEach(f => geometry.push(f));
+            joinNote = r.warning || '';
+        }
+        return { points, geometry, joinNote };
+    },
+
+    /** Mốc chưa gắn thửa (không shapeName/blockName) → 1 ranh khép kín theo thứ tự sổ đo; cảnh báo nếu ranh tự cắt. */
+    joinedRanhShape(raw) {
+        const seen = new Set();
+        const verts = (raw || [])
+            .filter(p => p && !p.shapeName && !p.blockName)
+            .map(p => ({ name: p.name || '', lat: parseFloat(p.lat), lng: parseFloat(p.lng), h: parseFloat(p.h) || 0, x: parseFloat(p.x) || 0, y: parseFloat(p.y) || 0 }))
+            .filter(p => isFinite(p.lat) && isFinite(p.lng) && p.lat !== 0 && p.lng !== 0)
+            .filter(p => { const k = p.lat.toFixed(8) + '|' + p.lng.toFixed(8); if (seen.has(k)) return false; seen.add(k); return true; });
+        if (verts.length < 3) return { shape: null, warning: '⚠️ Cần ít nhất 3 mốc chưa gắn thửa để nối thành ranh — chỉ xuất dạng điểm.' };
+        let warning = '';
+        const geo = (typeof CadGeometryEngine !== 'undefined') ? CadGeometryEngine : null;
+        const bad = geo && geo.findSelfIntersection ? geo.findSelfIntersection(verts.map(v => ({ x: v.x, y: v.y }))) : null;
+        if (bad) warning = `⚠️ Ranh nối theo thứ tự sổ đo TỰ CẮT (cạnh ${bad[0] + 1} và cạnh ${bad[1] + 1}) — kiểm tra thứ tự mốc; diện tích trong GIS sẽ sai.`;
+        return { shape: { name: 'Ranh nối theo thứ tự sổ đo', mode: 'polygon', vertices: verts }, warning };
     },
 
     // Xuất GPS Exchange (.gpx): waypoint + track mở bằng Google Earth, Garmin, QGIS
@@ -12299,7 +12470,7 @@ function doGet(e) {
         const projName = this._exportBaseName();
         const text = GisIO.toGpxText(appGis.featuresFromPoints(g.points).concat(g.geometry), { creator: 'VN2000-PWA' });
         this._downloadText(text, `${projName}.gpx`, 'application/gpx+xml;charset=utf-8');
-        showToast(`✓ Đã xuất GPX: ${projName}.gpx (${g.points.length} waypoint · ${g.geometry.length} ranh/tuyến)`);
+        showToast(`✓ Đã xuất GPX: ${projName}.gpx (${g.points.length} waypoint · ${g.geometry.length} ranh/tuyến)${g.joinNote ? '\n' + g.joinNote : ''}`, !!g.joinNote);
     },
 
     // Xuất Well-Known Text (.wkt): mỗi đối tượng một dòng kinh/vĩ độ WGS84, QGIS mở trực tiếp
@@ -12317,7 +12488,7 @@ function doGet(e) {
         const feats = appGis.featuresFromPoints(g.points).concat(g.geometry);
         // WKT không có cú pháp chú thích: chỉ ghi hình học, mỗi đối tượng một dòng (kinh độ trước, vĩ độ sau, WGS84)
         this._downloadText(GisIO.toWktText(feats, { precision: 7, names: false }), `${projName}.wkt`, 'text/plain;charset=utf-8');
-        showToast(`✓ Đã xuất WKT: ${projName}.wkt (${feats.length} đối tượng)`);
+        showToast(`✓ Đã xuất WKT: ${projName}.wkt (${feats.length} đối tượng)${g.joinNote ? '\n' + g.joinNote : ''}`, !!g.joinNote);
     },
 
     // 4. Xuất Bản Vẽ Vector SVG (.svg) Đồ Họa Sắc Nét Chuẩn W3C
@@ -12445,7 +12616,7 @@ function doGet(e) {
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
-        showToast(`✓ Đã xuất file Google Earth: ${filename}`);
+        showToast(`✓ Đã xuất file Google Earth: ${filename}${geo.joinNote ? '\n' + geo.joinNote : ''}`, !!geo.joinNote);
     },
 
     downloadSampleCsv() {
@@ -13949,6 +14120,7 @@ const appModal = {
         if (btn6) btn6.classList.toggle('active', mui === 6);
         AppState.muiVal = mui;
         AppState.scaleFactor = (mui === 3) ? 0.9999 : 0.9996;
+        if (typeof appTransform !== 'undefined' && appTransform.syncZone6Ui) appTransform.syncZone6Ui();
     },
 
     // Tỉnh theo vị trí GPS (ranh giới 34 tỉnh sau sáp nhập) → chọn KTT tương ứng trong ô chọn tỉnh.
@@ -14140,6 +14312,7 @@ const appModal = {
         if (mui3Btn) mui3Btn.classList.toggle('active', AppState.muiVal === 3);
         const mui6Btn = document.getElementById('btnMui6');
         if (mui6Btn) mui6Btn.classList.toggle('active', AppState.muiVal === 6);
+        if (typeof appTransform !== 'undefined' && appTransform.syncZone6Ui) appTransform.syncZone6Ui();
 
         appNav.updateBanner();
         appSettings.saveNow();
@@ -23882,7 +24055,7 @@ const appCadTool = {
         }
         const q = s => '"' + String(s === undefined || s === null ? '' : s).replace(/"/g, '""') + '"';
         const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, '') : 'Project';
-        const ktt = `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2, '0')}'`;
+        const ktt = `${currentKttLabel()}`;
 
         let csv = '\uFEFF';
         csv += 'DANH SÁCH ĐIỂM — ' + layer.name + '\n';
@@ -27074,7 +27247,7 @@ const appCadTool = {
                 if (selMode) {
                     selMode.innerHTML = isAngle
                         ? '<option value="dms">Độ - Phút - Giây (82°15\'30")</option><option value="deg">Thập phân (82.258°)</option><option value="custom">Nhãn tự nhập</option>'
-                        : '<option value="len">Chỉ độ dài (12.34m)</option><option value="len_az">Dài + phương vị (12.34m / 82°15\'30")</option><option value="custom">Nhãn tự nhập</option>';
+                        : '<option value="len">Chỉ độ dài (12.34m)</option><option value="len_az">Dài + góc định hướng (12.34m / 82°15\'30")</option><option value="custom">Nhãn tự nhập</option>';
                     selMode.value = ann.dimLabelMode || (isAngle ? 'dms' : 'len');
                 }
                 const txtEl = document.getElementById('txtCadEditAnnDimText');
@@ -29029,7 +29202,7 @@ const appCadTool = {
             const acc = AppState.lastGps.accuracy || 5;
             this.handleMapClick(lat, lng);
             triggerHaptic('success');
-            showToast(`📍 Đã chốt đỉnh từ GPS thực địa (±${acc.toFixed(1)}m)!`);
+            showToast(`📍 Đã chốt đỉnh từ GPS thực địa (±${acc.toFixed(acc < 0.1 ? 2 : 1)}m)!`);
         } else {
             showToast("Đang tìm tín hiệu GPS vệ tinh...");
             if (typeof appTransform !== 'undefined' && appTransform.getLiveGps) {
@@ -30929,7 +31102,7 @@ const appCadTool = {
         if (elPerim) elPerim.innerText = `${selectedPerimeter.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m`;
         if (elEdges) elEdges.innerText = `${selectedEdges} cạnh`;
         if (elVCount) elVCount.innerText = `${selectedVertices} đỉnh (${selectedShapes.length}/${allShapes.length} thửa)`;
-        if (elKtt) elKtt.innerText = `KTT: ${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}' (${AppState.provinceName || 'VN-2000'})`;
+        if (elKtt) elKtt.innerText = `KTT: ${currentKttLabel()} (${AppState.provinceName || 'VN-2000'})`;
         if (typeof this.updateModalTableCounts === 'function') this.updateModalTableCounts();
 
         const tbody = document.getElementById('cadTableBody');
@@ -33726,8 +33899,7 @@ const appCadTool = {
         let X, Y, note;
         if (c.type === 'abs') {
             X = c.x; Y = c.y;
-            const v = (typeof validateVn2kCoordinates === 'function') ? validateVn2kCoordinates(X, Y) : null;
-            const inRange = (v && typeof v.ok === 'boolean') ? !!(v.ok && v.val && v.val.isNormalVnRange !== false)
+            const inRange = (typeof checkVn2kInput === 'function') ? checkVn2kInput(X, Y, AppState.kttVal, AppState.scaleFactor).ok
                 : (X >= 500000 && X <= 3000000 && Y >= 100000 && Y <= 900000);
             if (!inRange) {
                 showToast(`⚠️ ${X},${Y} ngoài miền VN-2000. Quy ước ở đây: X = Bắc (≈ 1 000 000–2 600 000), Y = Đông (≈ 300 000–800 000), gõ X,Y — ví dụ 1191850,603700.`, true);
@@ -35588,7 +35760,7 @@ const appCadTool = {
             let csv = "\uFEFF";
             csv += "BẢNG KÊ TỌA ĐỘ CHI TIẾT CÁC ĐỈNH RANH (TCVN)\r\n";
             csv += "Dự án;" + (meta.projectName || projName) + ";Hệ tọa độ;VN-2000 (" + (AppState.provinceName || '') + ")\r\n\r\n";
-            csv += "STT;Khối;Tên Đỉnh;Tọa độ X (Bắc) [m];Tọa độ Y (Đông) [m];Cạnh Kế [m];Phương Vị (Az);Vĩ độ WGS84;Kinh độ WGS84;Ghi chú\r\n";
+            csv += "STT;Khối;Tên Đỉnh;Tọa độ X (Bắc) [m];Tọa độ Y (Đông) [m];Cạnh Kế [m];Góc định hướng (α);Vĩ độ WGS84;Kinh độ WGS84;Ghi chú\r\n";
             let idx = 1;
             allShapes.forEach(s => {
                 (s.vertices || []).forEach((v, vIdx) => {
@@ -35731,7 +35903,7 @@ const appCadTool = {
         csv += "=== BẢNG KÊ TỌA ĐỘ CHI TIẾT CÁC ĐỈNH RANH (TCVN) ===\r\n";
         selectedShapes.forEach((shape) => {
             csv += "--- KHỐI: " + shape.name.toUpperCase() + " (" + (shape.mode === 'polygon' ? 'Đa giác' : 'Tuyến') + ") " + (shape.color || '#10b981') + " ---\r\n";
-            csv += "STT;Tên Khối;Loại;Mã Màu;Tên Đỉnh;Tọa độ X (Bắc) [m];Tọa độ Y (Đông) [m];Cạnh kế [m];Góc phương vị (Az);Vĩ độ WGS84;Kinh độ WGS84;Cao độ H;Ghi chú\r\n";
+            csv += "STT;Tên Khối;Loại;Mã Màu;Tên Đỉnh;Tọa độ X (Bắc) [m];Tọa độ Y (Đông) [m];Cạnh kế [m];Góc định hướng (α);Vĩ độ WGS84;Kinh độ WGS84;Cao độ H;Ghi chú\r\n";
             shape.vertices.forEach((v, idx) => {
                 const edge = shape.stats?.edges ? shape.stats.edges[idx] : null;
                 const edgeLen = edge ? edge.length.toFixed(3) : '';
@@ -35828,7 +36000,7 @@ const appCadTool = {
                 ['BẢNG KÊ TỌA ĐỘ CHI TIẾT CÁC ĐỈNH RANH (TCVN)'],
                 ["Dự án: " + (meta.projectName || projName) + " | Hệ tọa độ: VN-2000 | Tổng số khối: " + selectedShapes.length],
                 [],
-                ['STT', 'Tên Khối / Thửa', 'Loại Hình', 'Mã Màu', 'Tên Đỉnh', 'Tọa độ X (Bắc) [m]', 'Tọa độ Y (Đông) [m]', 'Cạnh Kế [m]', 'Phương Vị (Az)', 'Vĩ độ WGS-84', 'Kinh độ WGS-84', 'Cao độ H [m]', 'Bắt Điểm / Ghi Chú']
+                ['STT', 'Tên Khối / Thửa', 'Loại Hình', 'Mã Màu', 'Tên Đỉnh', 'Tọa độ X (Bắc) [m]', 'Tọa độ Y (Đông) [m]', 'Cạnh Kế [m]', 'Góc định hướng (α)', 'Vĩ độ WGS-84', 'Kinh độ WGS-84', 'Cao độ H [m]', 'Bắt Điểm / Ghi Chú']
             ];
 
             let ptCounter = 1;
@@ -36120,7 +36292,7 @@ const appCadTool = {
 '\r\n        <th>Tọa độ X (Bắc) [m]</th>' +
 '\r\n        <th>Tọa độ Y (Đông) [m]</th>' +
 '\r\n        <th>Cạnh Kế [m]</th>' +
-'\r\n        <th>Phương Vị (Az)</th>' +
+'\r\n        <th>Góc định hướng (α)</th>' +
 '\r\n        <th>Vĩ độ WGS-84</th>' +
 '\r\n        <th>Kinh độ WGS-84</th>' +
 '\r\n        <th>Cao độ H [m]</th>' +
@@ -36172,7 +36344,7 @@ const appCadTool = {
         if (this.modalTableActiveTab === 'vertices') {
             const allShapes = this._getAllExportShapes();
             let text = `BẢNG KÊ TỌA ĐỘ CHI TIẾT CÁC ĐỈNH RANH - ${projName}\r\n`;
-            text += `STT\tKhối\tTên Đỉnh\tX (m)\tY (m)\tCạnh Kế (m)\tPhương Vị\r\n`;
+            text += `STT\tKhối\tTên Đỉnh\tX (m)\tY (m)\tCạnh Kế (m)\tGóc định hướng\r\n`;
             let idx = 1;
             allShapes.forEach(s => {
                 (s.vertices || []).forEach((v, vIdx) => {
@@ -36246,7 +36418,7 @@ const appCadTool = {
 
         let text = `BẢNG KÊ TỌA ĐỘ RANH & DIỆN TÍCH - ${AppState.currentProject}\r\n`;
         selectedShapes.forEach(shape => {
-            text += `\r\n[${shape.name}]\r\nSTT\tTên Đỉnh\tX (Bắc)\tY (Đông)\tCạnh (m)\tPhương vị\r\n`;
+            text += `\r\n[${shape.name}]\r\nSTT\tTên Đỉnh\tX (Bắc)\tY (Đông)\tCạnh (m)\tGóc định hướng\r\n`;
             shape.vertices.forEach((v, idx) => {
                 const edge = shape.stats?.edges ? shape.stats.edges[idx] : null;
                 const edgeLen = edge ? edge.length.toFixed(3) : '';
@@ -37464,7 +37636,7 @@ const appCadTool = {
             curTableY -= 5.0 * S;
             addLine("BANG_BIEU", L.Xpanel0, curTableY, L.Xin1, curTableY);
 
-            const coordHeaders = ["STT", "Điểm", "X (Bắc)", "Y (Đông)", "Cạnh", "Ph.vị"];
+            const coordHeaders = ["STT", "Điểm", "X (Bắc)", "Y (Đông)", "Cạnh", "Góc ĐH"];
             let chX = L.Xpanel0;
             coordHeaders.forEach((h, idx) => {
                 addText("TEXT_CHINH", chX + 1.0 * S, curTableY - 3.2 * S, 1.6 * S, h);
@@ -41057,6 +41229,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (typeof appDonate !== 'undefined') appDonate.init();
     appSettings.applyToUi();
     appSettings.checkKttCorrections();
+    if (appData.checkLegacyZone6) appData.checkLegacyZone6();
 
     // Xin trình duyệt giữ dữ liệu lâu dài (không tự xóa khi máy thiếu dung lượng / Safari sau 7 ngày không dùng).
     try {
@@ -41634,7 +41807,7 @@ const appI18n = {
         "📋 Danh sách mốc đã lưu": "📋 Stored Benchmarks List",
         "XUẤT DỮ LIỆU SỔ ĐO ĐA ĐỊNH DẠNG (EXCEL, CAD, PDF, KML...)": "EXPORT SURVEY BOOK DATA (EXCEL, CAD, PDF, KML...)",
         "2.7.0 Pro (Tỷ lệ khổ giấy CAD TCVN, Xuất PDF Offline & Bản vẽ AutoCAD .DWG Chuẩn Quy Định)": "2.7.0 Pro (CAD Sheet Scales per TCVN, Offline PDF & AutoCAD .DWG Drawings)",
-        "Bộ công cụ CAD chuyên nghiệp ngay trên nền bản đồ Leaflet: Vẽ ranh công trình, tự động hít (Snap) vào các mốc tọa độ dự án, dựng điểm theo khoảng cách $L$ và góc phương vị $Az$, tạo đường song song (Offset) và xuất trực tiếp thành file AutoCAD (.dxf).": "Professional CAD tools right on Leaflet map: Draw boundary lines, auto-snap to project benchmarks, construct points by distance $L$ and azimuth $Az$, parallel offsets and direct AutoCAD (.dxf) export.",
+        "Bộ công cụ CAD chuyên nghiệp ngay trên nền bản đồ Leaflet: Vẽ ranh công trình, tự động hít (Snap) vào các mốc tọa độ dự án, dựng điểm theo khoảng cách $L$ và góc định hướng $\alpha$, tạo đường song song (Offset) và xuất trực tiếp thành file AutoCAD (.dxf).": "Professional CAD tools right on Leaflet map: Draw boundary lines, auto-snap to project benchmarks, construct points by distance $L$ and azimuth $Az$, parallel offsets and direct AutoCAD (.dxf) export.",
         "AutoCAD R12 3D • Google Earth • Tự động đồng bộ Cloud": "AutoCAD R12 3D • Google Earth • Auto Cloud Sync",
         "Kết xuất số liệu đa định dạng: File bản vẽ AutoCAD (.dxf) chuẩn các layer quy chuẩn (RANH_THUA, MOC_TOADO, SO_HIEU_DINH...), file Google Earth KML để xem trên vệ tinh 3D, file bảng tính CSV tiếng Việt có dấu, và kết nối tự động 2 chiều với Google Sheets trên Google Drive.": "Multi-format data export: AutoCAD (.dxf) drawing with standard layers (RANH_THUA, MOC_TOADO, SO_HIEU_DINH...), Google Earth KML for 3D satellite view, UTF-8 CSV spreadsheet, and 2-way Google Sheets sync.",
         "Tên Cọc": "Stake Name",
@@ -41904,7 +42077,7 @@ const appI18n = {
         "Xoay nhãn / góc nghiêng đối tượng 0° - 360° (Phím tắt: RO)": "Rotate label / object orientation 0° - 360° (Shortcut: RO)",
         "Tự động bắt điểm nam châm (OSNAP) vào mốc dự án và đỉnh CAD (Phím tắt: F3 hoặc S)": "Magnetic snap (OSNAP) to project benchmarks and CAD vertices (Shortcut: F3 or S)",
         "Khóa vẽ vuông góc 90° (Ngang/Dọc) chuẩn AutoCAD (Phím tắt: F8)": "Lock orthogonal 90° horizontal/vertical drawing (Shortcut: F8)",
-        "Thước đo động: Hiển thị cự ly cạnh và góc phương vị thời gian thực theo trỏ chuột": "Dynamic dimension: Real-time length and azimuth along cursor",
+        "Thước đo động: Hiển thị cự ly cạnh và góc định hướng thời gian thực theo trỏ chuột": "Dynamic dimension: Real-time length and azimuth along cursor",
         "Xem tất cả công cụ CAD (Lưới phím tắt)": "View all CAD tools (Shortcuts grid)",
         "Bung rộng đầy đủ chức năng / Thu gọn chỉ hiện Icon": "Expand full features / Collapse to icons only",
         "Thu nhỏ / Mở rộng thanh lệnh": "Collapse / Expand command line",
@@ -41941,7 +42114,7 @@ const appI18n = {
         "Lưu khối hiện tại và vẽ khối mới [N]": "Save current parcel & start new [N]",
         "Bắt điểm nam châm mốc [F3 hoặc S]": "Snap to benchmark points [F3 or S]",
         "Khóa vẽ vuông góc 90° [F8]": "Lock orthogonal 90° [F8]",
-        "Hiển thị thước đo & phương vị động [DYN]": "Display dynamic dimension & azimuth [DYN]",
+        "Hiển thị thước đo & góc định hướng động [DYN]": "Display dynamic dimension & azimuth [DYN]",
         "Mở bảng kê 6 tab [E]": "Open 6-tab schedule [E]",
         "Xuất AutoCAD DWG / PDF / Excel [EXP]": "Export AutoCAD DWG / PDF / Excel [EXP]",
         "Phóng to bản đồ (Mức 24 chi tiết)": "Zoom in map (Deep zoom 24x)",
@@ -42563,7 +42736,7 @@ const appI18n = {
         "Chọn Mốc A (hoặc nhập X, Y):": "select point A (or import X, Y):",
         "-- Chọn mốc từ sổ đo --": "-- select point tu Field Book --",
         "Chọn Mốc B (hoặc nhập X, Y):": "select point B (or import X, Y):",
-        "📐 TÍNH CỰ LY & PHƯƠNG VỊ": "📐 COMPUTE DISTANCE & AZIMUTH",
+        "📐 TÍNH CỰ LY & GÓC ĐỊNH HƯỚNG": "📐 COMPUTE DISTANCE & GRID BEARING",
         "🧭 Dóng góc: BẬT [F10]": "🧭 Polar Tracking: ON [F10]",
         "🧭 Dóng góc: TẮT [F10]": "🧭 Polar Tracking: OFF [F10]",
         " Dóng góc [F10]": " Polar [F10]",
@@ -42668,9 +42841,9 @@ const appI18n = {
         "1. Chuyển Đổi Tọa Độ WGS-84 ⇄ VN-2000": "1. WGS-84 ⇄ VN-2000 Coordinate Conversion",
         "Chuẩn 7 tham số Bursa-Wolf • 63 Tỉnh Thành": "Standard 7 Bursa-Wolf Parameters • 63 Provinces",
         "Chuyển đổi 2 chiều đơn điểm và hàng loạt giữa hệ tọa độ vệ tinh WGS-84 (kinh độ, vĩ độ GPS) và hệ tọa độ trắc địa quốc gia VN-2000 (X - Bắc, Y - Đông). Tự động nhận diện múi chiếu 3° (k0=0.9999) hoặc 6° (k0=0.9996) theo từng tỉnh thành, hỗ trợ lấy tọa độ trực tiếp từ GPS hoặc chạm trên bản đồ.": "Two-way single and batch conversion between WGS-84 satellite coords (GPS Lat/Lng) and VN-2000 national geodetic grid (X - North, Y - East). Auto detects 3° (k0=0.9999) or 6° (k0=0.9996) zones for each province, supports GPS or map tapping.",
-        "2. Đo Cự Ly & Góc Phương Vị (Azimuth)": "2. Measure Distance & Azimuth",
+        "2. Đo Cự Ly & Góc Định Hướng (α)": "2. Measure Distance & Grid Bearing",
         "Khoảng cách trắc địa • Góc định hướng thuận/nghịch": "distance trac dia • angle dinh direction thuan/nghich",
-        "Chọn 2 mốc bất kỳ từ sổ đo dự án hoặc nhập tọa độ để tính chiều dài mặt đất nằm ngang $S$ (m), chênh cao $\\Delta H$, độ dốc (%) và góc phương vị hướng tuyến $\\alpha$ (độ, phút, giây). Hỗ trợ hiển thị trực quan đoạn nối trên bản đồ vệ tinh.": "Select any 2 benchmarks from project field book or input coordinates to compute ground horizontal distance $S$ (m), height difference $\\Delta H$, slope (%) and line azimuth $\\alpha$ (degrees, minutes, seconds). Includes interactive visual connection on satellite map.",
+        "Chọn 2 mốc bất kỳ từ sổ đo dự án hoặc nhập tọa độ để tính chiều dài mặt đất nằm ngang $S$ (m), chênh cao $\\Delta H$, độ dốc (%) và góc định hướng của tuyến $\\alpha$ (độ, phút, giây). Hỗ trợ hiển thị trực quan đoạn nối trên bản đồ vệ tinh.": "Select any 2 benchmarks from project field book or input coordinates to compute ground horizontal distance $S$ (m), height difference $\\Delta H$, slope (%) and line azimuth $\\alpha$ (degrees, minutes, seconds). Includes interactive visual connection on satellite map.",
         "3. Khép Góc Ranh Thửa & Tính Diện Tích": "3. Close Parcel Boundary & Compute Area",
         "Đa giác khép kín • Diện tích m², ha, chu vi": "Closed Polygon • Area m², ha, Perimeter",
         "Nối tự động chu vi ranh thửa đất theo thứ tự các mốc đo. Ứng dụng công thức giải tích Gauss (Shoelace Formula) để tính chính xác diện tích mặt bằng quy chuẩn ra mét vuông ($m^2$), héc-ta ($ha$), tính chu vi tổng và chiều dài từng cạnh ranh thửa.": "Automatically connects Parcel Boundary perimeter along benchmark sequence. Utilizes Gauss analytical Shoelace Formula to accurately compute standardized parcel plan area in square meters ($m^2$) and hectares ($ha$), total perimeter and individual edge boundary lengths.",
@@ -42691,7 +42864,7 @@ const appI18n = {
         "Vẽ mặt cắt trắc dọc địa hình tự nhiên và đường đỏ thiết kế theo lý trình cọc. Nâng cấp tính năng tính khối lượng đào đắp san nền trên toàn bộ diện tích dự án ($m^3$), hiển thị trực quan vùng đào/đắp trên bản đồ và xuất file báo cáo khối lượng.": "Plot terrain cross-sections and design grade lines along station stakes. Calculate cut/fill earthwork volume ($m^3$) across the project, visualize cut/fill zones on map, and export volume reports.",
         "9. Vẽ Mặt Bằng CAD Mini Trên Bản Đồ (3.5)": "9. MiniCAD Plan Drawing on Map (3.5)",
         "Bắt điểm Snap mốc • Dựng L/Azimuth • Offset song song": "Bat diem Snap point • Dung L/Azimuth • Offset song song",
-        "Bộ công cụ CAD chuyên nghiệp ngay trên nền bản đồ Leaflet: Vẽ ranh công trình, tự động hít (Snap) vào các mốc tọa độ dự án, dựng điểm theo khoảng cách $L$ và góc phương vị $Az$, tạo đường song song (Offset) và xuất trực tiếp thành file AutoCAD DWG.": "Professional CAD tools directly on Leaflet map: Draw site boundaries, snap to benchmarks, construct points by distance $L$ and azimuth $Az$, offset lines, and export directly to AutoCAD DWG.",
+        "Bộ công cụ CAD chuyên nghiệp ngay trên nền bản đồ Leaflet: Vẽ ranh công trình, tự động hít (Snap) vào các mốc tọa độ dự án, dựng điểm theo khoảng cách $L$ và góc định hướng $\alpha$, tạo đường song song (Offset) và xuất trực tiếp thành file AutoCAD DWG.": "Professional CAD tools directly on Leaflet map: Draw site boundaries, snap to benchmarks, construct points by distance $L$ and azimuth $Az$, offset lines, and export directly to AutoCAD DWG.",
         "10. Trao Đổi Dữ Liệu CAD DWG, KML, CSV & Google Sheets": "10. Data Exchange CAD DWG, KML, CSV & Google Sheets",
         "AutoCAD 2004 DWG • Google Earth • Tự động đồng bộ Cloud": "AutoCAD 2004 DWG • Google Earth • Auto Cloud Sync",
         "Kết xuất số liệu đa định dạng: File AutoCAD DWG chuẩn các layer (MOC, TEN, RANH), file Google Earth KML để xem trên vệ tinh 3D, file bảng tính CSV tiếng Việt có dấu, và kết nối tự động 2 chiều với Google Sheets trên Google Drive.": "Multi-format data export: AutoCAD DWG file with standard layers (MOC, TEN, RANH), Google Earth KML for 3D satellite view, Vietnamese CSV table, and two-way Google Sheets sync.",
@@ -42952,7 +43125,7 @@ const appI18n = {
         "TỔNG CỘNG CÁC KHỐI CHỌN:": "TOTAL SELECTED SHAPES:",
         "Tên đỉnh": "Vertex Name",
         "Cạnh [m]": "Edge [m]",
-        "Phương vị (Az)": "Azimuth (Az)",
+        "Góc định hướng (α)": "Grid bearing (α)",
         "📍 Danh sách tất cả đỉnh trên bản vẽ:": "📍 List of all vertices in drawing:",
         "Hiện tất cả đỉnh trên map": "Show all vertices on map",
         "Thuộc khối / Nét": "Parent Shape / Line",
@@ -43061,7 +43234,7 @@ const appI18n = {
         "🧲 Bật để Snap": "🧲 enable de Snap",
         "📏 Nạp Tuyến": "📏 Load Polyline",
         "✓ Nạp Đa Giác": "✓ Load Polygon",
-        "🎯 Bắn Đỉnh Theo Cự Ly & Phương Vị": "🎯 Ban Dinh according to distance & Azimuth",
+        "🎯 Bắn Đỉnh Theo Cự Ly & Góc Định Hướng": "🎯 Shoot vertex by distance & grid bearing",
         "Dựng đỉnh tiếp theo từ đỉnh trước theo cự ly S và góc định hướng α (0° - 360°, tính từ hướng Bắc theo chiều kim đồng hồ).": "Set the next vertex from the previous one by distance S and grid bearing α (0° - 360°, clockwise from North).",
         "• Đỉnh gốc:": "• Base Vertex:",
         "• Tọa độ gốc:": "• Base Coordinates:",
@@ -43228,7 +43401,7 @@ const appI18n = {
         "2.5 Kết nối Máy Định Vị RTK Ngoài": "2.5 Connect External RTK GNSS Receiver",
         "Sổ Đo & Dữ Liệu Dự Án": "Field Book & Project Data",
         "Tính Toán & Đồ Họa Kỹ Thuật": "Calculations & Technical Drawing",
-        "4.1 Bài toán trắc địa: cự ly, phương vị, diện tích": "4.1 Survey Calculations: Distance, Azimuth, Area",
+        "4.1 Bài toán trắc địa: cự ly, góc định hướng, diện tích": "4.1 Survey Calculations: Distance, Azimuth, Area",
         "4.2 Giao hội trắc địa khi mất sóng GPS": "4.2 Resection When GPS Is Lost",
         "4.4 MiniCAD: Vẽ mặt bằng & Bảng kê": "4.4 MiniCAD: Site Plan & Area Tables",
         "5.2 Cài đặt Ngày giờ Hệ thống": "5.2 System Date & Time",
@@ -43398,7 +43571,7 @@ const appI18n = {
         "Vẽ đường tim tuyến / bờ ranh hở (Phím tắt: L)": "Draw centerline / open boundary line (Shortcut: L)",
         "Tự động bắt điểm (Snap) vào mốc dự án và đỉnh CAD (Phím tắt: S)": "Auto-snap to project benchmarks and CAD vertices (Shortcut: S)",
         "Tự động bắt cạnh/line khối liền kề chống hở ranh và chống chồng lấn thửa đất (Phím tắt: B)": "Auto-snap adjacent parcel boundaries to prevent boundary gaps and overlaps (Shortcut: B)",
-        "Bắn điểm tiếp theo theo Cự ly & Góc phương vị (Phím tắt: D)": "Shoot next point by Distance & Azimuth (Shortcut: D)",
+        "Bắn điểm tiếp theo theo Cự ly & Góc định hướng (Phím tắt: D)": "Shoot next point by Distance & Azimuth (Shortcut: D)",
         "Nhập đỉnh trực tiếp bằng tọa độ VN-2000 (X, Y)": "Enter vertex directly by VN-2000 coordinates (X, Y)",
         "Nối đỉnh cuối về đỉnh đầu để khép góc (Phím tắt: C)": "Connect last vertex to first vertex to close polygon (Shortcut: C)",
         "Tạo đường song song cách một khoảng (Phím tắt: O)": "Create parallel offset line at a given distance (Shortcut: O)",
@@ -44335,7 +44508,7 @@ const appGuide = {
             title: { vi: 'Tiện Ích Trắc Địa & Giải Bài Toán Geodesy', en: 'Geodesy Utilities & Coordinate Math' },
             category: { vi: 'TÍNH TOÁN TRẮC ĐỊA', en: 'GEODETIC CALCULATIONS' },
             purpose: {
-                vi: 'Tính cự ly, góc phương vị, giải bài toán trắc địa thuận/nghịch và diện tích đa giác theo công thức Gauss/Heron.',
+                vi: 'Tính cự ly, góc định hướng, giải bài toán trắc địa thuận/nghịch và diện tích đa giác theo công thức Gauss/Heron.',
                 en: 'Calculate geodetic distance, azimuth, forward/inverse problems, and parcel polygon areas via Gauss/Heron.'
             },
             steps: [
@@ -44345,7 +44518,7 @@ const appGuide = {
                 },
                 {
                     title: { vi: '2. Bài toán trắc địa thuận', en: '2. Direct Geodetic Problem' },
-                    desc: { vi: 'Biết tọa độ mốc gốc A, góc phương vị và cự ly dS, tự động giải ra tọa độ mốc mới B.', en: 'Given base mark A, azimuth, and distance dS, automatically computes coordinate of mark B.' }
+                    desc: { vi: 'Biết tọa độ mốc gốc A, góc định hướng và cự ly dS, tự động giải ra tọa độ mốc mới B.', en: 'Given base mark A, azimuth, and distance dS, automatically computes coordinate of mark B.' }
                 }
             ],
             proTip: {
@@ -45355,6 +45528,7 @@ const appOcr = {
         const btn6 = typeof document !== 'undefined' ? document.getElementById('btnMui6') : null;
         if (btn3) btn3.classList.toggle('active', zoneVal === 3);
         if (btn6) btn6.classList.toggle('active', zoneVal === 6);
+        if (typeof appTransform !== 'undefined' && appTransform.syncZone6Ui) appTransform.syncZone6Ui();
 
         if (typeof appTransform !== 'undefined' && appTransform.updateKttLabel) {
             appTransform.updateKttLabel();
