@@ -560,9 +560,9 @@ console.log('\n— getExportGeometry / exportGpxFile / exportWktFile (dự án) 
     ctx.getExportGeometry = grab('getExportGeometry');
     const geo = ctx.getExportGeometry();
     assert(geo.points.length === 3, 'getExportGeometry loại mốc chưa có kinh/vĩ độ (1/4 mốc lỗi)');
-    assert(geo.geometry.length === 1 && geo.geometry[0].kind === 'polygon' && geo.geometry[0].rings[0].length === 4,
-        '≥3 mốc tự sinh một ranh khép kín (3 đỉnh + đỉnh đóng)');
-    assert(geo.geometry[0].name.startsWith('Ranh_'), 'Ranh kế thừa tên dự án làm tên đối tượng');
+    // v2.8.66 [BĐ1]: trước đây test khóa hành vi SAI "≥3 mốc tự sinh một ranh" — nối mọi mốc theo thứ tự sổ ra đa giác
+    // tự cắt khi dự án có nhiều thửa/tuyến/điểm rời. Mốc chưa gắn mã khối chỉ được xuất dạng điểm.
+    assert(geo.geometry.length === 0, 'Mốc chưa gắn mã khối: không tự dựng ranh, chỉ xuất điểm');
 
     ctx.exportGpxFile = grab('exportGpxFile');
     ctx.exportWktFile = grab('exportWktFile');

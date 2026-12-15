@@ -71,7 +71,7 @@
 
     /**
      * points: [{ u, v, e, n }] — u,v điểm ảnh; e Đông (Y), n Bắc (X) VN-2000.
-     * Trả về { affine, method, rms, residuals: [m], scale (m/điểm ảnh) } hoặc { error }.
+     * Trả về { affine, method, rms, sigma0, redundancy, residuals: [m], scale (m/điểm ảnh) } hoặc { error }.
      */
     function fitAffine(points) {
         const pts = (points || []).filter(p => [p.u, p.v, p.e, p.n].every(isFinite));
@@ -115,9 +115,14 @@
         if (!invertAffine(m)) return { error: 'DIEM_THANG_HANG' };
         const residuals = pts.map(p => { const g = applyAffine(m, p.u, p.v); return Math.hypot(g.e - p.e, g.n - p.n); });
         const dof = pts.length - (method === 'affine' ? 3 : 2);
-        const rms = dof > 0 ? Math.sqrt(residuals.reduce((s, r) => s + r * r, 0) / pts.length) : null;
+        const vv = residuals.reduce((s, r) => s + r * r, 0);
+        const rms = dof > 0 ? Math.sqrt(vv / pts.length) : null;
+        // Sai số trung phương trọng số đơn vị σ0 = √(Σv² / r), số dư r = 2n − u (affine u = 6, Helmert 4 tham số u = 4).
+        // rms (chia n) nhỏ hơn σ0 khi ít điểm: 4 điểm affine thấp hơn ~30 %.
+        const redundancy = 2 * pts.length - (method === 'affine' ? 6 : 4);
+        const sigma0 = redundancy > 0 ? Math.sqrt(vv / redundancy) : null;
         const scale = Math.sqrt(Math.abs(m.a * m.e - m.b * m.d));
-        return { affine: m, method, residuals, rms, scale };
+        return { affine: m, method, residuals, rms, sigma0, redundancy, scale };
     }
 
     // Tệp đi kèm ảnh: abc.jpg ↔ abc.jgw / abc.jpgw / abc.wld …

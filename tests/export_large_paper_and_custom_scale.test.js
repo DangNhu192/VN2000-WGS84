@@ -53,9 +53,9 @@ test('2. Kiểm tra tính toán tỉ lệ và kích thước khổ giấy trong 
     assert.ok(appJs.includes("'A2':   { w: 594, h: 420"), 'Bảng kích thước phải có A2 (594x420)');
 
     // Kiểm tra tính toán bước lưới cho tỉ lệ lớn
-    assert.ok(appJs.includes('scaleVal >= 50000) gridInterval = 5000'), 'Tỉ lệ >= 50.000 bước lưới phải là 5000m');
-    assert.ok(appJs.includes('scaleVal >= 25000) gridInterval = 2500'), 'Tỉ lệ >= 25.000 bước lưới phải là 2500m');
-    assert.ok(appJs.includes('scaleVal >= 10000) gridInterval = 1000'), 'Tỉ lệ >= 10.000 bước lưới phải là 1000m');
+    // v2.8.66 [BĐ6/AC8]: bảng bậc thang cũ cho lưới lệch 10 cm ở tỷ lệ lẻ (1:750 → 50 m = 66.7 mm); nay lưới luôn
+    // 100 mm trên giấy: gridInterval = 0.1 × mẫu số (1:10 000 → 1000 m, 1:25 000 → 2500 m, 1:50 000 → 5000 m như trước).
+    assert.ok(appJs.includes('const gridInterval = scaleVal / 10;'), 'Bước lưới = 100 mm trên giấy × mẫu số tỷ lệ');
 
     // Kiểm tra điều chỉnh pxPerMm chống tràn bộ nhớ Canvas
     assert.ok(appJs.includes('maxPaperMm >= 1100) pxPerMm = 3.5'), 'Khổ A0 (>=1100mm) phải dùng 3.5 px/mm');

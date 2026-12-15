@@ -1,14 +1,14 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-15: TỔNG DUYỆT TOÀN DIỆN APP & NÂNG CẤP HOÀN THIỆN + ĐẨY GITHUB MAIN (v2.8.67)
-- **Yêu cầu**: Tổng duyệt lại toàn bộ ứng dụng, xử lý triệt để lỗi & nâng cấp hoàn thiện, đẩy toàn bộ bản nâng cấp (`v2.8.65`–`v2.8.67`) lên GitHub `main`.
+## Phiên hiện tại — 2026-12-15: TỔNG DUYỆT TOÀN DIỆN APP & NÂNG CẤP HOÀN THIỆN + ĐẨY GITHUB MAIN (v2.8.68)
+- **Yêu cầu**: Tổng duyệt lại toàn bộ ứng dụng, xử lý triệt để lỗi & nâng cấp hoàn thiện, đẩy toàn bộ bản nâng cấp (`v2.8.65`–`v2.8.68`) lên GitHub `main`.
 - **Đã làm**:
-  - **A11y 100% (`index.html`)**: Bổ sung `aria-label` cho toàn bộ 28 điều khiển biểu mẫu còn thiếu (`317/317` form controls đạt chuẩn, `0` unlabelled, `0` duplicate IDs).
+  - **A11y 100% (`index.html`)**: Bổ sung `aria-label` cho toàn bộ 29 điều khiển biểu mẫu còn thiếu (`321/321` form controls đạt chuẩn, `0` unlabelled, `0` duplicate IDs).
   - **CSS Safe-Area & Typography (`src/ui/map_layout.css`)**: Đổi `52vh` → `calc(var(--ui-avail-h, 100dvh) * 0.52)` và nâng font `.cad-ml-tab`/`.cad-ml-badge` lên `>= 11px`.
   - **Trợ lý AI nâng cấp (`assistant-core.js`, `assistant.js`)**: Thêm công cụ `earthView` (`enter3d`, `exit3d`, `orbit`, `wayback_on`, `wayback_off`) cách ly 100% về Bản đồ Dự án, mở rộng `cadAction` thêm `layout` mở GIS Map Layout Studio, cập nhật `getContextChips()` theo ngữ cảnh màn hình.
-  - **Song ngữ Anh–Việt (`app.js`)**: Bổ sung đầy đủ `appI18n.phraseMap` cho Địa cầu 3D, Wayback, Orbit Tour, Omnibox Search, KMZ và Map Layout Studio.
-  - **Đồng bộ `v2.8.67`**: `sw.js` (`vn2000-pro-v2.8.67`), `index.html`, `package.json`, `feature_list.json` (`F-020`–`F-022`).
-- **Kiểm thử**: `tests/full_app_audit_v2867.test.js` (6/6 PASS), toàn bộ **673/673 PASS (10 suites, 0 fail)**, Playwright full-app audit 65/65 ma trận (`0` pageerror, `0` console error, `0` local 404, `0px` tràn ngang, English i18n dịch chính xác).
+  - **Song ngữ Anh–Việt (`app.js`)**: Bổ sung đầy đủ `appI18n.phraseMap` cho Địa cầu 3D, Wayback, Orbit Tour, Omnibox Search, KMZ và Map Layout Studio; sửa `walkAndTranslate()` dịch cả cụm tiếng Việt không dấu.
+  - **Hợp nhất sạch với `origin/main` (#24/#25) & Đồng bộ `v2.8.68`**: `sw.js` (`vn2000-pro-v2.8.68`), `index.html`, `package.json`, `feature_list.json` (`F-020`–`F-022`).
+- **Kiểm thử**: `tests/full_app_audit_v2867.test.js` (6/6 PASS), toàn bộ **771/771 PASS (10 suites, 0 fail)**, Playwright full-app audit 65/65 ma trận (`0` pageerror, `0` console error, `0` local 404, `0px` tràn ngang, English i18n dịch chính xác).
 
 ---
 
@@ -39,6 +39,32 @@
   - `src/core/map_layout.js` (`appMapLayout`): JSON Schema (`MAP_LAYOUT_SCHEMA`) + `validateState()`, 3 Presets (`technical_site`, `admin_status`, `minimal_clean`), toán lưới tọa độ VN-2000 (KTT tùy chỉnh/múi 3°-6°)/WGS-84 + cắt nhãn 4 cạnh (`computeGridLines`), thước tỷ lệ đen-trắng tự tính theo zoom (`computeScaleBarMetrics`), 4 kiểu mũi tên Bắc (`classic`/`compass`/`minimal`/`circle`), chú thích động bảo toàn chỉnh sửa tên/biểu tượng/màu + bảng tọa độ X/Y, lớp phủ tương tác (`#cadMapLayoutOverlay`, `pointer-events: none`), và bộ kết xuất PNG 300 DPI / PDF A4-A3 / In trực tiếp qua `/api/tile-proxy` an toàn CORS.
   - `src/ui/map_layout.css`, `index.html`, `app.js`, `sw.js`: Sidebar điều khiển (`#cadMapLayoutSidebar`, kéo thả mobile `#cadMapLayoutDragHandle`), Dark/Light/Field Mode/Mobile (`0px` tràn ngang), nút `#btnCadMapLayout` trên MiniCAD + CLI `LAYOUT`, cách ly tuyệt đối trong `closeCadWindows()` & `resetMapChrome()` (`AGENTS.md §2`), precache `sw.js` `v2.8.65`.
 - **Kiểm thử**: `tests/cad_map_layout.test.js` (6/6 PASS), Playwright E2E thật (PNG 300 DPI `4961×3508` + PDF A4 `%PDF-`, 0 lỗi JS, 0px tràn ngang Mobile, cách ly UI) + toàn bộ bộ kiểm thử **655/655 PASS**.
+
+---
+
+## Phiên trước — 2026-12-04: VIỆC CÒN LẠI SAU QC (v2.8.67)
+- **Đã làm** (T1–T7 của QC độc lập v2.8.66): chọn múi UTM 48/49/50 khi múi 6°; quét & tính lại mốc múi 6° cũ; nhãn KTT múi 6°; "Góc định hướng"; Hoàng Sa / Trường Sa; nối mốc thành ranh khi xuất GIS; sai số RTK 2 số lẻ.
+- **Hàm mới**: geodesy.js `setZone6CentralMeridian`, `getZone6CentralMeridian`, `zone6LegacyCheck`, `checkVn2kInput`; app.js `currentKttLabel`, `appTransform.setZone6/syncZone6Ui/zone6NearEdge`, `appData.stampZone6/scanLegacyZone6/recomputeLegacyZone6/checkLegacyZone6/joinedRanhShape`.
+- **Dữ liệu điểm múi 6°**: thêm `cm6` (105/111/117), `ktt` = KTT múi, `kttTinh` = KTT tỉnh; mốc cũ chưa tính lại có `zone6Legacy: true`; sau khi tính lại có `xOld/yOld`.
+- **Còn để đợt sau**: BLOCK/ATTRIB DXF, TCVN3 cho DGN, PDF vector, giảm chồng nhãn, chỉnh lưới–mặt đất, hiệu chỉnh cục bộ, độ hội tụ γ / từ thiên cho la bàn cắm điểm.
+- **Kiểm thử**: 747/747 PASS; tests/v2867_zone6_followups.test.js (9 test); e2e /home/claude/scripts/v2867_e2e.py.
+
+## Phiên trước — 2026-12-03: RÀ SOÁT CHUYÊN GIA + SỬA THEO QC (v2.8.66)
+- **Quy trình**: 3 chuyên gia (đo đạc, bản đồ, AutoCAD) → QC gộp danh sách việc (/tmp/qc_backlog.md, 33 mục + mục hoãn) → 3 nhóm coder (nhánh fix/v2866-dodac, fix/v2866-bando, fix/v2866-autocad) → QC gộp vào qc/v2866 → QC độc lập: DUYỆT CÓ ĐIỀU KIỆN (hồi quy tách thửa qua đỉnh — đã sửa + test).
+- **Tệp mới**: `src/core/dxf_writer.js` (DxfR2000), `tests/dodac_v2866.test.js`, `tests/bando_v2866.test.js`, `tests/autocad_v2866.test.js`, `tests/assistant_eval_vi.test.js`, `tools/ai/eval_vi*.json`, `tools/ai/eval_router.js`.
+- **Thay đổi hành vi đáng chú ý**: múi 6° chiếu theo 105/111/117°; WGS-84 ngoài 6–24°B/102–118°Đ bị chặn; tỷ lệ Tự động theo dãy chuẩn (A4 dự án mẫu 1:1000 thay 1:750); Xuất dữ liệu sổ đo không còn tự nối ranh; định dạng độ nhiều số lẻ hơn.
+- **Còn để đợt sau (QC độc lập T1–T6)**: nhãn KTT khi múi 6 (app.js ~9437, GeoJSON properties, ghi chú điểm); nhãn "Phương vị" còn ở nút tính cự ly, hộp bắn đỉnh, cột bảng kê/CSV/Excel/DXF; miền Y VN-2000 cho Hoàng Sa/Trường Sa; chọn múi 48/49/50 theo kinh độ; cảnh báo dự án múi 6 lưu trước v2.8.66; tùy chọn nối điểm sổ đo thành ranh.
+- **Kiểm thử**: 738/738 PASS; e2e polish_check 15/15, cad_float_e2e 64/64, export_matrix 32/32, select_audit (8 lưu ý cũ), nav_e2e, ai_hybrid đạt.
+
+## Phiên trước — 2026-12-02: TINH CHỈNH GIAO DIỆN & CHỨC NĂNG (v2.8.65)
+- **Yêu cầu**: tinh chỉnh giao diện và chức năng (sau các bản v2.8.62–64 người dùng tự đẩy: Cài đặt v2, tùy chỉnh đóng dấu Camera, thư viện chọn nhiều ảnh, lộ trình & kéo thả).
+- **Soát lại** (không lỗi mới): 649/649 test; ma trận xuất 32 lượt → mỗi lượt đúng 1 tệp; menu ☰ 20/20 mục; 190 menu xổ xuống; bảng kê nổi (một lần lệch nhịp, chạy lại đạt 64/64); dẫn đường chạy thử + tự tìm đường lại; tương phản (nút Lùi/Tiến mờ là do đang vô hiệu hóa — đúng).
+- **Đã sửa**:
+  - Nút ▾ thu thanh dưới (màn < 1280 px): khung bấm thật 36 px trong suốt, vòng tròn 20 px vẽ bằng `::before` theo từng giao diện. (`::after` mở rộng vùng chạm không ăn vì các mục thanh dưới nằm trên lớp giả.)
+  - Cài đặt: ô trạng thái (KTT, Lưu trữ, Giao diện, Đóng dấu) 24 → 32 px, nút ? 26 → 32, nút ◀ Tổng quan 24 → 32, ô tìm 30 → 32; ô dự án trên tiêu đề 28 → 32; `#cadPtBulkStyle`, `#cadQSelKind`, `#cadQSelLayer`, `#cadInquiryMode`, `#planOvDpiSelect` ≥ 32 px.
+  - Điện thoại: thanh tab Cài đặt (11 tab, cuộn ngang) mờ dần ở cạnh còn tab (`_syncSettingsDockFade`, lớp `stg-dock-more-left/right`).
+  - Thư viện ảnh → Tải về nhiều ảnh: Chrome/Edge máy tính chọn thư mục MỘT lần (`showDirectoryPicker`) rồi ghi cả loạt — Chrome chặn lượt tải tự động thứ hai trở đi. Không hỗ trợ / bị chặn → tải lần lượt như cũ, kèm nhắc "Cho phép" hoặc dùng Tải gói ZIP.
+- **Kiểm**: `scripts/polish_check.py` 15/15; `tests/ui_polish_v2865.test.js` (4). **653/653 PASS**.
 
 ---
 

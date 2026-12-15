@@ -14,7 +14,7 @@ function same(a, b) {
     if (!a || a.tool !== b.tool) return false;
     const ka = Object.keys(a.args), kb = Object.keys(b.args);
     if (ka.length !== kb.length) return false;
-    return kb.every(k => k === 'province'
+    return kb.every(k => (k === 'province' || k === 'toProvince')
         ? C.findProvince(String(a.args[k]), ctx.provinces) === C.findProvince(String(b.args[k]), ctx.provinces)
         : (typeof b.args[k] === 'number' ? Math.abs(a.args[k] - b.args[k]) < 1e-6 : a.args[k] === b.args[k]));
 }
@@ -150,9 +150,11 @@ test('máy chủ AI dùng chung (/api/ai): chỉ phục vụ chức năng của 
 
 test('trợ lý nối đúng thứ tự: quy tắc → AI máy chủ (có mạng) → AI cục bộ', () => {
     const a = fs.readFileSync(path.join(root, 'assistant.js'), 'utf8');
-    const i1 = a.indexOf("if (r.intent === 'unknown' && cloud.usable())");
-    const i2 = a.indexOf("if (r.intent === 'unknown' && llm.state === 'ready')");
-    assert.ok(i1 > 0 && i2 > i1);
+    // v2.8.65: trước cả máy chủ, trên máy tự sửa lỗi gõ + khớp câu mẫu an toàn (C.understand); câu bị chặn không gửi đi đâu
+    const i0 = a.indexOf("C.understand(part, { provinces: provinces() }, window.AssistantDataset || [])");
+    const i1 = a.indexOf("if (!blocked && r.intent === 'unknown' && cloud.usable())");
+    const i2 = a.indexOf("if (!blocked && r.intent === 'unknown' && llm.state === 'ready')");
+    assert.ok(i0 > 0 && i1 > i0 && i2 > i1);
     assert.ok(a.includes("if (!c.enabled || navigator.onLine === false) return false;"), 'mất mạng thì không gọi máy chủ');
     assert.ok(a.includes("return { enabled: c.enabled !== false,"), 'máy chủ chung bật sẵn cho mọi người');
     assert.ok(!a.includes('cloud-text'), 'AI máy chủ không trả lời chữ tự do');

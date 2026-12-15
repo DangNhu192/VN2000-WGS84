@@ -81,7 +81,9 @@ console.log('\n--- NHÓM 2: HANDLEMARKUPCLICK / PREVIEW / RENDER / MODAL / 3 B�
     assert(/addArc\("KICH_THUOC", g\.v\.y, g\.v\.x, g\.r, a0, a1\)/.test(appJs), 'DXF xuất cung góc (ARC)');
     assert(/addArcHead\(g\.arcStart, g\.startTanDeg\)[\s\S]{0,80}addArcHead\(g\.arcEnd, g\.endTanDeg\)/.test(appJs), 'DXF góc có 2 mũi tên tại 2 đầu cung (như trên bản vẽ PDF/SVG)');
     assert(/this\.newAnnotationId\(\)/.test(appJs) && !/'ann_' \+ Date\.now\(\),/.test(appJs), 'ID chú thích sinh tuần tự, tránh trùng khi ghi nhiều kích thước liên tiếp');
-    assert(/addText\("KICH_THUOC", tx\.y, tx\.x, 1\.8 \* S, this\.dimLabelText\(ann, g, true\), rot\)/.test(appJs), 'DXF ghi nhãn bằng TEXT (X = Đông, Y = Bắc)');
+    // v2.8.66: DXF giữ chữ tiếng Việt + ký hiệu độ (addText mã hóa \U+XXXX / %%d) nên nhãn lấy bản gốc (useAscii = false),
+    // không còn bản bỏ dấu "d" — test cũ khóa bản ASCII, nay khóa đúng hành vi mới.
+    assert(/addText\("KICH_THUOC", tx\.y, tx\.x, 1\.8 \* S, this\.dimLabelText\(ann, g, false\), rot\)/.test(appJs), 'DXF ghi nhãn bằng TEXT (X = Đông, Y = Bắc), giữ ° và tiếng Việt');
     assert(/ctx\.fillText\(this\.dimLabelText\(ann, g, false\), 0, 0\)/.test(appJs), 'Canvas PDF/PNG vẽ nhãn xoay theo đường kích');
     assert(/exportSvg\(opts = \{\}\) \{\s*return this\.exportPdf\(Object\.assign\(\{\}, opts, \{ target: 'svg' \}\)\);/.test(appJs), 'SVG dùng chung bộ vẽ khổ giấy với PDF/PNG (nhãn kích thước xoay giống hệt)');
     assert(/case 'dim_linear':\s*\n\s*case 'dim_angle': \{/.test(appJs), 'openAnnotationModal + saveAnnotationEdit xử lý dim');

@@ -449,12 +449,15 @@ console.log('\n— _getExportMeta: nhận cờ mới, cô lập khỏi cài đ�
         cadExportCheckFullDetails: { checked: false }
     };
     const store = {};
-    const api = new Function('document', 'localStorage', 'AppState', 'exportMapSource', 'readExportOverlayChoice', 'appTitleRows', 'EXPORT_PAPER_DIMS',
+    // v2.8.66 [BĐ14]: _getExportMeta chuẩn hóa ngày bằng hàm toàn cục fmtDateVN (dd/mm/yyyy) → nạp vào sandbox
+    const fmtSrc = appJs.slice(appJs.indexOf('function fmtDateVN('), appJs.indexOf('\n}\n', appJs.indexOf('function fmtDateVN(')) + 2);
+    const fmtDateVN = new Function(fmtSrc + '\nreturn fmtDateVN;')();
+    const api = new Function('document', 'localStorage', 'AppState', 'exportMapSource', 'readExportOverlayChoice', 'appTitleRows', 'EXPORT_PAPER_DIMS', 'fmtDateVN',
         `return ({ ${extractMethod('_getExportMeta')} });`)(
             { getElementById: id => (boxes[id] || { value: '', checked: undefined }) },
             { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } },
             { currentProject: 'DuAn.csv', provinceName: 'TP.HCM', kttDeg: 105, kttMin: 45 },
-            () => null, () => [], { forMeta: () => [] }, { A3: { w: 420, h: 297, label: 'A3 (Ngang)' } });
+            () => null, () => [], { forMeta: () => [] }, { A3: { w: 420, h: 297, label: 'A3 (Ngang)' } }, fmtDateVN);
 
     const ctx = { displaySettings: { showPoints: true, showVertices: true, showLabels: true } };
     const meta = api._getExportMeta.call(ctx);

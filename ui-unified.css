@@ -636,3 +636,48 @@ body[data-theme="light"].field-mode #screen-routing #btnRoutingPinMode.is-pin-ac
 
 
 
+
+/* ===== Tinh chỉnh v2.8.65: vùng chạm tối thiểu 32 px cho các nút mới, gợi ý thanh tab cuộn ngang ===== */
+/* Nút ▾ thu thanh dưới (màn nhỏ): khung bấm thật 36 px trong suốt, vẫn vẽ vòng tròn 20 px như cũ ở giữa.
+   (Mở rộng bằng ::after không ăn: các mục của thanh dưới nằm trên lớp giả đó.) Máy tính ≥1280 px đã là nút 36 px. */
+@media (max-width: 1279.98px), (max-height: 620px) {
+  html body nav#mobileBottomNav.mobile-bottom-nav .dock-collapse-btn {
+    width: 36px !important; height: 36px !important; top: -16px !important; right: 6px !important;
+    background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  }
+  html body nav#mobileBottomNav.mobile-bottom-nav .dock-collapse-btn::before {
+    content: ""; position: absolute; inset: 8px; border-radius: 50%; z-index: -1;
+    background: rgba(28, 26, 24, 0.96); border: 1px solid rgba(147, 204, 156, 0.4); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+  html body:not(.field-mode) nav#mobileBottomNav.mobile-bottom-nav .dock-collapse-btn::before {
+    background: var(--sy-glass-strong, rgba(28, 26, 24, 0.96)); border-color: var(--sy-line-2, rgba(147, 204, 156, 0.4)); box-shadow: none;
+  }
+  html body[data-theme="light"]:not(.field-mode) nav#mobileBottomNav.mobile-bottom-nav .dock-collapse-btn::before {
+    background: rgba(255, 255, 255, 0.96); border-color: rgba(63, 138, 90, 0.3);
+  }
+}
+/* Cài đặt: ô trạng thái, nút trợ giúp, nút quay về Tổng quan, ô tìm kiếm */
+#modalSettings .stg-status-pill { min-height: 32px; padding: 6px 12px; display: inline-flex; align-items: center; }
+#modalSettings #btnSettingsHelpGuide { width: 32px !important; height: 32px !important; min-width: 32px; }
+#modalSettings .btn-subtab-back { min-height: 32px; padding-top: 6px; padding-bottom: 6px; display: inline-flex; align-items: center; gap: 4px; }
+html body #modalSettings #txtSettingsSearch { min-height: 32px !important; height: 32px !important; }
+/* Ô dự án hiện hành trên thanh tiêu đề (điện thoại) */
+.ctx-project { height: 32px !important; }
+/* Ô chọn còn thấp trên máy tính (Bảng điểm, Chọn nhanh, Tra cứu, Quy hoạch PDF) */
+#cadPtBulkStyle, #cadQSelKind, #cadQSelLayer, #cadInquiryMode, #planOvDpiSelect { min-height: 32px; }
+
+/* Điện thoại: thanh tab Cài đặt cuộn ngang — mờ dần ở cạnh còn tab để biết vuốt tiếp được */
+@media (max-width: 768px) {
+  #modalSettings #macSettingsDock.stg-dock-more-right {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+  }
+  #modalSettings #macSettingsDock.stg-dock-more-left {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+  }
+  #modalSettings #macSettingsDock.stg-dock-more-left.stg-dock-more-right {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+            mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+  }
+}

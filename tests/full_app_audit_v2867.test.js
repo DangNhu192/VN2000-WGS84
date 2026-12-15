@@ -14,16 +14,16 @@ const earthGlassCss = fs.readFileSync(path.join(ROOT, 'src/ui/earth_glass.css'),
 const AssistantCore = require(path.join(ROOT, 'assistant-core.js'));
 const assistantJs = fs.readFileSync(path.join(ROOT, 'assistant.js'), 'utf8');
 
-test('1. Version sync v2.8.67 across sw.js, index.html, package.json, feature_list.json', () => {
-  const expected = '2.8.67';
-  assert.equal(pkg.version, expected, 'package.json version must be 2.8.67');
-  assert.equal(feat.version, expected, 'feature_list.json version must be 2.8.67');
-  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.8\.67['"]/, 'sw.js CACHE_NAME must match v2.8.67');
-  assert.ok(html.includes('style.css?v=2.8.67'), 'index.html style.css must use ?v=2.8.67');
-  assert.ok(html.includes('app.js?v=2.8.67'), 'index.html app.js must use ?v=2.8.67');
-  assert.ok(html.includes('src/core/earth_3d.js?v=2.8.67'), 'index.html earth_3d.js must use ?v=2.8.67');
-  assert.ok(html.includes('src/core/map_layout.js?v=2.8.67'), 'index.html map_layout.js must use ?v=2.8.67');
-  assert.ok(!html.includes('?v=2.8.66'), 'No stale ?v=2.8.66 query strings should remain in index.html');
+test('1. Version sync v2.8.68 across sw.js, index.html, package.json, feature_list.json', () => {
+  const expected = '2.8.68';
+  assert.equal(pkg.version, expected, 'package.json version must be 2.8.68');
+  assert.equal(feat.version, expected, 'feature_list.json version must be 2.8.68');
+  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.8\.68['"]/, 'sw.js CACHE_NAME must match v2.8.68');
+  assert.ok(html.includes('style.css?v=2.8.68'), 'index.html style.css must use ?v=2.8.68');
+  assert.ok(html.includes('app.js?v=2.8.68'), 'index.html app.js must use ?v=2.8.68');
+  assert.ok(html.includes('src/core/earth_3d.js?v=2.8.68'), 'index.html earth_3d.js must use ?v=2.8.68');
+  assert.ok(html.includes('src/core/map_layout.js?v=2.8.68'), 'index.html map_layout.js must use ?v=2.8.68');
+  assert.ok(!html.includes('?v=2.8.67'), 'No stale ?v=2.8.67 query strings should remain in index.html');
 });
 
 test('2. A11y 100%: zero unlabelled visible form controls & zero duplicate IDs in index.html', () => {

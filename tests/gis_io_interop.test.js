@@ -194,7 +194,8 @@ console.log('\n--- NHÓM 6: Ghi GeoJSON / WKT / GPX ---');
 
     const wktOut = GisIO.toWktText(features, { precision: 2 });
     assert(wktOut.includes('POINT (106.1 10.3 12)'), 'WKT điểm kèm cao độ và làm tròn 2 số lẻ');
-    assert(/POLYGON \(\(0 0, 1 0, 1 1\)\)/.test(wktOut), 'WKT giữ nguyên vòng mở (không tự thêm đỉnh đóng)');
+    // v2.8.66 [BĐ2]: trước đây test khóa hành vi SAI "giữ nguyên vòng mở" — GEOS/shapely/PostGIS từ chối vòng POLYGON không khép.
+    assert(/POLYGON \(\(0 0, 1 0, 1 1, 0 0\)\)/.test(wktOut), 'WKT tự khép vòng POLYGON (thêm đỉnh đầu vào cuối)');
     assert(wktOut.includes('# M1') && wktOut.includes('LINESTRING (106.1 10.3, 106.2 10.3)'), 'WKT có chú thích tên và LineString');
     const neOut = GisIO.toWktText([{ kind: 'point', name: '', rings: [[{ lng: 106.1, lat: 10.3, h: 0 }]] }], { order: 'NE' });
     assert(neOut.includes('POINT (10.3 106.1'), 'order=NE đảo trục X (Bắc) trước cho bản vẽ CAD Việt Nam');

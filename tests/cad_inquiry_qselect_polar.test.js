@@ -312,8 +312,10 @@ console.log('\n— 5. Inquiry: các dòng kết quả DIST/AREA/ID/LIST —');
     const b = { x: 30, y: 40, lat: 21, lng: 106.05, h: 0, name: 'M2' };
     const rows = api.inquiryDistanceRows(a, b, { dx: 30, dy: 40, dz: 0, dPlan: 50, dSlope: 50, azimuth: 53.13, azFormatted: `53°07'48"` });
     const labels = rows.map(r => r.label).join('|');
-    assert(/Cự ly lưới VN-2000/.test(labels) && /ΔX \(Bắc\)/.test(labels) && /Góc phương vị Az/.test(labels),
-        'DIST hiển thị ΔX/ΔY, cự ly lưới VN-2000 và azimuth');
+    // v2.8.66 (ĐĐ14): atan2(ΔY, ΔX) là GÓC ĐỊNH HƯỚNG (so với trục X lưới), không phải "Góc phương vị" —
+    // test cũ khóa nhãn sai /Góc phương vị Az/, nay kiểm nhãn đúng thuật ngữ.
+    assert(/Cự ly lưới VN-2000/.test(labels) && /ΔX \(Bắc\)/.test(labels) && /Góc định hướng α \(lưới\)/.test(labels),
+        'DIST hiển thị ΔX/ΔY, cự ly lưới VN-2000 và góc định hướng');
     assert(!rows.some(r => /WGS84/.test(r.label)), 'Không có số liệu WGS84 thì không hiển thị dòng WGS84');
     const withWgs = api.inquiryDistanceRows(a, b, { dx: 30, dy: 40, dz: 0, dPlan: 50, dSlope: 50, azimuth: 53.13, azFormatted: 'x', wgs: { distance: 50.2, azFormatted: 'y' } });
     assert(withWgs.some(r => /WGS84/.test(r.label)), 'Có kiểm chứng địa tĩnh → thêm dòng so sánh WGS84');
