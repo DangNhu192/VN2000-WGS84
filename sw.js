@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vn2000-pro-v2.8.64';
+const CACHE_NAME = 'vn2000-pro-v2.8.67';
 // Dữ liệu địa giới lớn (~4 MB): cache riêng, KHÔNG xóa khi nâng phiên bản ứng dụng; đổi tên khi dữ liệu đổi.
 const DATA_CACHE = 'vn2000-data-admin-2025-07-01';
 // Bộ nhớ đệm gạch bản đồ thực địa: Lưu trữ bền vững phục vụ khảo sát ngoại tuyến không sóng mạng
@@ -15,7 +15,11 @@ const ASSETS_TO_CACHE = [
   './src/core/georef.js',
   './src/core/parcel_links.js',
   './src/core/nav_engine.js',
+  './src/core/map_layout.js',
+  './src/core/earth_3d.js',
   './src/ui/contrast_guard.js',
+  './src/ui/map_layout.css',
+  './src/ui/earth_glass.css',
   './field-workspace.js',
   './field-workspace.css',
   './vn2000-rezone.js',
@@ -171,6 +175,8 @@ self.addEventListener('fetch', (event) => {
   const isMapTile = url.hostname.includes('tile.') || 
                     (url.hostname.includes('google.com') && (url.pathname.includes('/vt') || url.pathname.includes('/maps'))) ||
                     url.hostname.includes('arcgisonline.com') ||
+                    url.hostname.includes('arcgis.com') ||
+                    (url.hostname.includes('s3.amazonaws.com') && url.pathname.includes('elevation-tiles-prod')) ||
                     url.hostname.includes('vcdn.cloud') ||
                     url.hostname.includes('fptcloud.com') ||
                     url.hostname.includes('cmccloud.com.vn') ||

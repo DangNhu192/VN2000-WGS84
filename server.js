@@ -49,7 +49,7 @@ const server = http.createServer((req, res) => {
         // Chỉ cho phép proxy các domain bản đồ được phê duyệt để chống SSRF
         const allowedHosts = [
             'vcdn.cloud', 'cmctelecom.vn', 'cmccloud.com.vn', 'fptcloud.com', 'digitaloceanspaces.com', 'guland.vn',
-            'openstreetmap.org', 'arcgisonline.com', 'terrascope.be', 'eox.at',
+            'openstreetmap.org', 'arcgisonline.com', 'arcgis.com', 's3.amazonaws.com', 'terrascope.be', 'eox.at',
             'opentopomap.org', 'google.com', 'googleapis.com'
         ];
         let targetHost = '';

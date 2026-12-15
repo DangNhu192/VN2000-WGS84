@@ -738,6 +738,10 @@
             if (cadBtn && (targetKey === 'projectMap' || targetKey === 'cadMap')) {
                 cadBtn.classList.toggle('active', !!t.active);
             }
+            const cadHudBtn = document.getElementById('btnCadHudGuland');
+            if (cadHudBtn && (targetKey === 'projectMap' || targetKey === 'cadMap')) {
+                cadHudBtn.classList.toggle('active', !!t.active);
+            }
             const cadChk = document.getElementById('cadCheckShowGulandPlanning');
             if (cadChk && (targetKey === 'projectMap' || targetKey === 'cadMap')) {
                 cadChk.checked = !!t.active;
@@ -849,6 +853,8 @@
             if (chk) chk.checked = willOpen;
             const btn = document.getElementById('btnCadPlanning');
             if (btn) btn.classList.toggle('active', willOpen);
+            const hudBtn = document.getElementById('btnCadHudGuland');
+            if (hudBtn) hudBtn.classList.toggle('active', willOpen);
             if (typeof showToast === 'function') {
                 const prov = getProvinceBySlug(targets.cadMap.provinceSlug);
                 showToast(willOpen ? `📐 MiniCAD: Đã bật Quy hoạch ${prov.name} làm nền` : `MiniCAD: Đã tắt lớp Quy hoạch`);

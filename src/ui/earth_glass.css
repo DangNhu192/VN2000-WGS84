@@ -1,0 +1,747 @@
+/* ============================================================================
+   VN2000 EARTH STUDIO — GOOGLE EARTH PRO GLASSMORPHIC UI & 3D HUD (v2.8.66)
+   Đồng bộ thẩm mỹ kính mờ cao cấp toàn ứng dụng (Trang chủ, Header, Dock, Bản đồ)
+   + Giao diện 3D Globe, La bàn 3D, Thanh thời gian vệ tinh lịch sử, Tìm kiếm & Telemetry.
+   Hỗ trợ đầy đủ: Dark Theme • Light Theme • Field Mode • Mobile Portrait/Landscape.
+   ============================================================================ */
+
+/* ==================== 1. TOÀN ỨNG DỤNG: GOOGLE EARTH GLASS SHELL ==================== */
+
+/* Header kính mờ atmospheric chuẩn Google Earth Pro */
+body:not(.field-mode) header.app-header.mac-top-bar {
+  background: linear-gradient(180deg, rgba(14, 19, 26, 0.90) 0%, rgba(18, 24, 32, 0.80) 100%);
+  backdrop-filter: blur(24px) saturate(175%);
+  -webkit-backdrop-filter: blur(24px) saturate(175%);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.18);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+}
+body[data-theme="light"]:not(.field-mode) header.app-header.mac-top-bar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 250, 252, 0.86) 100%);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.10);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+}
+
+/* Floating Dock kính mờ chuẩn Google Earth Studio */
+body:not(.field-mode) nav#mobileBottomNav.mobile-bottom-nav.mac-floating-dock {
+  background: linear-gradient(180deg, rgba(17, 23, 31, 0.88) 0%, rgba(12, 16, 22, 0.94) 100%);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+body[data-theme="light"]:not(.field-mode) nav#mobileBottomNav.mobile-bottom-nav.mac-floating-dock {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Thẻ Trang chủ & Dashboard: lớp kính tinh tế, nổi chiều sâu */
+body:not(.field-mode) .home-hero-card,
+body:not(.field-mode) .dash-info-card,
+body:not(.field-mode) .feature-card,
+body:not(.field-mode) .home-bento-card {
+  background: linear-gradient(155deg, rgba(22, 28, 36, 0.86) 0%, rgba(15, 20, 27, 0.92) 100%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-color: rgba(148, 210, 178, 0.20);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+body:not(.field-mode) .feature-card:hover,
+body:not(.field-mode) .dash-info-card:hover {
+  border-color: rgba(56, 189, 248, 0.48);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(56, 189, 248, 0.16);
+}
+body[data-theme="light"]:not(.field-mode) .home-hero-card,
+body[data-theme="light"]:not(.field-mode) .dash-info-card,
+body[data-theme="light"]:not(.field-mode) .feature-card,
+body[data-theme="light"]:not(.field-mode) .home-bento-card {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.95) 0%, rgba(248, 250, 252, 0.92) 100%);
+  border-color: rgba(15, 23, 42, 0.11);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+body[data-theme="light"]:not(.field-mode) .feature-card:hover,
+body[data-theme="light"]:not(.field-mode) .dash-info-card:hover {
+  border-color: rgba(2, 132, 199, 0.45);
+  box-shadow: 0 10px 26px rgba(2, 132, 199, 0.12);
+}
+
+/* Cột FAB bên phải bản đồ & Thanh Dự án kiểu Google Earth glass */
+body:not(.field-mode) .map-project-bar {
+  background: rgba(15, 20, 27, 0.84);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+}
+body[data-theme="light"]:not(.field-mode) .map-project-bar {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.14);
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.12);
+}
+body:not(.field-mode) .map-right-controls .btn-map-fab {
+  background: rgba(15, 20, 27, 0.86);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(148, 163, 184, 0.26);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+}
+body:not(.field-mode) .map-right-controls .btn-map-fab.active,
+body:not(.field-mode) .map-right-controls .btn-map-fab:hover {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.26), 0 8px 20px rgba(0, 0, 0, 0.44);
+}
+body[data-theme="light"]:not(.field-mode) .map-right-controls .btn-map-fab {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.12);
+}
+body[data-theme="light"]:not(.field-mode) .map-right-controls .btn-map-fab.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
+
+.earth-fab-badge {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  color: #38bdf8;
+}
+#btnMapFab3D.active .earth-fab-badge {
+  color: #ffffff;
+}
+body[data-theme="light"] #btnMapFab3D:not(.active) .earth-fab-badge {
+  color: #0369a1;
+}
+
+/* ==================== 2. KHUNG ĐỊA CẦU & ĐỊA HÌNH 3D (#earth3dCanvas) ==================== */
+
+.earth-3d-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 420;
+  background: radial-gradient(circle at 50% 45%, #0c1f3a 0%, #050a14 75%, #020409 100%);
+  overflow: hidden;
+}
+.earth-3d-canvas .maplibregl-canvas {
+  outline: none;
+}
+.earth-3d-canvas .maplibregl-popup-content {
+  background: rgba(15, 20, 27, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 12px;
+  padding: 10px 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+  font-family: var(--font-family, 'Be Vietnam Pro', system-ui, sans-serif);
+}
+.earth-3d-canvas .maplibregl-popup-close-button {
+  color: #cbd5e1;
+  font-size: 16px;
+  padding: 2px 6px;
+}
+.earth-popup-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #38bdf8;
+  margin-bottom: 5px;
+}
+.earth-popup-row {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+.earth-popup-row b {
+  color: #f8fafc;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.earth-popup-note {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #fde68a;
+}
+.earth-popup-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.earth-popup-actions button {
+  flex: 1;
+  min-height: 28px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(56, 189, 248, 0.16);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.earth-search-pin-wrap {
+  background: transparent;
+  border: none;
+}
+.earth-search-pin-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, #38bdf8 48%, #0284c7 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.34), 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+/* ==================== 3. THANH TÌM KIẾM GOOGLE EARTH (#earthSearchBox) ==================== */
+
+.earth-search-box {
+  position: absolute;
+  top: calc(var(--ui-edge-top, 8px) + 52px);
+  left: calc(var(--sat-safe-left, 0px) + 12px);
+  z-index: 1210;
+  display: none;
+  flex-direction: column;
+  width: min(350px, calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 74px));
+  pointer-events: auto;
+}
+.earth-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 8px 0 11px;
+  border-radius: 999px;
+  background: rgba(15, 20, 27, 0.86);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+.earth-search-pill:focus-within {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25), 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+.earth-search-ico {
+  font-size: 14px;
+  opacity: 0.9;
+  flex: none;
+}
+.earth-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.earth-search-input::placeholder {
+  color: #94a3b8;
+}
+.earth-search-clear,
+.earth-search-go {
+  border: none;
+  cursor: pointer;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.earth-search-clear {
+  width: 24px;
+  height: 24px;
+  background: rgba(148, 163, 184, 0.2);
+  color: #e2e8f0;
+  font-size: 11px;
+}
+.earth-search-go {
+  height: 26px;
+  padding: 0 10px;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.earth-search-dropdown {
+  display: none;
+  margin-top: 6px;
+  border-radius: 14px;
+  background: rgba(15, 20, 27, 0.95);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  max-height: 270px;
+  overflow-y: auto;
+  padding: 5px;
+}
+.earth-search-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+.earth-search-item:hover {
+  background: rgba(56, 189, 248, 0.16);
+}
+.earth-search-item-ico {
+  font-size: 15px;
+  flex: none;
+}
+.earth-search-item-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.earth-search-item-txt b {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.earth-search-item-txt small {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.earth-search-empty,
+.earth-search-loading {
+  padding: 10px 12px;
+  font-size: 11.5px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+/* ==================== 4. LA BÀN 3D & ĐIỀU KHIỂN GÓC NHÌN (#earthCompassHud) ==================== */
+
+.earth-compass-hud {
+  position: absolute;
+  top: calc(var(--ui-edge-top, 8px) + 100px);
+  left: calc(var(--sat-safe-left, 0px) + 12px);
+  z-index: 1205;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(15, 20, 27, 0.86);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.46);
+  width: 176px;
+}
+.earth-compass-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.earth-compass-rose {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  background: radial-gradient(circle, rgba(30, 41, 59, 0.92) 0%, rgba(15, 23, 42, 0.98) 100%);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+  padding: 0;
+}
+.earth-compass-needle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s linear;
+  line-height: 1;
+}
+.earth-compass-n {
+  font-size: 11px;
+  font-weight: 900;
+  color: #f87171;
+}
+.earth-compass-s {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.earth-compass-rot-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+.earth-compass-mini-row {
+  display: flex;
+  gap: 4px;
+}
+.earth-ctrl-btn {
+  flex: 1;
+  min-height: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.72);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.earth-ctrl-btn:hover {
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.earth-ctrl-btn.active {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+.earth-pitch-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7dd3fc;
+  text-align: center;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.earth-basemap-3d-select {
+  width: 100%;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+/* ==================== 5. THANH THỜI GIAN ẢNH VỆ TINH LỊCH SỬ (#earthTimelineBar) ==================== */
+
+.earth-timeline-bar {
+  position: absolute;
+  bottom: calc(var(--sat-safe-bottom, 0px) + 114px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1215;
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  width: min(560px, calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 24px));
+  padding: 9px 12px;
+  border-radius: 16px;
+  background: rgba(15, 20, 27, 0.90);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.52);
+}
+.earth-timeline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.earth-timeline-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+.earth-timeline-date {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #e0f2fe;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.earth-timeline-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.earth-tl-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(30, 41, 59, 0.8);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.earth-tl-btn.active {
+  background: #0284c7;
+  border-color: #7dd3fc;
+}
+.earth-tl-close {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fecaca;
+}
+.earth-timeline-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.earth-timeline-year {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.earth-timeline-slider {
+  flex: 1;
+  accent-color: #38bdf8;
+  cursor: pointer;
+}
+.earth-timeline-opacity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #cbd5e1;
+}
+.earth-timeline-opacity-row input {
+  width: 96px;
+  accent-color: #34d399;
+}
+
+/* ==================== 6. THANH TELEMETRY CHÂN TRANG KIỂU GOOGLE EARTH (#earthTelemetryBar) ==================== */
+
+.earth-telemetry-bar {
+  position: absolute;
+  bottom: calc(var(--sat-safe-bottom, 0px) + 74px);
+  left: calc(var(--sat-safe-left, 0px) + 12px);
+  z-index: 1190;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  max-width: calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 24px);
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(12, 17, 24, 0.84);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(56, 189, 248, 0.26);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  color: #e2e8f0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+  pointer-events: auto;
+  transition: bottom 0.22s ease;
+}
+.earth-telemetry-bar::-webkit-scrollbar {
+  display: none;
+}
+body.dock-collapsed .earth-telemetry-bar {
+  bottom: calc(var(--sat-safe-bottom, 0px) + 14px);
+}
+body.dock-collapsed .earth-timeline-bar {
+  bottom: calc(var(--sat-safe-bottom, 0px) + 56px);
+}
+.earth-tel-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.earth-tel-lbl {
+  color: #7dd3fc;
+  font-weight: 700;
+}
+.earth-tel-sep {
+  width: 1px;
+  height: 12px;
+  background: rgba(148, 163, 184, 0.32);
+  flex: none;
+}
+.earth-tel-elev {
+  color: #6ee7b7;
+  font-weight: 700;
+}
+.earth-tel-eye {
+  color: #fde68a;
+  font-weight: 700;
+}
+
+/* ==================== 7. LIGHT THEME OVERRIDES (WCAG AA+) ==================== */
+
+body[data-theme="light"] .earth-search-pill,
+body[data-theme="light"] .earth-search-dropdown,
+body[data-theme="light"] .earth-compass-hud,
+body[data-theme="light"] .earth-timeline-bar,
+body[data-theme="light"] .earth-telemetry-bar {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #0f172a;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
+}
+body[data-theme="light"] .earth-search-input {
+  color: #0f172a;
+}
+body[data-theme="light"] .earth-search-input::placeholder,
+body[data-theme="light"] .earth-search-item-txt small,
+body[data-theme="light"] .earth-search-empty,
+body[data-theme="light"] .earth-timeline-year {
+  color: #475569;
+}
+body[data-theme="light"] .earth-search-item {
+  color: #0f172a;
+}
+body[data-theme="light"] .earth-search-item:hover {
+  background: #e0f2fe;
+}
+body[data-theme="light"] .earth-compass-rose {
+  background: #f8fafc;
+  border-color: #0284c7;
+}
+body[data-theme="light"] .earth-ctrl-btn,
+body[data-theme="light"] .earth-tl-btn,
+body[data-theme="light"] .earth-basemap-3d-select {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body[data-theme="light"] .earth-ctrl-btn.active,
+body[data-theme="light"] .earth-tl-btn.active {
+  background: #0284c7;
+  border-color: #0369a1;
+  color: #ffffff;
+}
+body[data-theme="light"] .earth-pitch-badge,
+body[data-theme="light"] .earth-timeline-title,
+body[data-theme="light"] .earth-tel-lbl {
+  color: #0369a1;
+}
+body[data-theme="light"] .earth-timeline-date {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0c4a6e;
+}
+body[data-theme="light"] .earth-timeline-opacity-row {
+  color: #334155;
+}
+body[data-theme="light"] .earth-tel-elev {
+  color: #047857;
+}
+body[data-theme="light"] .earth-tel-eye {
+  color: #b45309;
+}
+body[data-theme="light"] .earth-3d-canvas .maplibregl-popup-content {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+body[data-theme="light"] .earth-popup-row { color: #475569; }
+body[data-theme="light"] .earth-popup-row b { color: #0f172a; }
+
+/* ==================== 8. FIELD MODE (HIGH-CONTRAST OUTDOOR SUNLIGHT) ==================== */
+
+body.field-mode .earth-search-pill,
+body[data-theme="light"].field-mode .earth-search-pill,
+body.field-mode .earth-search-dropdown,
+body[data-theme="light"].field-mode .earth-search-dropdown,
+body.field-mode .earth-compass-hud,
+body[data-theme="light"].field-mode .earth-compass-hud,
+body.field-mode .earth-timeline-bar,
+body[data-theme="light"].field-mode .earth-timeline-bar,
+body.field-mode .earth-telemetry-bar,
+body[data-theme="light"].field-mode .earth-telemetry-bar {
+  background: #000000 !important;
+  border-color: #ffdf00 !important;
+  color: #ffffff !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+body.field-mode :is(.earth-search-input, .earth-search-item, .earth-ctrl-btn, .earth-tl-btn, .earth-basemap-3d-select),
+body[data-theme="light"].field-mode :is(.earth-search-input, .earth-search-item, .earth-ctrl-btn, .earth-tl-btn, .earth-basemap-3d-select) {
+  background: #141414 !important;
+  border-color: #ffdf00 !important;
+  color: #ffffff !important;
+}
+body.field-mode .earth-search-input,
+body[data-theme="light"].field-mode .earth-search-input {
+  background: transparent !important;
+  border: none !important;
+}
+body.field-mode :is(.earth-tel-lbl, .earth-tel-elev, .earth-tel-eye, .earth-timeline-title, .earth-pitch-badge),
+body[data-theme="light"].field-mode :is(.earth-tel-lbl, .earth-tel-elev, .earth-tel-eye, .earth-timeline-title, .earth-pitch-badge) {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.active, .earth-search-go),
+body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.active, .earth-search-go) {
+  background: #ffdf00 !important;
+  border-color: #ffdf00 !important;
+  color: #000000 !important;
+}
+
+/* ==================== 9. RESPONSIVE MOBILE & LANDSCAPE ==================== */
+
+@media (max-width: 600px) {
+  .earth-search-box {
+    top: calc(var(--ui-edge-top, 8px) + 46px);
+    left: calc(var(--sat-safe-left, 0px) + 8px);
+    width: calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 64px);
+  }
+  .earth-search-pill {
+    height: 34px;
+    padding: 0 6px 0 9px;
+  }
+  .earth-search-input {
+    font-size: 12px;
+  }
+  .earth-compass-hud {
+    top: calc(var(--ui-edge-top, 8px) + 88px);
+    left: calc(var(--sat-safe-left, 0px) + 8px);
+    width: 158px;
+    padding: 6px;
+  }
+  .earth-telemetry-bar {
+    left: calc(var(--sat-safe-left, 0px) + 8px);
+    max-width: calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 16px);
+    font-size: 11px;
+    padding: 4px 9px;
+  }
+  .earth-tel-wgs-wrap {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 620px) {
+  .earth-telemetry-bar {
+    bottom: calc(var(--sat-safe-bottom, 0px) + 54px);
+  }
+  .earth-timeline-bar {
+    bottom: calc(var(--sat-safe-bottom, 0px) + 92px);
+    padding: 6px 10px;
+  }
+}

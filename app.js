@@ -2195,11 +2195,19 @@ const appNav = window.appNav = {
             'mapProjectBar', 'mapCadToolbar', 'mapDistanceHud',
             'cadStatusHud', 'cadFloatingCmdBar', 'cadThumbActionBar', 'cadTouchLoupe',
             'cadBlocksStatsPanel', 'cadBlocksPanel', 'projectMarksBlocksPanel',
-            'mapBottomSheet', 'mapPointMeasureBox', 'mapProjectPlanningCtrl', 'cadPlanningCtrl'
+            'mapBottomSheet', 'mapPointMeasureBox', 'mapProjectPlanningCtrl', 'cadPlanningCtrl',
+            'cadMapLayoutSidebar', 'cadMapLayoutOverlay',
+            'earthSearchBox', 'earthTelemetryBar', 'earthTimelineBar', 'earthCompassHud', 'earth3dCanvas', 'earthSearchDropdown'
         ].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.style.display = 'none';
         });
+        if (typeof appMapLayout !== 'undefined' && appMapLayout && typeof appMapLayout.close === 'function') {
+            appMapLayout.close(true);
+        }
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.unmountAllChrome === 'function') {
+            appEarth.unmountAllChrome();
+        }
     },
 
     openTransformMap(options = { mode: 'pick' }) {
@@ -2307,6 +2315,9 @@ const appNav = window.appNav = {
             if (AppState.lastGps && AppState.lastGps.lat) {
                 AppState.leafletMap.setView([AppState.lastGps.lat, AppState.lastGps.lng], 16);
             }
+        }
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.mountProjectChrome === 'function') {
+            appEarth.mountProjectChrome();
         }
         if (typeof appI18n !== 'undefined' && appI18n.currentLang === 'en' && typeof document !== 'undefined') {
             appI18n.walkAndTranslate(document.body);
@@ -8919,6 +8930,9 @@ const appMap = {
             const btnPoly = document.getElementById('btnTogglePolygon');
             if (btnPoly) btnPoly.classList.remove('active');
         }
+        if (typeof appEarth !== 'undefined' && appEarth && appEarth.syncProjectDataTo3D) {
+            appEarth.syncProjectDataTo3D();
+        }
     },
 
     fitProjectBounds() {
@@ -8932,6 +8946,9 @@ const appMap = {
             }
         });
 
+        if (typeof appEarth !== 'undefined' && appEarth && appEarth.is3DActive && appEarth.fitProjectBounds3D) {
+            appEarth.fitProjectBounds3D();
+        }
         if (validCoords.length > 0 && AppState.leafletMap) {
             AppState.leafletMap.fitBounds(validCoords, { padding: [50, 50] });
         } else if (AppState.lastGps.lat) {
@@ -8943,6 +8960,9 @@ const appMap = {
         const map = AppState.leafletMap;
         if (AppState.lastGps && AppState.lastGps.lat && map) {
             map.setView([AppState.lastGps.lat, AppState.lastGps.lng], 18);
+            if (typeof appEarth !== 'undefined' && appEarth && appEarth.is3DActive && appEarth.map3d) {
+                appEarth.map3d.flyTo({ center: [AppState.lastGps.lng, AppState.lastGps.lat], zoom: 17, pitch: 58, duration: 900 });
+            }
             appMap.updateLiveGps(AppState.lastGps.lat, AppState.lastGps.lng, AppState.lastGps.accuracy, AppState.lastGps.heading);
             showToast("✓ Đã định vị theo GPS hiện tại!");
         } else {
@@ -9096,30 +9116,40 @@ const appMap = {
         const btnDt = document.getElementById('btnMapDtCommunes');
         const btnFitBoth = document.getElementById('btnFitBothPoints');
         const btnFitProj = document.getElementById('btnFitProjectBounds');
+        const btn3d = document.getElementById('btnMapFab3D');
+        const btnWayback = document.getElementById('btnMapFabWayback');
 
         if (mode === 'pick' || mode === 'view_converted') {
             if (btn34) btn34.style.display = 'none';
             if (btnDt) btnDt.style.display = 'none';
             if (btnFitProj) btnFitProj.style.display = 'none';
             if (btnFitBoth) btnFitBoth.style.display = 'flex';
+            if (btn3d) btn3d.style.display = 'none';
+            if (btnWayback) btnWayback.style.display = 'none';
         } else if (mode === 'cad') {
             // Ranh giới 34 tỉnh / xã Đồng Tháp là lớp nền tham chiếu: MiniCAD cũng cần để vẽ đúng địa giới.
             if (btn34) btn34.style.display = 'flex';
             if (btnDt) btnDt.style.display = 'flex';
             if (btnFitProj) btnFitProj.style.display = 'none';
             if (btnFitBoth) btnFitBoth.style.display = 'none';
+            if (btn3d) btn3d.style.display = 'none';
+            if (btnWayback) btnWayback.style.display = 'none';
         } else if (mode === 'live_gps') {
             // Chỉ xem vị trí GPS: không hiện công cụ của dự án hay điểm chuyển đổi
             if (btn34) btn34.style.display = 'none';
             if (btnDt) btnDt.style.display = 'none';
             if (btnFitProj) btnFitProj.style.display = 'none';
             if (btnFitBoth) btnFitBoth.style.display = 'none';
+            if (btn3d) btn3d.style.display = 'none';
+            if (btnWayback) btnWayback.style.display = 'none';
         } else {
             // 'project' (Bản đồ dự án)
             if (btn34) btn34.style.display = 'flex';
             if (btnDt) btnDt.style.display = 'flex';
             if (btnFitProj) btnFitProj.style.display = 'flex';
             if (btnFitBoth) btnFitBoth.style.display = 'none';
+            if (btn3d) btn3d.style.display = 'flex';
+            if (btnWayback) btnWayback.style.display = 'flex';
         }
         this.setReferenceLayersInteractive(mode !== 'cad');
         if (typeof appPlanOverlay !== 'undefined') appPlanOverlay.onMapModeChange(mode);
@@ -12052,6 +12082,9 @@ function doGet(e) {
             case 'kml':
                 this.exportKmlFile();
                 break;
+            case 'kmz':
+                this.exportKmzFile();
+                break;
             case 'geojson':
                 this.exportGeoJsonFile();
                 break;
@@ -12424,17 +12457,62 @@ function doGet(e) {
 
         kml += `</Document>\r\n</kml>`;
 
-        const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
         const filename = projName + ".kml";
-        a.setAttribute("href", url);
-        a.setAttribute("download", filename);
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        if (typeof saveBlobFile === 'function') {
+            saveBlobFile(kml, filename, 'application/vnd.google-earth.kml+xml;charset=utf-8;');
+        } else {
+            const blob = new Blob([kml], { type: "application/vnd.google-earth.kml+xml;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.setAttribute("href", url);
+            a.setAttribute("download", filename);
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
         showToast(`✓ Đã xuất file Google Earth: ${filename}`);
+    },
+
+    exportKmzFile() {
+        const pts = (this.getExportPoints ? this.getExportPoints() : null) || appData.getPoints(AppState.currentProject) || [];
+        if (!pts || pts.length === 0) {
+            showToast("⚠️ Chưa có mốc hoặc điểm tọa độ nào để xuất file KMZ! Vui lòng nạp mốc trước.", true);
+            return;
+        }
+        if (typeof GisIO === 'undefined' || typeof GisIO.writeKmz !== 'function') {
+            showToast('❌ Thiếu bộ đóng gói KMZ (src/core/gis_io.js)!', true);
+            return;
+        }
+        const projName = (AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "SoDoMoc");
+        let kml = `<?xml version="1.0" encoding="UTF-8"?>\r\n<kml xmlns="http://www.opengis.net/kml/2.2">\r\n<Document>\r\n<name>${escapeXml(projName)}</name>\r\n`;
+        kml += `<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\r\n`;
+        kml += `<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle><PolyStyle><color>4000ffff</color></PolyStyle></Style>\r\n`;
+        pts.forEach(p => {
+            const lat = parseFloat(p.lat) || 0;
+            const lng = parseFloat(p.lng) || 0;
+            const cleanName = escapeXml(p.name || 'Moc');
+            const xy = (v) => (typeof v === 'number' ? v.toFixed(3) : escapeXml(v));
+            kml += `<Placemark>\r\n<name>${cleanName}</name>\r\n<description><![CDATA[<div><b>Dự án:</b> ${escapeXml(projName)}</div><div><b>VN-2000 X:</b> ${xy(p.x)} m • <b>Y:</b> ${xy(p.y)} m</div><div><b>WGS-84:</b> ${lat.toFixed(8)}, ${lng.toFixed(8)}</div>${p.note ? `<div><b>Ghi chú:</b> ${escapeXml(p.note)}</div>` : ''}]]></description>\r\n<styleUrl>#pointStyle</styleUrl>\r\n<Point><coordinates>${lng.toFixed(8)},${lat.toFixed(8)},${(parseFloat(p.h) || 0).toFixed(3)}</coordinates></Point>\r\n</Placemark>\r\n`;
+        });
+        if (pts.length >= 2) {
+            kml += `<Placemark>\r\n<name>Ranh: ${escapeXml(projName)}</name>\r\n<styleUrl>#lineStyle</styleUrl>\r\n`;
+            if (pts.length >= 3) {
+                kml += `<Polygon><outerBoundaryIs><LinearRing><coordinates>\r\n`;
+                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
+                kml += `${pts[0].lng},${pts[0].lat},0\r\n</coordinates></LinearRing></outerBoundaryIs></Polygon>\r\n`;
+            } else {
+                kml += `<LineString><coordinates>\r\n`;
+                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
+                kml += `</coordinates></LineString>\r\n`;
+            }
+            kml += `</Placemark>\r\n`;
+        }
+        kml += `</Document>\r\n</kml>`;
+        const bytes = GisIO.writeKmz(kml, { entryName: 'doc.kml' });
+        const filename = projName + ".kmz";
+        saveBlobFile(bytes, filename, 'application/vnd.google-earth.kmz');
+        showToast(`✓ Đã xuất gói Google Earth KMZ: ${filename}`);
     },
 
     downloadSampleCsv() {
@@ -19539,16 +19617,27 @@ const appGis = {
             showToast('❌ Chưa nạp được động cơ GIS (src/core/gis_io.js)!', true);
             return;
         }
-        // Bản đồ địa chính MicroStation (.dgn) là tệp nhị phân; các định dạng GIS khác là văn bản.
+        // Bản đồ địa chính MicroStation (.dgn) và Google Earth nén (.kmz) là tệp nhị phân.
         const isDgn = /\.dgn$/i.test(file.name || '');
+        const isKmz = /\.kmz$/i.test(file.name || '');
         const reader = new FileReader();
+        const canArrayBuffer = typeof reader.readAsArrayBuffer === 'function';
         reader.onload = (e) => {
+            if (isKmz && typeof GisIO.readKmzBuffer === 'function' && (e.target.result instanceof ArrayBuffer || ArrayBuffer.isView(e.target.result))) {
+                GisIO.readKmzBuffer(e.target.result, file.name).then((result) => {
+                    result.fileName = file.name;
+                    onDone(result);
+                });
+                return;
+            }
             const result = isDgn ? GisIO.readDgn(e.target.result) : GisIO.read(e.target.result, file.name);
             result.fileName = file.name;
             onDone(result);
         };
         reader.onerror = () => { showToast('❌ Không đọc được tệp! Kiểm tra lại quyền truy cập file.', true); };
-        if (isDgn) reader.readAsArrayBuffer(file); else reader.readAsText(file, 'UTF-8');
+        if (isDgn) reader.readAsArrayBuffer(file);
+        else if (isKmz && canArrayBuffer) reader.readAsArrayBuffer(file);
+        else reader.readAsText(file, 'UTF-8');
     },
 
     summarize(result) {
@@ -20854,6 +20943,10 @@ const appCadTool = {
         if (hudLine) {
             hudLine.classList.toggle('active', isLineSnap);
         }
+        const ribLine = document.getElementById('btnCadRibbonSnapLine');
+        if (ribLine) {
+            ribLine.classList.toggle('active', isLineSnap);
+        }
     },
 
     defaultStampConfig: {
@@ -22012,13 +22105,16 @@ const appCadTool = {
             'modalCadLoadProject', 'modalCadPolarInput', 'modalCadCoordInput',
             'modalCadLayers', 'modalCadEditAnnotation', 'modalCadCreateArrow',
             'modalCadGisImport', 'modalCadInquiry', 'modalCadQSelect', 'modalCadSymbols',
-            'cadPlanningCtrl'
+            'cadPlanningCtrl', 'cadMapLayoutSidebar', 'cadMapLayoutOverlay'
         ].forEach(id => {
             const el = document.getElementById(id);
             if (!el) return;
             el.classList.remove('active', 'show');
             el.style.display = 'none';
         });
+        if (typeof appMapLayout !== 'undefined' && appMapLayout && typeof appMapLayout.close === 'function') {
+            appMapLayout.close(true);
+        }
         const blocks = document.getElementById('cadBlocksStatsPanel') || document.getElementById('cadBlocksPanel');
         if (blocks) blocks.style.display = 'none';
     },
@@ -22553,6 +22649,11 @@ const appCadTool = {
                 btn.classList.toggle('active', mMode === k);
             }
         });
+        if (typeof document !== 'undefined') {
+            document.querySelectorAll('#cadPanelDraw [data-markup-mode]').forEach(btn => {
+                btn.classList.toggle('active', mMode === btn.getAttribute('data-markup-mode'));
+            });
+        }
 
         // Cập nhật con trỏ bản đồ
         if (AppState.leafletMap) {
@@ -24374,6 +24475,10 @@ const appCadTool = {
         if (hudSnap) {
             hudSnap.classList.toggle('active', !!this.snapEnabled);
         }
+        const ribSnap = document.getElementById('btnCadRibbonOsnap');
+        if (ribSnap) {
+            ribSnap.classList.toggle('active', !!this.snapEnabled);
+        }
     },
 
     toggleSnapLine(explicitVal) {
@@ -25635,6 +25740,9 @@ const appCadTool = {
                 if (this.markupMode === k) btn.classList.add('active');
                 else btn.classList.remove('active');
             }
+        });
+        document.querySelectorAll('#mapCadToolbar [data-markup-mode]').forEach(btn => {
+            btn.classList.toggle('active', !!this.markupMode && btn.getAttribute('data-markup-mode') === this.markupMode);
         });
 
         const statusEl = document.getElementById('cadMarkupStatus');
@@ -29441,6 +29549,8 @@ const appCadTool = {
                 return this.exportPng();
             case 'kml':
                 return this.exportKml();
+            case 'kmz':
+                return this.exportKmz();
             case 'geojson':
                 return this.exportGeoJson();
             case 'gpx':
@@ -33182,6 +33292,11 @@ const appCadTool = {
             case 'EXPORT':
             case 'XUAT':
                 this.openExportModal();
+                break;
+            case 'LAYOUT':
+            case 'TRINHBAY':
+            case 'PRINT':
+                if (typeof appMapLayout !== 'undefined' && appMapLayout.open) appMapLayout.open();
                 break;
             case 'Z':
             case 'ZOOM':
@@ -38258,6 +38373,30 @@ const appCadTool = {
         showToast("✓ Đã xuất tệp Google Earth 3D (.kml)");
     },
 
+    exportKmz() {
+        const allShapes = this._getAllExportShapes();
+        const selectedShapes = allShapes.filter(s => s.selected !== false);
+        if (selectedShapes.length === 0) {
+            showToast("⚠️ Vui lòng chọn ít nhất 1 khối để xuất Google Earth KMZ!", true);
+            return;
+        }
+        if (typeof GisIO === 'undefined' || typeof GisIO.writeKmz !== 'function') {
+            showToast('❌ Thiếu bộ đóng gói KMZ (src/core/gis_io.js)!', true);
+            return;
+        }
+        const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "MiniCAD";
+        let kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>${escapeXml(projName)} - Bản Đồ Ranh Thửa VN2000</name>\n    <Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>`;
+        selectedShapes.forEach((s, idx) => {
+            const coordsKml = (s.vertices || []).map(v => `${(v.lng || 0).toFixed(7)},${(v.lat || 0).toFixed(7)},0`).join(' ');
+            const first = (s.vertices && s.vertices[0]) ? `${(s.vertices[0].lng || 0).toFixed(7)},${(s.vertices[0].lat || 0).toFixed(7)},0` : '';
+            kml += `\n    <Placemark><name>${escapeXml(s.name || ('Khối ' + (idx + 1)))}</name><description><![CDATA[Diện tích: ${(s.stats?.area || 0).toFixed(2)} m²<br>Chu vi: ${(s.stats?.perimeter || 0).toFixed(2)} m]]></description><styleUrl>#polyStyle</styleUrl><Polygon><extrude>1</extrude><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${coordsKml} ${first}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+        });
+        kml += `\n  </Document>\n</kml>`;
+        const bytes = GisIO.writeKmz(kml, { entryName: 'doc.kml' });
+        saveBlobFile(bytes, `${projName}_GoogleEarth.kmz`, 'application/vnd.google-earth.kmz');
+        showToast("✓ Đã xuất gói Google Earth 3D (.kmz)");
+    },
+
     // Khối đang được chọn để xuất (các exporter vector GIS dùng chung bộ lọc này)
     _selectedExportShapes(hint) {
         const selected = this._getAllExportShapes().filter(s => s.selected !== false);
@@ -43128,6 +43267,41 @@ const appI18n = {
         "Tên file dự án mới (ví dụ: DoDac_KhuA.csv)": "New project filename (e.g. Survey_ZoneA.csv)",
         "Ví dụ dán tọa độ VN-2000:&#10;M1, 1144058.623, 539624.574, Ranh phía Tây&#10;M2, 1144120.350, 539680.120, Góc phía Bắc&#10;&#10;Hoặc dán không có tên (chỉ 2 cột số):&#10;1144058.623 539624.574&#10;1144120.350 539680.120&#10;&#10;Hoặc dán tọa độ GPS / WGS-84 (Lat, Lng):&#10;10.762622, 106.660172&#10;10.763150, 106.661200": "Example pasting VN-2000 coordinates:&#10;M1, 1144058.623, 539624.574, West Boundary&#10;M2, 1144120.350, 539680.120, North Corner&#10;&#10;Or paste without point names (2 numeric columns):&#10;1144058.623 539624.574&#10;1144120.350 539680.120&#10;&#10;Or paste GPS / WGS-84 coordinates (Lat, Lng):&#10;10.762622, 106.660172&#10;10.763150, 106.661200",
         "Tìm nhanh (cắm mốc, dwg, kml, camera...)": "Quick search (stakeout, dwg, kml, camera...)",
+        // VN2000 Earth Studio (Google Earth Pro 3D, Wayback, Omnibox Search, KMZ) & GIS Map Layout Studio
+        "Bay tới": "Fly to",
+        "Tìm địa danh, mốc, X Y (VN-2000) hoặc Lat, Lng...": "Search places, benchmarks, X Y (VN-2000) or Lat, Lng...",
+        "Địa cầu": "Globe",
+        "🌐 Địa cầu": "🌐 Globe",
+        "Đồi 1.4×": "Terrain 1.4×",
+        "⛰️ Đồi 1.4×": "⛰️ Terrain 1.4×",
+        "Bay xoay 360°": "360° Orbit Tour",
+        "🔄 Bay xoay 360°": "🔄 360° Orbit Tour",
+        "Đang xoay 360°": "Orbiting 360°",
+        "⏸️ Đang xoay 360°": "⏸️ Orbiting 360°",
+        "Ảnh vệ tinh lịch sử": "Historical Satellite Imagery",
+        "🕒 Ảnh vệ tinh lịch sử": "🕒 Historical Satellite Imagery",
+        "Độ mờ so sánh:": "Compare opacity:",
+        "Vệ tinh Google (Siêu nét)": "Google Satellite (HD)",
+        "🛰️ Vệ tinh Google (Siêu nét)": "🛰️ Google Satellite (HD)",
+        "Vệ tinh Esri World Imagery": "Esri World Imagery",
+        "🌍 Vệ tinh Esri World Imagery": "🌍 Esri World Imagery",
+        "Đường phố Google": "Google Streets",
+        "🗺️ Đường phố Google": "🗺️ Google Streets",
+        "Địa hình OpenTopoMap": "OpenTopoMap Terrain",
+        "⛰️ Địa hình OpenTopoMap": "⛰️ OpenTopoMap Terrain",
+        "Trình bày bản đồ GIS": "GIS Map Layout Studio",
+        "Trình bày bản đồ": "Map Layout",
+        "🖨️ Trình bày": "🖨️ Layout",
+        "Xuất KMZ": "Export KMZ",
+        "Nhập KMZ": "Import KMZ",
+        "Chế độ Địa cầu 3D": "3D Globe Mode",
+        "Đặt lại hướng Bắc": "Reset North",
+        "Chuyển sang Địa cầu & Địa hình 3D (Google Earth Mode)": "Switch to 3D Globe & Terrain (Google Earth Mode)",
+        "Ảnh vệ tinh lịch sử theo năm (2014–2026)": "Historical Satellite Imagery (2014–2026)",
+        "Bay xoay 360° quanh trọng tâm dự án (Orbit Tour)": "360° Orbit Tour around project center",
+        "Bật địa cầu 3D": "Enable 3D Globe",
+        "Mở ảnh vệ tinh lịch sử": "Open Historical Imagery",
+        "Mở trình bày bản đồ": "Open Map Layout",
     },
 
     patterns: [
@@ -43301,7 +43475,8 @@ const appI18n = {
             if (!raw) return;
             if (isEn) {
                 if (typeof rootNode._origVi === 'undefined') rootNode._origVi = raw;
-                if (VI_REGEX.test(raw)) rootNode.nodeValue = this.translateString(raw);
+                const norm = raw.replace(/\s+/g, ' ').trim();
+                if (VI_REGEX.test(raw) || (this.phraseMap && this.phraseMap[norm])) rootNode.nodeValue = this.translateString(raw);
             } else {
                 if (typeof rootNode._origVi !== 'undefined') rootNode.nodeValue = rootNode._origVi;
             }
@@ -43329,7 +43504,8 @@ const appI18n = {
                     if (typeof node._origVi === 'undefined') {
                         node._origVi = raw;
                     }
-                    if (VI_REGEX.test(raw)) {
+                    const norm = raw.replace(/\s+/g, ' ').trim();
+                    if (VI_REGEX.test(raw) || (this.phraseMap && this.phraseMap[norm])) {
                         node.nodeValue = this.translateString(raw);
                     }
                 } else {
@@ -47123,6 +47299,8 @@ if (typeof window !== 'undefined') {
     window.appSettings = appSettings;
     window.appDonate = appDonate;
     if (typeof appRouting !== 'undefined') window.appRouting = appRouting;
+    if (typeof EXPORT_TILE_OVERLAYS !== 'undefined') window.EXPORT_TILE_OVERLAYS = EXPORT_TILE_OVERLAYS;
+    if (typeof EXPORT_VECTOR_OVERLAYS !== 'undefined') window.EXPORT_VECTOR_OVERLAYS = EXPORT_VECTOR_OVERLAYS;
 }
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -270,8 +270,9 @@
     }
 
     /** Đọc lệnh thao tác trực tiếp trên MiniCAD. */
-    const CAD_ACTIONS = ['table', 'polygon', 'polyline', 'point', 'snap', 'ortho', 'polar', 'undo', 'redo', 'zoom', 'connect', 'symbols', 'qselect', 'inquiry_dist', 'inquiry_area'];
+    const CAD_ACTIONS = ['table', 'polygon', 'polyline', 'point', 'snap', 'ortho', 'polar', 'undo', 'redo', 'zoom', 'connect', 'symbols', 'qselect', 'inquiry_dist', 'inquiry_area', 'layout'];
     function parseCadAction(t) {
+        if (/(trinh bay ban do|map layout|bo cuc ban do|khung ten ban do|xuat layout|trinh bay gis)/.test(t)) return { action: 'layout' };
         if (/(bang ke|bang dien tich|bang toa do dinh).*(minicad|cad|ban ve)|mo bang ke\b|xem bang ke\b/.test(t)) return { action: 'table' };
         if (/\bve (da giac|ranh thua|hinh da giac)\b/.test(t)) return { action: 'polygon' };
         if (/\bve (tuyen|duong tim|duong thang|polyline|bo ranh ho)\b/.test(t)) return { action: 'polyline' };
@@ -287,6 +288,17 @@
         if (/(qselect|chon nhanh doi tuong|loc doi tuong cad)/.test(t)) return { action: 'qselect' };
         if (/(do khoang cach|do cu ly|lenh dist) (tren )?(minicad|cad|ban ve)/.test(t)) return { action: 'inquiry_dist' };
         if (/(do dien tich|lenh area) (tren )?(minicad|cad|ban ve)/.test(t)) return { action: 'inquiry_area' };
+        return null;
+    }
+
+    /** Đọc lệnh điều khiển Địa cầu 3D (Google Earth Mode), Bay xoay 360° & Ảnh vệ tinh lịch sử Wayback. */
+    const EARTH_ACTIONS = ['enter3d', 'exit3d', 'orbit', 'wayback_on', 'wayback_off'];
+    function parseEarthView(t) {
+        if (/(bay xoay|xoay 360|orbit tour|bay vong quanh|du ngoan 3d)/.test(t)) return { action: 'orbit' };
+        if (/(tat|dong|an|thoat)\s+(anh ve tinh lich su|anh lich su|lich su ve tinh|wayback|dong thoi gian)/.test(t)) return { action: 'wayback_off' };
+        if (/(bat|mo|xem|so sanh)\s+(anh ve tinh lich su|anh lich su|lich su ve tinh|wayback|dong thoi gian)|^(anh ve tinh lich su|anh lich su|wayback)$/.test(t)) return { action: 'wayback_on' };
+        if (/(tat|thoat|dong)\s+(che do |ban do )?(dia cau 3d|dia cau|3d|google earth)|(quay ve|chuyen ve|ve lai)\s+(ban do )?2d/.test(t)) return { action: 'exit3d' };
+        if (/(bat|mo|chuyen sang|xem|sang)\s+(che do |ban do )?(dia cau 3d|dia cau|ban do 3d|3d|google earth)|^(dia cau 3d|ban do 3d|che do 3d|google earth)$/.test(t)) return { action: 'enter3d' };
         return null;
     }
 
@@ -401,6 +413,10 @@
         if (/(tat|thoat|huy|bo) (che do )?(thuc dia|ngoai nang)/.test(t)) return { intent: 'appMode', args: { target: 'field', value: 'off' } };
         if (/(doi|chuyen|dung|bat|sang) (ngon ngu |sang )?(tieng anh|english)/.test(t) || /^english$/.test(t)) return { intent: 'appMode', args: { target: 'lang', value: 'en' } };
         if (/(doi|chuyen|dung|bat|sang) (ngon ngu |sang )?(tieng viet|vietnamese)/.test(t)) return { intent: 'appMode', args: { target: 'lang', value: 'vi' } };
+
+        // Địa cầu 3D (Google Earth Mode), Bay xoay 360° & Ảnh vệ tinh lịch sử Wayback
+        const ev = parseEarthView(t);
+        if (ev) return { intent: 'earthView', args: ev };
 
         // Lớp bản đồ nền, lớp phủ giao thông / ranh giới, bản đồ quy hoạch 2030
         const ml = parseMapLayer(raw, t, provinces);
@@ -617,8 +633,10 @@
             source: { type: 'string', enum: ['last', 'gps'], optional: true } } },
         { name: 'stakeoutPoint', desc: 'Mở Cắm mốc thực địa và chọn sẵn mốc mục tiêu theo tên', params: { name: { type: 'string' } } },
         { name: 'cadSummary', desc: 'Thống kê số khối, tổng diện tích, chu vi trên MiniCAD hoặc tra diện tích một thửa', params: { query: { type: 'string', optional: true } } },
-        { name: 'cadAction', desc: 'Điều khiển trực tiếp công cụ trên MiniCAD (mở bảng kê, vẽ đa giác/tuyến, snap, ortho, undo, zoom…)', params: {
+        { name: 'cadAction', desc: 'Điều khiển trực tiếp công cụ trên MiniCAD (mở bảng kê, trình bày bản đồ GIS, vẽ đa giác/tuyến, snap, ortho, undo, zoom…)', params: {
             action: { type: 'string', enum: CAD_ACTIONS } } },
+        { name: 'earthView', desc: 'Bật/tắt Địa cầu & Địa hình 3D (Google Earth), Bay xoay 360° hoặc mở/đóng Ảnh vệ tinh lịch sử Wayback 2014–2026', params: {
+            action: { type: 'string', enum: EARTH_ACTIONS } } },
         { name: 'mapLayer', desc: 'Đổi bản đồ nền (vệ tinh, địa hình, đường phố), bật/tắt lớp phủ giao thông/ranh giới hoặc quy hoạch 2030', params: {
             kind: { type: 'string', enum: ['basemap', 'overlay', 'planning'] },
             value: { type: 'string' },
@@ -841,8 +859,9 @@
     const CANONICAL = [
         'mo trang chu', 'mo chuyen doi toa do', 'mo chuyen doi hang loat', 'mo cham toa do', 'mo ban do du an',
         'mo cam moc', 'mo gps live shots', 'mo camera', 'mo lo trinh', 'mo so do', 'mo bai toan trac dia', 'mo giao hoi', 'mo trac doc',
-        'mo minicad', 'mo cam nang', 'ktt hien tai', 'vi tri cua toi', 'bat gps', 'tat gps', 'du an hien tai',
+        'mo minicad', 'mo trinh bay ban do', 'mo cam nang', 'ktt hien tai', 'vi tri cua toi', 'bat gps', 'tat gps', 'du an hien tai',
         'danh sach du an', 'kiem tra so lieu', 'thong ke minicad', 'mo bang ke minicad', 'zoom toan canh ban ve',
+        'bat dia cau', 'tat dia cau', 'bay xoay', 'mo anh ve tinh lich su', 'tat anh ve tinh lich su',
         'bat quy hoach', 'tat quy hoach', 'doi nen dia hinh', 'toi uu lo trinh', 'bat che do thuc dia',
         'kiem thu', 'giao dien sang', 'giao dien toi', 'may gio', 'hom nay ngay may', 'ban lam duoc gi'
     ];
@@ -875,7 +894,8 @@
     const HELP = [
         'Chuyển đổi & Đổi KTT: "10.7769 106.7009", "X 1191234 Y 602345", "quy đổi điểm vừa rồi sang KTT Đồng Tháp"',
         'Mốc & Khoảng cách: "tìm mốc M1", "khoảng cách từ M1 đến M3", "cắm mốc M2", "lưu điểm vừa chuyển tên M5"',
-        'Diện tích & MiniCAD: "thống kê MiniCAD", "diện tích thửa 1", "mở bảng kê MiniCAD", "vẽ đa giác", "bật snap", "zoom toàn cảnh bản vẽ"',
+        'Địa cầu 3D & Ảnh lịch sử: "bật địa cầu 3D", "bay xoay 360", "mở ảnh vệ tinh lịch sử", "quay về bản đồ 2D"',
+        'Diện tích & MiniCAD: "mở trình bày bản đồ", "thống kê MiniCAD", "diện tích thửa 1", "mở bảng kê MiniCAD", "vẽ đa giác", "zoom toàn cảnh bản vẽ"',
         'Lớp bản đồ & Quy hoạch: "bật quy hoạch Đồng Tháp", "độ mờ quy hoạch 60%", "đổi nền địa hình", "bật giao thông trực tiếp", "bật ranh giới 34 tỉnh"',
         'Xuất bản vẽ: "xuất PDF A3 tỷ lệ 1:500 nền vệ tinh, in cả hai bảng", "xuất DWG", "xuất ảnh không nền"',
         'Lộ trình & Dự án: "tối ưu lộ trình xe máy", "danh sách dự án", "tạo dự án mới KhuA", "kiểm tra số liệu"',
@@ -884,7 +904,7 @@
     ];
 
     const api = { fold, extractNumbers, readPair, findProvince, provinceKey, findFeature, splitChain, route, FEATURES,
-        parseExport, qcPoints, TOOLS, CAD_ACTIONS, validateCall, callOf, buildGrammar, nearestExamples, suggestCommands, similarity,
+        parseExport, qcPoints, TOOLS, CAD_ACTIONS, EARTH_ACTIONS, validateCall, callOf, buildGrammar, nearestExamples, suggestCommands, similarity,
         buildToolMessages, openAiTools, parseToolJson, PAPERS, BASEMAPS,
         CANONICAL, buildLlmMessages, parseLlmCommand, fmtM, fmtDeg, fmtKtt, fmtAzimuth, HELP };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;

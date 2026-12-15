@@ -17,6 +17,8 @@ const ALLOWED_HOST_SUFFIXES = [
     'openstreetmap.org',
     'opentopomap.org',
     'arcgisonline.com',
+    'arcgis.com',
+    's3.amazonaws.com',
     'terrascope.be',
     'eox.at',
     'google.com',

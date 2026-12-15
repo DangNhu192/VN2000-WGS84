@@ -1,6 +1,48 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-11-26: TỐI ƯU LỘ TRÌNH & CHỈ ĐƯỜNG, SỬA KÉO THẢ TOÀN ỨNG DỤNG & CHỌN NHIỀU ẢNH THƯ VIỆN (v2.8.64)
+## Phiên hiện tại — 2026-12-15: TỔNG DUYỆT TOÀN DIỆN APP & NÂNG CẤP HOÀN THIỆN + ĐẨY GITHUB MAIN (v2.8.67)
+- **Yêu cầu**: Tổng duyệt lại toàn bộ ứng dụng, xử lý triệt để lỗi & nâng cấp hoàn thiện, đẩy toàn bộ bản nâng cấp (`v2.8.65`–`v2.8.67`) lên GitHub `main`.
+- **Đã làm**:
+  - **A11y 100% (`index.html`)**: Bổ sung `aria-label` cho toàn bộ 28 điều khiển biểu mẫu còn thiếu (`317/317` form controls đạt chuẩn, `0` unlabelled, `0` duplicate IDs).
+  - **CSS Safe-Area & Typography (`src/ui/map_layout.css`)**: Đổi `52vh` → `calc(var(--ui-avail-h, 100dvh) * 0.52)` và nâng font `.cad-ml-tab`/`.cad-ml-badge` lên `>= 11px`.
+  - **Trợ lý AI nâng cấp (`assistant-core.js`, `assistant.js`)**: Thêm công cụ `earthView` (`enter3d`, `exit3d`, `orbit`, `wayback_on`, `wayback_off`) cách ly 100% về Bản đồ Dự án, mở rộng `cadAction` thêm `layout` mở GIS Map Layout Studio, cập nhật `getContextChips()` theo ngữ cảnh màn hình.
+  - **Song ngữ Anh–Việt (`app.js`)**: Bổ sung đầy đủ `appI18n.phraseMap` cho Địa cầu 3D, Wayback, Orbit Tour, Omnibox Search, KMZ và Map Layout Studio.
+  - **Đồng bộ `v2.8.67`**: `sw.js` (`vn2000-pro-v2.8.67`), `index.html`, `package.json`, `feature_list.json` (`F-020`–`F-022`).
+- **Kiểm thử**: `tests/full_app_audit_v2867.test.js` (6/6 PASS), toàn bộ **673/673 PASS (10 suites, 0 fail)**, Playwright full-app audit 65/65 ma trận (`0` pageerror, `0` console error, `0` local 404, `0px` tràn ngang, English i18n dịch chính xác).
+
+---
+
+## Phiên trước — 2026-12-15: NÂNG CẤP CHUẨN GOOGLE EARTH PRO (ĐỊA CẦU & ĐỊA HÌNH 3D, ẢNH LỊCH SỬ, TÌM KIẾM, TELEMETRY, KMZ & GLASS UI — v2.8.66)
+- **Yêu cầu**: Nâng cấp ứng dụng mạnh mẽ và đẹp như Google Earth: Địa cầu & Địa hình 3D thật song song 2D, Ảnh vệ tinh lịch sử 2014–2026, Tìm kiếm toàn năng, Thanh Telemetry chân trang, trọn gói KMZ + 3D Orbit Tour, và đại tu giao diện kính mờ đồng bộ toàn app.
+- **Đã làm**:
+  - `src/core/earth_3d.js` (`appEarth`): MapLibre GL JS v5 lazy-loaded 3D Globe + AWS Terrarium 3D DEM + Hillshade + Sky Atmosphere + dựng mốc dự án & khối MiniCAD lên địa hình 3D; La bàn 3D (`#earthCompassHud`) + góc nghiêng + **Bay xoay 360° (3D Orbit Tour)**; **Ảnh vệ tinh lịch sử Esri Wayback 2014–2026** (`#earthTimelineBar`, chạy đồng bộ 2D & 3D); **Tìm kiếm toàn năng** (`#earthSearchBox` hỗ trợ VN-2000 X/Y, WGS-84, DMS, mốc dự án, tỉnh/thành & Nominatim); **Thanh Telemetry live** (`#earthTelemetryBar`: VN-2000 X/Y, WGS-84, cao độ DEM thật, Eye Alt).
+  - `src/core/gis_io.js`, `app.js`, `index.html`: bổ sung `GisIO.writeKmz()` & `GisIO.readKmzBuffer()` (STORE + DEFLATE thuần JS), hỗ trợ nhập/xuất `.kmz` ở cả Sổ đo lẫn MiniCAD; cách ly 100% Earth HUD & FABs (`#btnMapFab3D`, `#btnMapFabWayback`) chỉ hiện ở Bản đồ Dự án (`AGENTS.md §2`).
+  - `src/ui/earth_glass.css`, `api/tile-proxy.js`, `server.js`, `sw.js`, `app-shell.js`: giao diện kính mờ Google Earth cho Header/Dock/Trang chủ/Bản đồ (Dark, Light, Field Mode, Mobile `390×844` `0px` tràn ngang), whitelist proxy `arcgis.com`/`s3.amazonaws.com`, đồng bộ `v2.8.66`.
+- **Kiểm thử**: `tests/earth_3d_google_earth.test.js` (5/5 PASS), Playwright E2E + ảnh trực quan (WebGL 3D Globe, Wayback 2014–2026, Search, Telemetry DEM 13m, KMZ, UI Isolation, Dark/Light/Field/Mobile `0` lỗi JS, `0px` tràn ngang) + toàn bộ bộ kiểm thử **667/667 PASS (0 fail)**.
+
+---
+
+## Phiên trước — 2026-12-07: THẨM ĐỊNH QC 20 CHUYÊN GIA & TỔ CHỈNH SỬA 5 KỸ SƯ — TỐI ƯU HÓA MENU, THANH CÔNG CỤ & NÚT CHỨC NĂNG (v2.8.65)
+- **Yêu cầu**: Cử 20 chuyên gia thẩm định QC chức năng & giao diện, tổ chỉnh sửa 5 kỹ sư gộp, tách, sắp xếp khoa học menu, thanh công cụ và nút chức năng toàn webapp.
+- **Đã làm**:
+  - **Sửa 4 lỗi P0 đồng bộ trạng thái nút MiniCAD** (`app.js`, `src/core/planning_map.js`): đồng bộ active cho `#btnCadRibbonOsnap` (`toggleSnap`), `#btnCadRibbonSnapLine` (`updateSnapLineUi`), `#btnCadHudGuland` (`planning_map.js`), và nút `[data-markup-mode]` (`Nhà [REC]`/`Bán kính [C]`) trên `#cadPanelDraw` (`setMarkupMode` + `syncToolButtons`).
+  - **Menu ☰, App Shell & Header** (`app-shell.js`, `index.html`, `ui-polish.css`): cập nhật từ khóa tìm kiếm hiện đại (`dxf`, `dgn`, `layout`, `trinh bay`, `gis`, `zip`, `chon nhieu` + giữ `dwg`), thêm thanh lối tắt dính đáy `.fi-drawer-quickbar` (*Cài đặt hệ thống*, *Sáng / Tối*) trong Drawer, chuẩn hóa `.header-help-q`.
+  - **Phân cụm khoa học 5 tab MiniCAD, Bảng kê & Bản đồ Dự án** (`index.html`, `src/core/map_layout.js`, `src/ui/map_layout.css`): phân cụm `.cad-tool-cluster` + vách ngăn `.cad-cluster-sep` (cô lập `Xóa hết [X]` sau `.is-danger`), đưa `➕ Lưu [N]` lên Cụm 1 tab Vẽ, gom tùy chọn thứ cấp vào `<details class="cad-more-group">` mở bung nội tuyến (bảo toàn 100% ID DOM); liên thông 2 chiều Map Layout ↔ Xuất CAD (`#btnCadLayoutToCadExport` + kế thừa `vn2k_cad_meta_saved`) và tự ẩn `#mapCadToolbar` khi mở Map Layout trên Mobile `<= 768px`; sắp ưu tiên `#mapProjectBar` ẩn `.map-proj-fit-desktop` trên Mobile `<= 520px` để vừa khít 390px không cuộn ngang; làm sạch `#modalCadAreaTable` (bỏ 2 nút `▾` trùng + gom footer thứ cấp vào `⋯ Thêm`).
+  - **Khử trùng nút & Hệ thống `.btn-tone-*` WCAG AA** (`index.html`, `ui-polish.css`): bỏ nút trùng ở `#boxConvertedResult`, card đơn điểm VN-2000, `#boxMultiTransResult`, Google Sheets card (`#screen-datamgmt`), chuyển `🗑️ Xóa file` xuống cuối hàng; xây hệ 7 lớp `.btn-tone-*` chuẩn Dark / Light / Field Mode cho MiniCAD, Cắm mốc, Sổ đo, Trắc dọc & Bảng kê; bổ sung sửa lỗi tương phản `#modalFeatureHelpGuide` ở Light Theme.
+- **Kiểm thử**: `tests/qc_20experts_menu_toolbar_opt.test.js` (7/7 PASS), Playwright E2E + đối chiếu ảnh trực quan Dark / Light / Field / Mobile 390×844 (`0` lỗi JS, `0px` tràn ngang) + toàn bộ bộ kiểm thử **662/662 PASS (0 fail)**.
+
+---
+
+## Phiên trước — 2026-12-03: MINICAD — TÙY CHỌN TRÌNH BÀY BẢN ĐỒ CHUẨN GIS (MAP LAYOUT & EXPORT SETTINGS — v2.8.65)
+- **Yêu cầu**: Xây dựng tính năng *"Tùy chọn trình bày bản đồ (Map Layout & Export Settings)"* trong MiniCAD chuẩn MapInfo/ArcGIS: Khung tên & Tiêu đề, Lưới tọa độ VN-2000/WGS-84 + nhãn 4 cạnh, Bảng chú thích động & Bảng tọa độ X/Y, Thước tỷ lệ đen-trắng tự tính khi zoom & Mũi tên chỉ Bắc, 3 Mẫu bố cục sẵn, xuất PNG 300 DPI / PDF A4-A3 an toàn CORS.
+- **Đã làm**:
+  - `src/core/map_layout.js` (`appMapLayout`): JSON Schema (`MAP_LAYOUT_SCHEMA`) + `validateState()`, 3 Presets (`technical_site`, `admin_status`, `minimal_clean`), toán lưới tọa độ VN-2000 (KTT tùy chỉnh/múi 3°-6°)/WGS-84 + cắt nhãn 4 cạnh (`computeGridLines`), thước tỷ lệ đen-trắng tự tính theo zoom (`computeScaleBarMetrics`), 4 kiểu mũi tên Bắc (`classic`/`compass`/`minimal`/`circle`), chú thích động bảo toàn chỉnh sửa tên/biểu tượng/màu + bảng tọa độ X/Y, lớp phủ tương tác (`#cadMapLayoutOverlay`, `pointer-events: none`), và bộ kết xuất PNG 300 DPI / PDF A4-A3 / In trực tiếp qua `/api/tile-proxy` an toàn CORS.
+  - `src/ui/map_layout.css`, `index.html`, `app.js`, `sw.js`: Sidebar điều khiển (`#cadMapLayoutSidebar`, kéo thả mobile `#cadMapLayoutDragHandle`), Dark/Light/Field Mode/Mobile (`0px` tràn ngang), nút `#btnCadMapLayout` trên MiniCAD + CLI `LAYOUT`, cách ly tuyệt đối trong `closeCadWindows()` & `resetMapChrome()` (`AGENTS.md §2`), precache `sw.js` `v2.8.65`.
+- **Kiểm thử**: `tests/cad_map_layout.test.js` (6/6 PASS), Playwright E2E thật (PNG 300 DPI `4961×3508` + PDF A4 `%PDF-`, 0 lỗi JS, 0px tràn ngang Mobile, cách ly UI) + toàn bộ bộ kiểm thử **655/655 PASS**.
+
+---
+
+## Phiên trước — 2026-11-26: TỐI ƯU LỘ TRÌNH & CHỈ ĐƯỜNG, SỬA KÉO THẢ TOÀN ỨNG DỤNG & CHỌN NHIỀU ẢNH THƯ VIỆN (v2.8.64)
 - **Yêu cầu**: (1) Bỏ lỗi *Tối ưu Lộ trình & Chỉ đường* tự động chọn điểm ngoài lộ trình; (2) Tối ưu giao diện Lộ trình; (3) Đảm bảo 100% giao diện có nút kéo thẻ trong toàn ứng dụng đều kéo thả hoạt động thật, mượt, không nhảy tọa độ; (4) Phát hành `v2.8.64` (kèm Thư viện ảnh chọn nhiều ảnh) lên GitHub `main`.
 - **Đã làm**:
   - **Lộ trình không tự chọn điểm ngoài ý muốn (`index.html`, `app.js` — `appRouting`)**: Mặc định `pinMode: false` (`📌 Chấm điểm` chủ động + banner `#routingPinModeBanner` + phím `Esc`), chặn `L.DomEvent.disableClickPropagation` / `disableScrollPropagation` cho toàn bộ 8 lớp nổi trên `#leaflet-routing-map`, bỏ mặc định `checked` trong `populateSurveyPointsModal()` + gắn nhãn `✓ Đã có` (`disabled`) chống trùng + ô tìm nhanh `#txtRoutingSurveySearch` + đếm live `#lblRoutingSurveySelCount`, thêm `_clearRouteLayers()`, `reorderPoints()`, `calculateManualOrderRoute()` (*🗺️ Theo thứ tự*).

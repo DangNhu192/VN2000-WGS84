@@ -41,14 +41,16 @@
   <link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
   <link rel="preconnect" href="https://mt1.google.com" crossorigin>
 
-  <!-- APPLICATION MASTER STYLESHEET (LOVABLE PRO 2026) -->
-  <link rel="stylesheet" href="style.css?v=2.8.64">
-  <link rel="stylesheet" href="field-workspace.css?v=2.8.64">
-  <link rel="stylesheet" href="ui-polish.css?v=2.8.64">
-  <link rel="stylesheet" href="ui-unified.css?v=2.8.64">
-  <link rel="stylesheet" href="ui-sylva.css?v=2.8.64">
-  <link rel="stylesheet" href="ui-assistant.css?v=2.8.64">
-  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.64">
+  <!-- APPLICATION MASTER STYLESHEET (LOVABLE PRO 2026 & GOOGLE EARTH GLASS) -->
+  <link rel="stylesheet" href="style.css?v=2.8.67">
+  <link rel="stylesheet" href="field-workspace.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-polish.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-unified.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-sylva.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-assistant.css?v=2.8.67">
+  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.67">
+  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.67">
+  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.67">
 </head>
 
 <body>
@@ -136,7 +138,7 @@
           </button>
           <button id="btnHeaderHelpGuide" class="btn-header-action mac-ctrl-btn btn-header-help" onclick="appGuide.openCurrentScreenGuide()"
             title="Hướng dẫn sử dụng chức năng hiện tại (?)">
-            <span style="font-size: 14.5px; font-weight: 800; font-family: ui-monospace, monospace; color: #93cc9c;">?</span>
+            <span class="header-help-q">?</span>
           </button>
         </div>
       </div>
@@ -1147,14 +1149,12 @@
                       🗺️ XEM TRÊN BẢN ĐỒ
                     </button>
                     <div style="display: flex; gap: 6px; grid-column: 1 / -1;">
-                      <button type="button" class="btn-sm btn-blue" style="flex: 1; height: 32px; font-size: 11.5px;" onclick="appTransform.copyCadResult()" title="Sao chép định dạng AutoCAD (Y,X)">📐 CAD</button>
-                      <button type="button" class="btn-sm btn-cyan" style="flex: 1; height: 32px; font-size: 11.5px;" onclick="appTransform.openExportSingleModal()" title="Xuất file điểm này">📤 Xuất File</button>
+                      <button type="button" class="btn-sm btn-cyan" style="flex: 1; height: 36px; font-size: 12px; font-weight: 700;" onclick="appTransform.openExportSingleModal()" title="Xuất file điểm này">📤 Xuất File</button>
+                      <button type="button" class="btn-sm btn-tone-green" style="flex: 1.4; height: 36px; font-size: 12px; font-weight: 700;"
+                        onclick="appTransform.sendSingleToMulti()" title="Đưa điểm này vào Bảng Đa điểm (1.2)">
+                        📑 Đưa vào Đa điểm ➔
+                      </button>
                     </div>
-                    <button type="button" class="btn-convert"
-                      style="grid-column: 1 / -1; height: 38px; font-size: 12.5px; background: rgba(147, 204, 156, 0.16); border: 1px solid #93cc9c; color: #93cc9c; font-weight: 700;"
-                      onclick="appTransform.sendSingleToMulti()" title="Đưa điểm này vào Bảng Đa điểm (1.2)">
-                      📑 ĐƯA VÀO BẢNG ĐA ĐIỂM (1.2) ➔
-                    </button>
                   </div>
               <!-- Modal Đặt Tên & Lưu Điểm Kết Quả Đơn Điểm -->
               <div id="modalSingleSavePoints" class="modal-overlay" onclick="if(event.target === this) appTransform.closeSaveSingleModal()">
@@ -1216,12 +1216,6 @@
                 <div class="app-card">
                   <div class="card-header">
                     <span class="card-title">📍 Tọa độ phẳng VN-2000 (X, Y)</span>
-                    <div class="card-tools">
-                      <button class="btn-sm" onclick="appTransform.copyVn2k()"
-                        style="height: 30px; padding: 4px 8px;">📋 Chép</button>
-                      <button class="btn-sm btn-red" onclick="appTransform.clearVn2k()"
-                        style="height: 30px; padding: 4px 8px;">🗑️</button>
-                    </div>
                   </div>
                   <div class="form-group">
                     <label class="form-label">Tọa độ ngang X (Trục Bắc ~ 7 chữ số):</label>
@@ -1506,9 +1500,7 @@
                       💾 LƯU ĐIỂM VÀO DỰ ÁN
                     </button>
                     <div style="display: flex; gap: 6px; grid-column: 1 / -1;">
-                      <button type="button" class="btn-sm btn-blue" style="flex: 1; height: 32px; font-size: 11.5px;" onclick="appTransform.copyMultiCadResult()" title="Sao chép định dạng AutoCAD (Y,X)">📐 CAD</button>
-                      <button type="button" class="btn-sm btn-green" style="flex: 1; height: 32px; font-size: 11.5px;" onclick="appTransform.exportMultiResultCsv()" title="Xuất kết quả ra CSV">⬇️ CSV</button>
-                      <button type="button" class="btn-sm btn-cyan" style="flex: 1; height: 32px; font-size: 11.5px;" onclick="appTransform.openExportModal()" title="Xuất file đa định dạng">📤 Xuất File</button>
+                      <button type="button" class="btn-sm btn-blue" style="flex: 1; height: 34px; font-size: 12px; font-weight: 700;" onclick="appTransform.copyMultiCadResult()" title="Sao chép định dạng AutoCAD (Y,X)">📐 Sao chép tọa độ AutoCAD (Y,X)</button>
                     </div>
                   </div>
                 <!-- Modal Đặt Tên & Lưu Điểm Kết Quả Chuyển Đổi Đa Điểm -->
@@ -2224,6 +2216,14 @@
               <!-- Nạp danh sách dự án kèm số mốc -->
             </select>
           </div>
+          <button class="btn-map-action" title="Xem danh sách mốc & Bảng kê thông tin khối dự án (Chỉ xem)"
+            onclick="appModal.openPointsListModal()">
+            <span class="map-action-icon">📋</span><span class="btn-text"> Xem mốc</span>
+          </button>
+          <button id="btnMapProjectPlanning" class="btn-map-action btn-planning-action" title="Bật/Tắt & Điều chỉnh Lớp bản đồ Quy hoạch sử dụng đất 2030"
+            onclick="appPlanning.toggleProjectMapPlanning()">
+            <span class="map-action-icon">📐</span><span class="btn-text"> Quy hoạch</span>
+          </button>
           <button id="btnMapNewProject" class="btn-map-action btn-map-new-proj" title="Thêm nhanh dự án mới trên bản đồ"
             onclick="appMap.quickCreateProject()">
             <span class="map-action-icon">➕</span><span class="btn-text"> Dự án mới</span>
@@ -2232,16 +2232,8 @@
             onclick="appModal.openImportProjectModal()">
             <span class="map-action-icon">📥</span><span class="btn-text"> Nhập File</span>
           </button>
-          <button class="btn-map-action" title="Xem danh sách mốc & Bảng kê thông tin khối dự án (Chỉ xem)"
-            onclick="appModal.openPointsListModal()">
-            <span class="map-action-icon">📋</span><span class="btn-text"> Xem mốc</span>
-          </button>
-          <button class="btn-map-action" title="Thu phóng bao quát mốc dự án" onclick="appMap.fitProjectBounds()">
+          <button class="btn-map-action map-proj-fit-desktop" title="Thu phóng bao quát mốc dự án" onclick="appMap.fitProjectBounds()">
             <span class="map-action-icon">🔍</span><span class="btn-text"> Bao quát</span>
-          </button>
-          <button id="btnMapProjectPlanning" class="btn-map-action btn-planning-action" title="Bật/Tắt & Điều chỉnh Lớp bản đồ Quy hoạch sử dụng đất 2030"
-            onclick="appPlanning.toggleProjectMapPlanning()">
-            <span class="map-action-icon">📐</span><span class="btn-text"> Quy hoạch</span>
           </button>
           <button id="btnMapHelpGuide" type="button" class="btn-help-circle-sm" onclick="appGuide.openGuide('gps_map')"
             title="Hướng dẫn sử dụng Bản đồ & GPS" style="margin-left: 2px;">?</button>
@@ -2346,405 +2338,462 @@
             </div>
           </div>
 
-          <!-- TAB 1: CÔNG CỤ VẼ HÌNH HỌC (DRAW) -->
+          <!-- TAB 1: CÔNG CỤ VẼ HÌNH HỌC (DRAW) — PHÂN CỤM KHOA HỌC -->
           <div id="cadPanelDraw" class="cad-actions-row cad-collapsible-row active">
-            <!-- Pill chọn lớp vẽ hiện hành (Chuẩn Thông tư 25) -->
-            <div id="cadCurrentLayerPill" class="cad-proj-pill" onclick="appCadTool.openLayerManagerModal()"
-              style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; font-weight: 700;"
-              title="Lớp vẽ hiện hành (Chuẩn TT 25/2014/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp">
-              📑 <span id="cadCurrentLayerName" style="max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle;">Ranh thửa đất</span> ▾
+            <!-- Cụm 1: Vẽ hình học chính + Khép & Lưu ngay tầm tay -->
+            <div class="cad-tool-cluster" data-cluster="Vẽ chính">
+              <button id="btnCadModePoly" class="cad-btn active" onclick="appCadTool.setMode('polygon')"
+                title="Vẽ đa giác khép kín tính diện tích thửa đất (Phím tắt: P)">
+                📐 Đa giác [P]
+              </button>
+              <button id="btnCadModeLine" class="cad-btn" onclick="appCadTool.setMode('polyline')"
+                title="Vẽ đường tim tuyến / bờ ranh hở (Phím tắt: L)">
+                📏 Tuyến [L]
+              </button>
+              <button id="btnCadModePoint" class="cad-btn" onclick="appCadTool.setMode('point')"
+                title="Chấm từng điểm mốc rời (không nối tuyến) — lưu ngay khi chạm bản đồ (Phím tắt: I)">
+                📍 Chấm điểm [I]
+              </button>
+              <button class="cad-btn" onclick="appCadTool.closeLoop()"
+                title="Nối đỉnh cuối về đỉnh đầu để khép góc (Phím tắt: CL)">
+                🔒 Khép góc [CL]
+              </button>
+              <button id="btnCadSaveShape" class="cad-btn btn-tone-green"
+                onclick="appCadTool.saveAndStartNewShape()"
+                title="Lưu cấu trúc/thửa đất này và bắt đầu vẽ cấu trúc mới (Phím tắt: N)">
+                ➕ Lưu [N]
+              </button>
             </div>
-            <button id="btnCadModePoly" class="cad-btn active" onclick="appCadTool.setMode('polygon')"
-              title="Vẽ đa giác khép kín tính diện tích thửa đất (Phím tắt: P)">
-              📐 Đa giác [P]
-            </button>
-            <button id="btnCadModeLine" class="cad-btn" onclick="appCadTool.setMode('polyline')"
-              title="Vẽ đường tim tuyến / bờ ranh hở (Phím tắt: L)">
-              📏 Tuyến [L]
-            </button>
-            <button id="btnCadModePoint" class="cad-btn" onclick="appCadTool.setMode('point')"
-              title="Chấm từng điểm mốc rời (không nối tuyến) — lưu ngay khi chạm bản đồ (Phím tắt: I)">
-              📍 Chấm điểm [I]
-            </button>
-            <button id="btnCadPointTable" class="cad-btn" onclick="appCadTool.openPointTableModal()"
-              title="Mở Bảng Điểm: sửa tên / X / Y / H / ghi chú và xuất CSV theo lớp điểm">
-              📋 Bảng điểm
-            </button>
-            <button id="btnCadConnectPoints" class="cad-btn" onclick="appCadTool.openConnectPointsModal()"
-              title="Nối các điểm mốc đã lưu hoặc chuyển đổi thành Thửa đất / Tuyến ranh (Phím tắt: NOI / CONNECT)"
-              style="background: rgba(79, 164, 107, 0.2); border-color: #4fa46b; color: #93cc9c; font-weight: 700;">
-              🔗 Nối điểm [NOI]
-            </button>
-            <div id="cadPointLayerBar" style="display: none; align-items: center; gap: 6px;">
-              <select id="cadPointLayerSelect" class="app-input"
-                onchange="appCadTool.selectPointLayer(this.value)"
-                title="Lớp điểm đang nhận các điểm mới chấm"
-                style="height: 26px; max-width: 150px; font-size: 11px; padding: 0 6px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 5px;" aria-label="Lớp điểm đang nhận các điểm mới chấm"></select>
-              <button type="button" class="cad-btn" onclick="appCadTool.createPointLayer()"
-                title="Tạo thêm lớp điểm mới (Mốc GPS, Cọc ranh, ...)">➕ Lớp mới</button>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 2: Nhập tọa độ, bắn điểm & quản lý lớp điểm -->
+            <div class="cad-tool-cluster" data-cluster="Định vị & Điểm">
+              <button class="cad-btn" onclick="appCadTool.openPolarModal()"
+                title="Bắn điểm tiếp theo theo Cự ly & Góc phương vị (Phím tắt: D)">
+                🎯 Bắn điểm [D]
+              </button>
+              <button class="cad-btn" onclick="appCadTool.openCoordModal()"
+                title="Nhập đỉnh trực tiếp bằng tọa độ VN-2000 (X, Y)">
+                📌 Nhập X,Y
+              </button>
+              <button id="btnCadConnectPoints" class="cad-btn btn-tone-green" onclick="appCadTool.openConnectPointsModal()"
+                title="Nối các điểm mốc đã lưu hoặc chuyển đổi thành Thửa đất / Tuyến ranh (Phím tắt: NOI / CONNECT)">
+                🔗 Nối điểm [NOI]
+              </button>
+              <button id="btnCadPointTable" class="cad-btn" onclick="appCadTool.openPointTableModal()"
+                title="Mở Bảng Điểm: sửa tên / X / Y / H / ghi chú và xuất CSV theo lớp điểm">
+                📋 Bảng điểm
+              </button>
+              <div id="cadPointLayerBar" style="display: none; align-items: center; gap: 6px;">
+                <select id="cadPointLayerSelect" class="app-input"
+                  onchange="appCadTool.selectPointLayer(this.value)"
+                  title="Lớp điểm đang nhận các điểm mới chấm"
+                  style="height: 26px; max-width: 150px; font-size: 11px; padding: 0 6px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 5px;" aria-label="Lớp điểm đang nhận các điểm mới chấm"></select>
+                <button type="button" class="cad-btn" onclick="appCadTool.createPointLayer()"
+                  title="Tạo thêm lớp điểm mới (Mốc GPS, Cọc ranh, ...)">➕ Lớp mới</button>
+              </div>
             </div>
-            <button class="cad-btn" onclick="appCadTool.setMarkupMode('rect')"
-              title="Vẽ khối công trình / Nhà ở (Phím tắt: REC)">
-              🏠 Nhà [REC]
-            </button>
-            <button class="cad-btn" onclick="appCadTool.setMarkupMode('circle')"
-              title="Vẽ vùng đệm / Bán kính bảo vệ (Phím tắt: C)">
-              ⭕ Bán kính [C]
-            </button>
-            <button class="cad-btn" onclick="appCadTool.openPolarModal()"
-              title="Bắn điểm tiếp theo theo Cự ly & Góc phương vị (Phím tắt: D)">
-              🎯 Bắn điểm [D]
-            </button>
-            <button class="cad-btn" onclick="appCadTool.openCoordModal()"
-              title="Nhập đỉnh trực tiếp bằng tọa độ VN-2000 (X, Y)">
-              📌 Nhập X,Y
-            </button>
-            <button class="cad-btn" onclick="appCadTool.closeLoop()"
-              title="Nối đỉnh cuối về đỉnh đầu để khép góc (Phím tắt: CL)">
-              🔒 Khép góc [CL]
-            </button>
-            <input type="text" id="cadActiveShapeName" class="app-input"
-              style="height: 26px; width: 110px; font-size: 11px; padding: 0 6px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 5px; flex: none;"
-              placeholder="Tên khối (Thửa 1)" title="Đặt tên khối trước khi vẽ hoặc lưu" aria-label="Tên khối (Thửa 1)">
-                        <!-- Thanh chọn nhanh ký hiệu đỉnh khi đang vẽ (Realtime Vertex HUD) -->
-            <div id="cadVertexQuickBar" style="display: flex; align-items: center; gap: 4px; flex: 0 0 auto; flex-shrink: 0; background: rgba(28, 26, 24, 0.7); border: 1px solid rgba(147, 204, 156, 0.3); border-radius: 6px; padding: 2px 6px;">
-              <span style="font-size: 11px; color: #93cc9c; font-weight: 700; white-space: nowrap;">🎨 Đỉnh:</span>
-              <select id="cadDrawVertexStyle" class="app-input" onchange="appCadTool.updateDraftVertexConfig('style', this.value)"
-                title="Kiểu dáng icon đỉnh khi đang vẽ (Tròn, Vuông, Thoi, Sao, Pin...)"
-                style="height: 32px; min-width: 96px; max-width: 118px; flex: 0 0 auto; font-size: 12px; padding: 0 4px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 4px;" aria-label="Kiểu dáng icon đỉnh khi đang vẽ (Tròn, Vuông, Thoi, Sao, Pin...)">
-              </select>
-              <input type="color" id="cadDrawVertexColor" value="#10b981" onchange="appCadTool.updateDraftVertexConfig('color', this.value)"
-                title="Màu sắc icon đỉnh khi đang vẽ"
-                style="width: 32px; min-width: 32px; height: 32px; flex: 0 0 32px; padding: 0; border: 1px solid rgba(147,204,156,0.4); border-radius: 4px; background: #1c1a18; cursor: pointer;" aria-label="Màu sắc icon đỉnh khi đang vẽ">
-              <select id="cadDrawVertexSize" class="app-input" onchange="appCadTool.updateDraftVertexConfig('size', this.value)"
-                title="Kích thước icon đỉnh khi đang vẽ (Nhỏ 14px, Vừa 20px, Lớn 26px, Rất lớn 32px)"
-                style="height: 32px; min-width: 84px; max-width: 102px; flex: 0 0 auto; font-size: 12px; padding: 0 4px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 4px;" aria-label="Kích thước icon đỉnh khi đang vẽ (Nhỏ 14px, Vừa 20px, Lớn 26px, Rất lớn 32px)">
-              </select>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 3: Lớp hiện hành, khối nhanh & tùy biến tên/đỉnh -->
+            <div class="cad-tool-cluster" data-cluster="Khối & Kiểu">
+              <div id="cadCurrentLayerPill" class="cad-proj-pill" onclick="appCadTool.openLayerManagerModal()"
+                style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; font-weight: 700;"
+                title="Lớp vẽ hiện hành (Chuẩn TT 25/2014/TT-BTNMT) - Nhấp để chuyển hoặc quản lý lớp">
+                📑 <span id="cadCurrentLayerName" style="max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: middle;">Ranh thửa đất</span> ▾
+              </div>
+              <button class="cad-btn" data-markup-mode="rect" onclick="appCadTool.setMarkupMode('rect')"
+                title="Vẽ khối công trình / Nhà ở (Phím tắt: REC)">
+                🏠 Nhà [REC]
+              </button>
+              <button class="cad-btn" data-markup-mode="circle" onclick="appCadTool.setMarkupMode('circle')"
+                title="Vẽ vùng đệm / Bán kính bảo vệ (Phím tắt: C)">
+                ⭕ Bán kính [C]
+              </button>
+              <input type="text" id="cadActiveShapeName" class="app-input"
+                style="height: 26px; width: 104px; font-size: 11px; padding: 0 6px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 5px; flex: none;"
+                placeholder="Tên khối (Thửa 1)" title="Đặt tên khối trước khi vẽ hoặc lưu" aria-label="Tên khối (Thửa 1)">
+              <details class="cad-more-group">
+                <summary class="cad-btn cad-more-summary" title="Tùy chỉnh kiểu dáng, màu sắc và kích thước icon đỉnh khi vẽ">🎨 Kiểu đỉnh ▾</summary>
+                <div class="cad-more-content">
+                  <div id="cadVertexQuickBar" style="display: flex; align-items: center; gap: 4px; flex: 0 0 auto; flex-shrink: 0; background: rgba(28, 26, 24, 0.7); border: 1px solid rgba(147, 204, 156, 0.3); border-radius: 6px; padding: 2px 6px;">
+                    <span style="font-size: 11px; color: #93cc9c; font-weight: 700; white-space: nowrap;">🎨 Đỉnh:</span>
+                    <select id="cadDrawVertexStyle" class="app-input" onchange="appCadTool.updateDraftVertexConfig('style', this.value)"
+                      title="Kiểu dáng icon đỉnh khi đang vẽ (Tròn, Vuông, Thoi, Sao, Pin...)"
+                      style="height: 32px; min-width: 96px; max-width: 118px; flex: 0 0 auto; font-size: 12px; padding: 0 4px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 4px;" aria-label="Kiểu dáng icon đỉnh khi đang vẽ (Tròn, Vuông, Thoi, Sao, Pin...)">
+                    </select>
+                    <input type="color" id="cadDrawVertexColor" value="#10b981" onchange="appCadTool.updateDraftVertexConfig('color', this.value)"
+                      title="Màu sắc icon đỉnh khi đang vẽ"
+                      style="width: 32px; min-width: 32px; height: 32px; flex: 0 0 32px; padding: 0; border: 1px solid rgba(147,204,156,0.4); border-radius: 4px; background: #1c1a18; cursor: pointer;" aria-label="Màu sắc icon đỉnh khi đang vẽ">
+                    <select id="cadDrawVertexSize" class="app-input" onchange="appCadTool.updateDraftVertexConfig('size', this.value)"
+                      title="Kích thước icon đỉnh khi đang vẽ (Nhỏ 14px, Vừa 20px, Lớn 26px, Rất lớn 32px)"
+                      style="height: 32px; min-width: 84px; max-width: 102px; flex: 0 0 auto; font-size: 12px; padding: 0 4px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 4px;" aria-label="Kích thước icon đỉnh khi đang vẽ (Nhỏ 14px, Vừa 20px, Lớn 26px, Rất lớn 32px)">
+                    </select>
+                  </div>
+                </div>
+              </details>
             </div>
-            <button id="btnCadSaveShape" class="cad-btn"
-              style="background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #a7f3d0; font-weight: 700;"
-              onclick="appCadTool.saveAndStartNewShape()"
-              title="Lưu cấu trúc/thửa đất này và bắt đầu vẽ cấu trúc mới (Phím tắt: N)">
-              ➕ Lưu [N]
-            </button>
             <span id="cadQcWarning"
               style="font-size: 11.5px; color: #f87171; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 4px; padding: 2px 6px; display: none; font-weight: 700; white-space: nowrap;">
               ⚠️ Tự cắt chéo!
             </span>
           </div>
 
-          <!-- TAB 2: CHỌN & BIÊN TẬP ĐỐI TƯỢNG (MODIFY) -->
+          <!-- TAB 2: CHỌN & BIÊN TẬP ĐỐI TƯỢNG (MODIFY) — PHÂN CỤM KHOA HỌC -->
           <div id="cadPanelSelect" class="cad-actions-row cad-collapsible-row" style="display: none;">
-            <button id="btnCadToolSelectMode" class="cad-btn" onclick="appCadTool.setMode('select')"
-              title="Bật chế độ con trỏ chọn đối tượng (Phím tắt: V hoặc Esc)">
-              ↖️ Con trỏ Chọn [V]
-            </button>
-            <span id="cadSelectedObjectName"
-              style="font-size: 11px; font-weight: 700; color: #fbbf24; background: rgba(251, 191, 36, 0.15); padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(251, 191, 36, 0.3); white-space: nowrap;">
-              Chưa chọn đối tượng nào
-            </span>
-            <!-- ƯU TIÊN 1: TÁCH THỬA & HỢP THỬA ĐỊA CHÍNH -->
-            <button id="btnCadToolSplit" class="cad-btn"
-              style="background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.5); color: #fbbf24; font-weight: 700;"
-              onclick="appCadTool.startSplitTool()"
-              title="Tách thửa đất: Nhấp 2 điểm mốc ranh để cắt đa giác thành 2 thửa con (Phím tắt: SPLIT)">
-              ✂️ Tách thửa [SPLIT]
-            </button>
-            <button id="btnCadToolMerge" class="cad-btn"
-              style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; font-weight: 700;"
-              onclick="appCadTool.startMergeTool()"
-              title="Hợp thửa đất: Chọn 2 thửa tiếp giáp để gộp thành 1 thửa chung (Phím tắt: MERGE)">
-              🔗 Hợp thửa [MERGE]
-            </button>
-            <!-- ƯU TIÊN 2: CẮT XÉN (TRIM) & KÉO DÀI (EXTEND) -->
-            <button id="btnCadToolTrim" class="cad-btn"
-              style="background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.45); color: #f87171;"
-              onclick="appCadTool.startTrimTool()"
-              title="Cắt xén ranh: Xén bớt phần thừa vượt qua đường biên cắt (Phím tắt: TR)">
-              ✂️ Xén ranh [TR]
-            </button>
-            <button id="btnCadToolExtend" class="cad-btn"
-              style="background: rgba(79, 164, 107, 0.18); border-color: rgba(147, 204, 156, 0.45); color: #93cc9c;"
-              onclick="appCadTool.startExtendTool()"
-              title="Kéo dài ranh: Phóng dài tuyến thẳng tới chạm ranh giới đích (Phím tắt: EX)">
-              📏 Kéo dài [EX]
-            </button>
-            <!-- ƯU TIÊN 3: GÁN LỚP ĐỐI TƯỢNG -->
-            <button id="btnCadAssignLayer" class="cad-btn"
-              style="display: none; background: rgba(168, 85, 247, 0.2); border-color: rgba(168, 85, 247, 0.4); color: #c084fc;"
-              onclick="appCadTool.promptAssignLayer()"
-              title="Chuyển đối tượng đang chọn sang Lớp (Layer) khác chuẩn TT 25">
-              📑 Đổi Lớp
-            </button>
-            <button id="btnCadRotateSelected" class="cad-btn"
-              style="background: rgba(79, 164, 107, 0.2); border-color: rgba(147, 204, 156, 0.4); color: #93cc9c;"
-              onclick="appCadTool.promptRotateSelected()" title="Xoay nhãn / góc nghiêng đối tượng 0° - 360° (Phím tắt: RO)">
-              🔄 Xoay nhãn [RO]
-            </button>
-            <button class="cad-btn"
-              style="background: rgba(168, 85, 247, 0.2); border-color: rgba(168, 85, 247, 0.4); color: #c084fc;"
-              onclick="appCadTool.promptOffset()" title="Tạo đường song song cách một khoảng (Phím tắt: O)">
-              ↔ Offset [O]
-            </button>
-            <button id="btnCadEditSelected" class="cad-btn" style="display: none;"
-              onclick="appCadTool.editSelectedItem()" title="Chỉnh sửa thông số hoặc thuộc tính đối tượng đang chọn">
-              ✏️ Sửa
-            </button>
-            <button id="btnCadColorSelected" class="cad-btn" style="display: none;"
-              onclick="appCadTool.changeSelectedColor()" title="Đổi màu sắc hiển thị của đối tượng đang chọn">
-              🎨 Đổi màu
-            </button>
-            <button class="cad-btn"
-              style="background: rgba(79, 164, 107, 0.2); border-color: rgba(147, 204, 156, 0.4); color: #93cc9c;"
-              onclick="appCadTool.zoomMax()" title="Phóng to nét tối đa theo mức giới hạn của lớp nền đang bật (Z là Zoom Extents)">
-              🔍 Phóng To Cực Đại
-            </button>
-            <button id="btnCadDeleteSelected" class="cad-btn"
-              style="display: none; color: #f87171; background: rgba(239, 68, 68, 0.2); border-color: #ef4444;"
-              onclick="appCadTool.deleteSelectedItem()"
-              title="Xóa đối tượng đang chọn (Phím tắt: Delete hoặc Backspace)">
-              🗑️ Xóa đối tượng [Del]
-            </button>
-            <button class="cad-btn" style="color: #f87171;" onclick="appCadTool.clearDrawing()"
-              title="Xóa toàn bộ bản vẽ CAD (Phím tắt: X)">
-              🗑️ Xóa hết [X]
-            </button>
-            <button id="btnCadDeselect" class="cad-btn" style="display: none;" onclick="appCadTool.deselectCurrent()"
-              title="Bỏ chọn đối tượng (Phím tắt: Esc)">
-              ✖ Bỏ chọn [Esc]
-            </button>
+            <!-- Cụm 1: Chọn & Chỉnh sửa thuộc tính -->
+            <div class="cad-tool-cluster" data-cluster="Chọn & Sửa">
+              <button id="btnCadToolSelectMode" class="cad-btn" onclick="appCadTool.setMode('select')"
+                title="Bật chế độ con trỏ chọn đối tượng (Phím tắt: V hoặc Esc)">
+                ↖️ Con trỏ Chọn [V]
+              </button>
+              <span id="cadSelectedObjectName"
+                style="font-size: 11px; font-weight: 700; color: #fbbf24; background: rgba(251, 191, 36, 0.15); padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(251, 191, 36, 0.3); white-space: nowrap;">
+                Chưa chọn đối tượng nào
+              </span>
+              <button id="btnCadEditSelected" class="cad-btn" style="display: none;"
+                onclick="appCadTool.editSelectedItem()" title="Chỉnh sửa thông số hoặc thuộc tính đối tượng đang chọn">
+                ✏️ Sửa
+              </button>
+              <button id="btnCadColorSelected" class="cad-btn" style="display: none;"
+                onclick="appCadTool.changeSelectedColor()" title="Đổi màu sắc hiển thị của đối tượng đang chọn">
+                🎨 Đổi màu
+              </button>
+              <button id="btnCadAssignLayer" class="cad-btn btn-tone-purple" style="display: none;"
+                onclick="appCadTool.promptAssignLayer()"
+                title="Chuyển đối tượng đang chọn sang Lớp (Layer) khác chuẩn TT 25">
+                📑 Đổi Lớp
+              </button>
+              <button id="btnCadRotateSelected" class="cad-btn btn-tone-green"
+                onclick="appCadTool.promptRotateSelected()" title="Xoay nhãn / góc nghiêng đối tượng 0° - 360° (Phím tắt: RO)">
+                🔄 Xoay nhãn [RO]
+              </button>
+              <button id="btnCadDeselect" class="cad-btn" style="display: none;" onclick="appCadTool.deselectCurrent()"
+                title="Bỏ chọn đối tượng (Phím tắt: Esc)">
+                ✖ Bỏ chọn [Esc]
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 2: Biên tập hình học địa chính (Tách / Hợp / Xén / Kéo dài / Offset) -->
+            <div class="cad-tool-cluster" data-cluster="Biên tập ranh">
+              <button id="btnCadToolSplit" class="cad-btn btn-tone-amber"
+                onclick="appCadTool.startSplitTool()"
+                title="Tách thửa đất: Nhấp 2 điểm mốc ranh để cắt đa giác thành 2 thửa con (Phím tắt: SPLIT)">
+                ✂️ Tách thửa [SPLIT]
+              </button>
+              <button id="btnCadToolMerge" class="cad-btn btn-tone-green"
+                onclick="appCadTool.startMergeTool()"
+                title="Hợp thửa đất: Chọn 2 thửa tiếp giáp để gộp thành 1 thửa chung (Phím tắt: MERGE)">
+                🔗 Hợp thửa [MERGE]
+              </button>
+              <button id="btnCadToolTrim" class="cad-btn btn-tone-red"
+                onclick="appCadTool.startTrimTool()"
+                title="Cắt xén ranh: Xén bớt phần thừa vượt qua đường biên cắt (Phím tắt: TR)">
+                ✂️ Xén ranh [TR]
+              </button>
+              <button id="btnCadToolExtend" class="cad-btn btn-tone-green"
+                onclick="appCadTool.startExtendTool()"
+                title="Kéo dài ranh: Phóng dài tuyến thẳng tới chạm ranh giới đích (Phím tắt: EX)">
+                📏 Kéo dài [EX]
+              </button>
+              <button class="cad-btn btn-tone-purple"
+                onclick="appCadTool.promptOffset()" title="Tạo đường song song cách một khoảng (Phím tắt: O)">
+                ↔ Offset [O]
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 3: Khung nhìn & Xóa (tách riêng Xóa hết để chống bấm nhầm) -->
+            <div class="cad-tool-cluster" data-cluster="Xóa & Xem">
+              <button class="cad-btn btn-tone-green"
+                onclick="appCadTool.zoomMax()" title="Phóng to nét tối đa theo mức giới hạn của lớp nền đang bật (Z là Zoom Extents)">
+                🔍 Phóng To Cực Đại
+              </button>
+              <button id="btnCadDeleteSelected" class="cad-btn btn-tone-red" style="display: none;"
+                onclick="appCadTool.deleteSelectedItem()"
+                title="Xóa đối tượng đang chọn (Phím tắt: Delete hoặc Backspace)">
+                🗑️ Xóa đối tượng [Del]
+              </button>
+              <span class="cad-cluster-sep is-danger" aria-hidden="true"></span>
+              <button class="cad-btn btn-tone-red" onclick="appCadTool.clearDrawing()"
+                title="Xóa toàn bộ bản vẽ CAD (Phím tắt: X)">
+                🗑️ Xóa hết [X]
+              </button>
+            </div>
           </div>
 
-          <!-- TAB 3: NHÃN & GHI CHÚ KỸ THUẬT (MARKUP) -->
+          <!-- TAB 3: NHÃN & GHI CHÚ KỸ THUẬT (MARKUP) — PHÂN CỤM KHOA HỌC -->
           <div id="cadPanelMarkup" class="cad-actions-row cad-collapsible-row" style="display: none;">
-            <button id="btnCadMarkupArrow" class="cad-btn" onclick="appCadTool.setMarkupMode('arrow')"
-              title="Nét mũi tên ghi chú CAD: Click mốc ranh rồi click điểm đặt nhãn">
-              🏹 Mũi tên CAD
-            </button>
-            <button id="btnCadMarkupStamp" class="cad-btn" onclick="appCadTool.setMarkupMode('stamp')"
-              title="Tem / Nhãn bản vẽ: Đóng khung thông tin thửa đất, nhãn công trình hoặc tiêu đề kỹ thuật">
-              🏷️ Tem / Nhãn bản vẽ
-            </button>
-            <button id="btnCadMarkupStampConfig" class="cad-btn"
-              style="background: rgba(147, 204, 156, 0.15); border-color: rgba(147, 204, 156, 0.35); color: #93cc9c;"
-              onclick="appCadTool.openDefaultStampSettingsModal()"
-              title="Cài đặt thông tin mẫu trước cho Tem / Nhãn bản vẽ">
-              ⚙️ Cài đặt tem
-            </button>
-            <button id="btnCadMarkupRect" class="cad-btn" onclick="appCadTool.setMarkupMode('rect')"
-              title="Khối công trình / Nhà ở: Tùy biến Dài x Rộng, Góc xoay, loại công trình">
-              🏠 Khối nhà linh hoạt
-            </button>
-            <button id="btnCadMarkupCircle" class="cad-btn" onclick="appCadTool.setMarkupMode('circle')"
-              title="Vùng đệm / Bán kính bảo vệ (Circle/Buffer): Giếng khoan, trụ điện, hành lang">
-              ⭕ Bán kính
-            </button>
-            <button id="btnCadMarkupText" class="cad-btn" onclick="appCadTool.setMarkupMode('text')"
-              title="Văn bản ghi chú tùy biến (Text Annotation) trên bản đồ">
-              🔤 Chữ [Text]
-            </button>
-            <button id="btnCadMarkupDimLin" class="cad-btn"
-              style="background: rgba(251, 191, 36, 0.16); border-color: rgba(251, 191, 36, 0.45); color: #fbbf24;"
-              onclick="appCadTool.setMarkupMode('dim_linear')"
-              title="Ghi kích thước cạnh ranh (DIMLINEAR): Click 2 mốc liền nhau, ghi nối tiếp như DIMCONTINUE, kéo nhãn để chỉnh khoảng cách đường kích. Phím tắt: M">
-              📏 Kích thước cạnh [M]
-            </button>
-            <button id="btnCadMarkupDimAng" class="cad-btn"
-              style="background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.45); color: #a78bfa;"
-              onclick="appCadTool.setMarkupMode('dim_angle')"
-              title="Ghi góc tại đỉnh (DIMANGULAR): Click cạnh 1 → đỉnh → cạnh 2, xuất Độ-Phút-Giây. Phím tắt: G">
-              📐 Góc tại đỉnh [G]
-            </button>
-            <button id="btnCadMarkupDimRad" class="cad-btn"
-              style="background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.4); color: #22d3ee;"
-              onclick="appCadTool.setMarkupMode('dim_radius')"
-              title="Ghi bán kính cung tròn / đoạn cong ranh (DIMRADIUS): Click tâm rồi click điểm trên cung">
-              🎯 Bán kính cung
-            </button>
-            <button id="btnCadMarkupToggle" class="cad-btn"
-              style="background: rgba(120, 113, 108, 0.2); border-color: rgba(168, 162, 158, 0.3); color: #a8a29e;"
-              onclick="appCadTool.toggleAnnotationsVisible()" title="Ẩn / Hiện tất cả chú thích & hình khối">
-              👁️ Ẩn/Hiện (<span id="cadMarkupCount">0</span>)
-            </button>
-            <button class="cad-btn"
-              style="color: #f87171; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.3);"
-              onclick="appCadTool.clearAnnotations()" title="Xóa toàn bộ chú thích & hình khối">
-              🗑️ Xóa nhãn
-            </button>
+            <!-- Cụm 1: Ghi kích thước kỹ thuật (Dimensioning) -->
+            <div class="cad-tool-cluster" data-cluster="Kích thước">
+              <button id="btnCadMarkupDimLin" class="cad-btn btn-tone-amber"
+                onclick="appCadTool.setMarkupMode('dim_linear')"
+                title="Ghi kích thước cạnh ranh (DIMLINEAR): Click 2 mốc liền nhau, ghi nối tiếp như DIMCONTINUE, kéo nhãn để chỉnh khoảng cách đường kích. Phím tắt: M">
+                📏 Kích thước cạnh [M]
+              </button>
+              <button id="btnCadMarkupDimAng" class="cad-btn btn-tone-purple"
+                onclick="appCadTool.setMarkupMode('dim_angle')"
+                title="Ghi góc tại đỉnh (DIMANGULAR): Click cạnh 1 → đỉnh → cạnh 2, xuất Độ-Phút-Giây. Phím tắt: G">
+                📐 Góc tại đỉnh [G]
+              </button>
+              <button id="btnCadMarkupDimRad" class="cad-btn btn-tone-cyan"
+                onclick="appCadTool.setMarkupMode('dim_radius')"
+                title="Ghi bán kính cung tròn / đoạn cong ranh (DIMRADIUS): Click tâm rồi click điểm trên cung">
+                🎯 Bán kính cung
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 2: Chú thích & Tem bản vẽ -->
+            <div class="cad-tool-cluster" data-cluster="Chú thích">
+              <button id="btnCadMarkupArrow" class="cad-btn" onclick="appCadTool.setMarkupMode('arrow')"
+                title="Nét mũi tên ghi chú CAD: Click mốc ranh rồi click điểm đặt nhãn">
+                🏹 Mũi tên CAD
+              </button>
+              <button id="btnCadMarkupText" class="cad-btn" onclick="appCadTool.setMarkupMode('text')"
+                title="Văn bản ghi chú tùy biến (Text Annotation) trên bản đồ">
+                🔤 Chữ [Text]
+              </button>
+              <button id="btnCadMarkupStamp" class="cad-btn" onclick="appCadTool.setMarkupMode('stamp')"
+                title="Tem / Nhãn bản vẽ: Đóng khung thông tin thửa đất, nhãn công trình hoặc tiêu đề kỹ thuật">
+                🏷️ Tem / Nhãn bản vẽ
+              </button>
+              <button id="btnCadMarkupStampConfig" class="cad-btn btn-tone-green"
+                onclick="appCadTool.openDefaultStampSettingsModal()"
+                title="Cài đặt thông tin mẫu trước cho Tem / Nhãn bản vẽ">
+                ⚙️ Cài đặt tem
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 3: Quản lý & Khối phụ trợ -->
+            <div class="cad-tool-cluster" data-cluster="Quản lý">
+              <button id="btnCadMarkupToggle" class="cad-btn btn-tone-neutral"
+                onclick="appCadTool.toggleAnnotationsVisible()" title="Ẩn / Hiện tất cả chú thích & hình khối">
+                👁️ Ẩn/Hiện (<span id="cadMarkupCount">0</span>)
+              </button>
+              <details class="cad-more-group">
+                <summary class="cad-btn cad-more-summary" title="Vẽ khối nhà, vùng đệm bán kính hoặc xóa toàn bộ nhãn">⋯ Khối &amp; Xóa ▾</summary>
+                <div class="cad-more-content">
+                  <button id="btnCadMarkupRect" class="cad-btn" onclick="appCadTool.setMarkupMode('rect')"
+                    title="Khối công trình / Nhà ở: Tùy biến Dài x Rộng, Góc xoay, loại công trình">
+                    🏠 Khối nhà linh hoạt
+                  </button>
+                  <button id="btnCadMarkupCircle" class="cad-btn" onclick="appCadTool.setMarkupMode('circle')"
+                    title="Vùng đệm / Bán kính bảo vệ (Circle/Buffer): Giếng khoan, trụ điện, hành lang">
+                    ⭕ Bán kính
+                  </button>
+                  <button class="cad-btn btn-tone-red"
+                    onclick="appCadTool.clearAnnotations()" title="Xóa toàn bộ chú thích & hình khối">
+                    🗑️ Xóa nhãn
+                  </button>
+                </div>
+              </details>
+            </div>
             <span id="cadMarkupStatus"
               style="font-size: 11.5px; color: #93cc9c; margin-left: 6px; font-style: italic; display: none; background: rgba(147, 204, 156, 0.1); padding: 2px 8px; border-radius: 4px; border: 1px solid rgba(147, 204, 156, 0.25);"></span>
           </div>
 
-          <!-- TAB 4: XUẤT DỮ LIỆU & BẢNG KÊ (DATA & EXPORT) -->
+          <!-- TAB 4: DỰ ÁN, BẢNG KÊ, XUẤT FILE & BẢN ĐỒ NỀN (FILE) — PHÂN CỤM KHOA HỌC -->
           <div id="cadPanelData" class="cad-actions-row cad-collapsible-row" style="display: none;">
-            <button id="btnCadNewProject" class="cad-btn"
-              style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(5, 150, 105, 0.4) 100%); border-color: #10b981; color: #6ee7b7; font-weight: 800;"
-              onclick="appCadTool.quickCreateNewProject()"
-              title="Khởi tạo dự án mới độc lập với bản vẽ trắng sạch ngay trong MiniCAD">
-              ➕ Dự án mới
-            </button>
-            <button class="cad-btn"
-              style="background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7;"
-              onclick="appCadTool.openAreaTableModal()"
-              title="Xem bảng kê tọa độ ranh góc và bảng tính diện tích (Phím tắt: E)">
-              📋 Bảng kê [E]
-            </button>
-            <button id="btnToggleBlocksPanel" class="cad-btn"
-              style="background: rgba(147, 204, 156, 0.2); border-color: rgba(147, 204, 156, 0.4); color: #93cc9c;"
-              onclick="appCadTool.toggleBlocksPanel()" title="Hiển thị/Ẩn bảng thống kê các khối đã vẽ">
-              📊 Khối (<span id="cadToolbarBlockCount">0</span>)
-            </button>
-            <button class="cad-btn"
-              style="background: linear-gradient(135deg, rgba(79, 164, 107, 0.3) 0%, rgba(220, 38, 38, 0.3) 100%); border-color: #93cc9c; color: #b9dfb6; font-weight: 700;"
-              onclick="appCadTool.openExportModal()"
-              title="Mở hộp thoại cấu hình & xuất bản vẽ kỹ thuật (AutoCAD DWG, PDF, Excel...)">
-              📤 Xuất bản vẽ (CAD/PDF)
-            </button>
-            <button class="cad-btn"
-              style="background: rgba(250, 204, 21, 0.15); border-color: rgba(250, 204, 21, 0.4); color: #fde047;"
-              onclick="appCadTool.openLoadProjectModal()" title="Nạp mốc tọa độ từ các dự án đã lưu vào MiniCAD">
-              📁 Nạp mốc dự án
-            </button>
-            <button id="btnCadAutoSyncProjectData" class="cad-btn"
-              style="background: rgba(63, 138, 90, 0.25); border-color: #3f8a5a; color: #93cc9c; font-weight: 700;"
-              onclick="appCadTool.autoLoadAllProjectDataToCad()" title="Tự động đồng bộ và hiển thị tất cả mốc, tuyến, thửa đã lưu lên trên cùng bản vẽ MiniCAD">
-              ⚡ Đồng bộ mốc/thửa
-            </button>
-            <button class="cad-btn"
-              style="background: rgba(147, 204, 156, 0.2); border-color: rgba(147, 204, 156, 0.4); color: #93cc9c;"
-              onclick="appCadTool.saveAsNewProject()"
-              title="Lưu tất cả các khối hiện tại thành một file dự án mới độc lập">
-              💾 Lưu thành dự án mới
-            </button>
-            <button class="cad-btn"
-              style="background: rgba(16, 185, 129, 0.25); border-color: #10b981; color: #6ee7b7; font-weight: 700;"
-              onclick="document.getElementById('cadFileInputExcel').click()"
-              title="Nhập dữ liệu hình vẽ / thửa đất từ file Excel (.xlsx, .xls) hoặc CSV">
-              📥 Nhập Excel / CSV
-            </button>
-            <input type="file" id="cadFileInputExcel" accept=".xls,.xlsx,.csv,.txt" style="display: none;"
-              onchange="appCadTool.importExcel(event)" aria-label="Cad file input excel">
-            <button class="cad-btn"
-              style="background: rgba(139, 92, 246, 0.25); border-color: #8b5cf6; color: #c4b5fd; font-weight: 700;"
-              onclick="appCadTool.openGisImportModal()"
-              title="Nạp hình vẽ / mốc từ GeoJSON, KML, GPX, WKT (QGIS, Google Earth) hoặc bản đồ địa chính MicroStation .dgn (V7)">
-              🌐 Nạp GIS / DGN
-            </button>
-            <input type="file" id="cadFileInputGis" accept=".geojson,.json,.kml,.kmz,.gpx,.wkt,.dgn,.txt"
-              style="display: none;" onchange="appCadTool.onGisFilePicked(event)" aria-label="Cad file input gis">
-            <button class="cad-btn"
-              style="background: rgba(245, 158, 11, 0.22); border-color: #f59e0b; color: #fcd34d; font-weight: 700;"
-              onclick="appPlanOverlay.open()"
-              title="Phủ ảnh bản đồ quy hoạch (JPG, PNG, PDF) có gắn tọa độ VN-2000 lên bản vẽ, in làm nền khi xuất">
-              🗺️ Ảnh nền quy hoạch
-            </button>
-            <button id="btnCadTogglePlanOverlay" class="cad-btn active"
-              style="border-color: rgba(245, 158, 11, 0.4); color: #fcd34d;"
-              onclick="appPlanOverlay.toggleAll()"
-              title="Bật / tắt nhanh hiển thị lớp bản đồ quy hoạch/PDF trên bản đồ (Lệnh CAD: PDF hoặc PLAN)">
-              👁️ Bản đồ PDF
-            </button>
-            <button id="btnCadPlanning" class="cad-btn"
-              style="background: rgba(79, 164, 107, 0.22); border-color: #4fa46b; color: #93cc9c; font-weight: 700;"
-              onclick="appPlanning.toggleCadPlanning()"
-              title="Bật/Tắt & Chọn Tỉnh Bản đồ Quy hoạch sử dụng đất 2030 làm nền dưới nét vẽ MiniCAD">
-              📐 Bản đồ Quy hoạch
-            </button>
+            <!-- Cụm 1: Quản lý Dự án -->
+            <div class="cad-tool-cluster" data-cluster="Dự án">
+              <button id="btnCadNewProject" class="cad-btn btn-tone-green"
+                onclick="appCadTool.quickCreateNewProject()"
+                title="Khởi tạo dự án mới độc lập với bản vẽ trắng sạch ngay trong MiniCAD">
+                ➕ Dự án mới
+              </button>
+              <button class="cad-btn btn-tone-amber"
+                onclick="appCadTool.openLoadProjectModal()" title="Nạp mốc tọa độ từ các dự án đã lưu vào MiniCAD">
+                📁 Nạp mốc dự án
+              </button>
+              <button id="btnCadAutoSyncProjectData" class="cad-btn btn-tone-green"
+                onclick="appCadTool.autoLoadAllProjectDataToCad()" title="Tự động đồng bộ và hiển thị tất cả mốc, tuyến, thửa đã lưu lên trên cùng bản vẽ MiniCAD">
+                ⚡ Đồng bộ mốc/thửa
+              </button>
+              <button class="cad-btn btn-tone-green"
+                onclick="appCadTool.saveAsNewProject()"
+                title="Lưu tất cả các khối hiện tại thành một file dự án mới độc lập">
+                💾 Lưu thành dự án mới
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 2: Bảng kê, Xuất kỹ thuật & Trình bày in GIS -->
+            <div class="cad-tool-cluster" data-cluster="Báo cáo & Xuất">
+              <button class="cad-btn btn-tone-green"
+                onclick="appCadTool.openAreaTableModal()"
+                title="Xem bảng kê tọa độ ranh góc và bảng tính diện tích (Phím tắt: E)">
+                📋 Bảng kê [E]
+              </button>
+              <button id="btnToggleBlocksPanel" class="cad-btn btn-tone-green"
+                onclick="appCadTool.toggleBlocksPanel()" title="Hiển thị/Ẩn bảng thống kê các khối đã vẽ">
+                📊 Khối (<span id="cadToolbarBlockCount">0</span>)
+              </button>
+              <button class="cad-btn btn-tone-green"
+                onclick="appCadTool.openExportModal()"
+                title="Xuất bản vẽ kỹ thuật Vector: AutoCAD (.dxf), MicroStation (.dgn), Excel, KML, GeoJSON, PDF">
+                📤 Xuất CAD / GIS
+              </button>
+              <button id="btnCadMapLayout" class="cad-btn btn-tone-blue"
+                onclick="appMapLayout.toggle()"
+                title="Tùy chọn trình bày bản đồ chuẩn GIS (MapInfo/ArcGIS): Khung tên, Lưới tọa độ VN-2000/WGS-84, Chú giải động, Thước tỷ lệ, Mũi tên Bắc & Xuất PNG 300 DPI / PDF A4-A3 (Lệnh CAD: LAYOUT)">
+                🗺️ Trình bày bản đồ
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 3: Nhập dữ liệu & Lớp nền Quy hoạch -->
+            <div class="cad-tool-cluster" data-cluster="Nhập & Nền">
+              <button class="cad-btn btn-tone-green"
+                onclick="document.getElementById('cadFileInputExcel').click()"
+                title="Nhập dữ liệu hình vẽ / thửa đất từ file Excel (.xlsx, .xls) hoặc CSV">
+                📥 Nhập Excel / CSV
+              </button>
+              <input type="file" id="cadFileInputExcel" accept=".xls,.xlsx,.csv,.txt" style="display: none;"
+                onchange="appCadTool.importExcel(event)" aria-label="Cad file input excel">
+              <button class="cad-btn btn-tone-purple"
+                onclick="appCadTool.openGisImportModal()"
+                title="Nạp hình vẽ / mốc từ GeoJSON, KML, GPX, WKT (QGIS, Google Earth) hoặc bản đồ địa chính MicroStation .dgn (V7)">
+                🌐 Nạp GIS / DGN
+              </button>
+              <input type="file" id="cadFileInputGis" accept=".geojson,.json,.kml,.kmz,.gpx,.wkt,.dgn,.txt"
+                style="display: none;" onchange="appCadTool.onGisFilePicked(event)" aria-label="Cad file input gis">
+              <details class="cad-more-group">
+                <summary class="cad-btn cad-more-summary btn-tone-amber" title="Chèn ảnh nền PDF quy hoạch hoặc bật lớp Quy hoạch 2030">🗺️ Nền &amp; Quy hoạch ▾</summary>
+                <div class="cad-more-content">
+                  <button class="cad-btn btn-tone-amber"
+                    onclick="appPlanOverlay.open()"
+                    title="Phủ ảnh bản đồ quy hoạch (JPG, PNG, PDF) có gắn tọa độ VN-2000 lên bản vẽ, in làm nền khi xuất">
+                    🗺️ Ảnh nền quy hoạch
+                  </button>
+                  <button id="btnCadTogglePlanOverlay" class="cad-btn active btn-tone-amber"
+                    onclick="appPlanOverlay.toggleAll()"
+                    title="Bật / tắt nhanh hiển thị lớp bản đồ quy hoạch/PDF trên bản đồ (Lệnh CAD: PDF hoặc PLAN)">
+                    👁️ Bản đồ PDF
+                  </button>
+                  <button id="btnCadPlanning" class="cad-btn btn-tone-green"
+                    onclick="appPlanning.toggleCadPlanning()"
+                    title="Bật/Tắt & Chọn Tỉnh Bản đồ Quy hoạch sử dụng đất 2030 làm nền dưới nét vẽ MiniCAD">
+                    📐 Bản đồ Quy hoạch
+                  </button>
+                </div>
+              </details>
+            </div>
           </div>
 
-          <!-- TAB 4: TRỢ VẼ & OSNAP BẮT ĐIỂM (ASSIST & OSNAP) -->
+          <!-- TAB 5: TRỢ VẼ, OSNAP & HIỂN THỊ (ASSIST & OSNAP) — PHÂN CỤM KHOA HỌC -->
           <div id="cadPanelLayers" class="cad-actions-row cad-collapsible-row" style="display: none;">
-            <button id="btnCadSnap" class="cad-btn active" onclick="appCadTool.toggleSnap()"
-              title="Tự động bắt điểm nam châm (OSNAP) vào mốc dự án và đỉnh CAD (Phím tắt: F3 hoặc S)">
-              🧲 Snap mốc: BẬT [F3/S]
-            </button>
-            <button id="btnCadSnapLine" class="cad-btn active" onclick="appCadTool.toggleSnapLine()"
-              title="Tự động bắt cạnh/line khối liền kề chống hở ranh và chống chồng lấn thửa đất (Phím tắt: B)">
-              🔗 Bắt line: BẬT [B]
-            </button>
-            <button id="btnCadOrthoMode" class="cad-btn" onclick="appCadTool.toggleOrthoMode()"
-              title="Khóa vẽ vuông góc 90° (Ngang/Dọc) chuẩn AutoCAD (Phím tắt: F8)">
-              📐 Ortho: TẮT [F8]
-            </button>
-            <button id="btnCadDynInput" class="cad-btn active" onclick="appCadTool.toggleDynamicInput()"
-              title="Thước đo động: Hiển thị cự ly cạnh và góc phương vị thời gian thực theo trỏ chuột">
-              📏 Thước DYN: BẬT
-            </button>
-            <button id="btnCadPolarTrack" class="cad-btn" onclick="appCadTool.togglePolarTracking()"
-              title="Dóng góc chuẩn AutoCAD: con trỏ tự bám vào các tia bội số 90°/45°/30° tính từ đỉnh cuối (Phím tắt: F10)">
-              🧭 Dóng góc: TẮT [F10]
-            </button>
-            <label class="cad-mini-select-label" for="cadPolarStepSelect" title="Bước góc của các tia dóng góc">
-              Bước góc
-              <select id="cadPolarStepSelect" class="app-select cad-inline-select" disabled
-                onchange="appCadTool.setPolarStep(this.value)" aria-label="Cad polar step select">
-                <option value="90">90°</option>
-                <option value="60">60°</option>
-                <option value="45">45°</option>
-                <option value="30">30°</option>
-                <option value="15">15°</option>
-                <option value="10">10°</option>
-              </select>
-            </label>
-            <button id="btnCadInquiry" class="cad-btn" onclick="appCadTool.openInquiryModal()"
-              title="Trắc lượng: đo 2 điểm, tính diện tích chuỗi điểm, tra tọa độ và thông tin đối tượng (DIST / AREA / ID / LIST)">
-              📐 Trắc lượng
-            </button>
-            <button id="btnCadQSelect" class="cad-btn" onclick="appCadTool.openQSelectModal()"
-              title="Chọn nhanh đối tượng theo lớp, tên, loại, diện tích hoặc số đỉnh (Phím tắt: Q)">
-              🔎 Chọn nhanh (QSELECT)
-            </button>
-            <button id="btnCadSymbols" class="cad-btn" onclick="appCadTool.openSymbolPanel()"
-              title="Một nhánh thao tác: bật/tắt 3 nhóm hiển thị và đặt hình dạng + màu ký hiệu cho điểm rời lẫn đỉnh khối/tuyến theo từng lớp CAD">
-              🎨 Ký hiệu &amp; Hiển thị
-            </button>
-            <span class="cad-display-group-tag">HIỂN THỊ</span>
-            <label class="cad-check-label" title="Hiện hoặc ẩn hoàn toàn các điểm rời của lớp điểm (P1, P2...) trên bản đồ">
-              <input type="checkbox" id="cadCheckShowPoints" checked
-                onchange="appCadTool.toggleDisplayOption('showPoints', this.checked)" aria-label="Cad check show points">
-              <span>📍 Điểm rời</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn ký hiệu số thứ tự các đỉnh của khối và tuyến (Đ1, Đ2, Đ3...)">
-              <input type="checkbox" id="cadCheckShowVertices"
-                onchange="appCadTool.toggleDisplayOption('showVertices', this.checked)" aria-label="Cad check show vertices">
-              <span>📐 Đỉnh khối &amp; tuyến</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn chữ nhãn tên đi kèm ký hiệu điểm/đỉnh (tắt đi thì chỉ còn hình ký hiệu)">
-              <input type="checkbox" id="cadCheckShowLabels" checked
-                onchange="appCadTool.toggleDisplayOption('showLabels', this.checked)" aria-label="Cad check show labels">
-              <span>🏷️ Nhãn tên</span>
-            </label>
-            <span class="cad-display-group-sep"></span>
-            <label class="cad-check-label" title="Hiện hoặc ẩn khoảng cách giữa các đỉnh (cự ly cạnh theo mét)">
-              <input type="checkbox" id="cadCheckShowDistances"
-                onchange="appCadTool.toggleDisplayOption('showDistances', this.checked)" aria-label="Cad check show distances">
-              <span>📏 Khoảng cách đỉnh (m)</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn ký hiệu tên và diện tích tại tâm các khối">
-              <input type="checkbox" id="cadCheckShowCenterLabels" checked
-                onchange="appCadTool.toggleDisplayOption('showCenterLabels', this.checked)" aria-label="Cad check show center labels">
-              <span>🏷️ Ký hiệu & Tâm khối</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn các nét ghi chú: mũi tên, khối nhà, tem nhãn, văn bản">
-              <input type="checkbox" id="cadCheckShowAnnotations" checked
-                onchange="appCadTool.toggleDisplayOption('showAnnotations', this.checked)" aria-label="Cad check show annotations">
-              <span>🏹 Ghi chú kỹ thuật</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn đường viền ranh giới các khối">
-              <input type="checkbox" id="cadCheckShowBoundaries" checked
-                onchange="appCadTool.toggleDisplayOption('showBoundaries', this.checked)" aria-label="Cad check show boundaries">
-              <span>📐 Ranh giới khối</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn lớp bản đồ nền/quy hoạch chèn từ file PDF hoặc ảnh (Lệnh: PDF / PLAN)">
-              <input type="checkbox" id="cadCheckShowPlanOverlay" checked
-                onchange="appCadTool.toggleDisplayOption('showPlanOverlay', this.checked)" aria-label="Cad check show plan overlay">
-              <span>🗺️ Bản đồ PDF</span>
-            </label>
-            <label class="cad-check-label" title="Hiện hoặc ẩn lớp bản đồ quy hoạch sử dụng đất 2030 làm nền bên dưới nét vẽ (Lệnh CAD: QH / QUYHOACH)">
-              <input type="checkbox" id="cadCheckShowGulandPlanning"
-                onchange="appPlanning.toggleCadPlanning(this.checked)" aria-label="Cad check show guland planning">
-              <span>📐 Quy hoạch SDĐ 2030</span>
-            </label>
+            <!-- Cụm 1: Chế độ Bắt điểm & Dóng góc -->
+            <div class="cad-tool-cluster" data-cluster="Bắt điểm">
+              <button id="btnCadSnap" class="cad-btn active" onclick="appCadTool.toggleSnap()"
+                title="Tự động bắt điểm nam châm (OSNAP) vào mốc dự án và đỉnh CAD (Phím tắt: F3 hoặc S)">
+                🧲 Snap mốc: BẬT [F3/S]
+              </button>
+              <button id="btnCadSnapLine" class="cad-btn active" onclick="appCadTool.toggleSnapLine()"
+                title="Tự động bắt cạnh/line khối liền kề chống hở ranh và chống chồng lấn thửa đất (Phím tắt: B)">
+                🔗 Bắt line: BẬT [B]
+              </button>
+              <button id="btnCadOrthoMode" class="cad-btn" onclick="appCadTool.toggleOrthoMode()"
+                title="Khóa vẽ vuông góc 90° (Ngang/Dọc) chuẩn AutoCAD (Phím tắt: F8)">
+                📐 Ortho: TẮT [F8]
+              </button>
+              <button id="btnCadDynInput" class="cad-btn active" onclick="appCadTool.toggleDynamicInput()"
+                title="Thước đo động: Hiển thị cự ly cạnh và góc phương vị thời gian thực theo trỏ chuột">
+                📏 Thước DYN: BẬT
+              </button>
+              <button id="btnCadPolarTrack" class="cad-btn" onclick="appCadTool.togglePolarTracking()"
+                title="Dóng góc chuẩn AutoCAD: con trỏ tự bám vào các tia bội số 90°/45°/30° tính từ đỉnh cuối (Phím tắt: F10)">
+                🧭 Dóng góc: TẮT [F10]
+              </button>
+              <label class="cad-mini-select-label" for="cadPolarStepSelect" title="Bước góc của các tia dóng góc">
+                Bước góc
+                <select id="cadPolarStepSelect" class="app-select cad-inline-select" disabled
+                  onchange="appCadTool.setPolarStep(this.value)" aria-label="Cad polar step select">
+                  <option value="90">90°</option>
+                  <option value="60">60°</option>
+                  <option value="45">45°</option>
+                  <option value="30">30°</option>
+                  <option value="15">15°</option>
+                  <option value="10">10°</option>
+                </select>
+              </label>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 2: Trắc lượng & Chọn lọc -->
+            <div class="cad-tool-cluster" data-cluster="Phân tích">
+              <button id="btnCadInquiry" class="cad-btn" onclick="appCadTool.openInquiryModal()"
+                title="Trắc lượng: đo 2 điểm, tính diện tích chuỗi điểm, tra tọa độ và thông tin đối tượng (DIST / AREA / ID / LIST)">
+                📐 Trắc lượng
+              </button>
+              <button id="btnCadQSelect" class="cad-btn" onclick="appCadTool.openQSelectModal()"
+                title="Chọn nhanh đối tượng theo lớp, tên, loại, diện tích hoặc số đỉnh (Phím tắt: Q)">
+                🔎 Chọn nhanh (QSELECT)
+              </button>
+            </div>
+            <span class="cad-cluster-sep" aria-hidden="true"></span>
+
+            <!-- Cụm 3: Ký hiệu & 9 lớp hiển thị nhanh (gom gọn chống tràn hàng) -->
+            <div class="cad-tool-cluster" data-cluster="Hiển thị">
+              <button id="btnCadSymbols" class="cad-btn" onclick="appCadTool.openSymbolPanel()"
+                title="Một nhánh thao tác: bật/tắt 3 nhóm hiển thị và đặt hình dạng + màu ký hiệu cho điểm rời lẫn đỉnh khối/tuyến theo từng lớp CAD">
+                🎨 Ký hiệu &amp; Hiển thị
+              </button>
+              <details class="cad-more-group">
+                <summary class="cad-btn cad-more-summary" title="Bật/tắt nhanh 9 thành phần hiển thị trên bản vẽ MiniCAD">👁️ Lớp hiển thị (9) ▾</summary>
+                <div class="cad-more-content">
+                  <span class="cad-display-group-tag">HIỂN THỊ</span>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn hoàn toàn các điểm rời của lớp điểm (P1, P2...) trên bản đồ">
+                    <input type="checkbox" id="cadCheckShowPoints" checked
+                      onchange="appCadTool.toggleDisplayOption('showPoints', this.checked)" aria-label="Cad check show points">
+                    <span>📍 Điểm rời</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn ký hiệu số thứ tự các đỉnh của khối và tuyến (Đ1, Đ2, Đ3...)">
+                    <input type="checkbox" id="cadCheckShowVertices"
+                      onchange="appCadTool.toggleDisplayOption('showVertices', this.checked)" aria-label="Cad check show vertices">
+                    <span>📐 Đỉnh khối &amp; tuyến</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn chữ nhãn tên đi kèm ký hiệu điểm/đỉnh (tắt đi thì chỉ còn hình ký hiệu)">
+                    <input type="checkbox" id="cadCheckShowLabels" checked
+                      onchange="appCadTool.toggleDisplayOption('showLabels', this.checked)" aria-label="Cad check show labels">
+                    <span>🏷️ Nhãn tên</span>
+                  </label>
+                  <span class="cad-display-group-sep"></span>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn khoảng cách giữa các đỉnh (cự ly cạnh theo mét)">
+                    <input type="checkbox" id="cadCheckShowDistances"
+                      onchange="appCadTool.toggleDisplayOption('showDistances', this.checked)" aria-label="Cad check show distances">
+                    <span>📏 Khoảng cách đỉnh (m)</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn ký hiệu tên và diện tích tại tâm các khối">
+                    <input type="checkbox" id="cadCheckShowCenterLabels" checked
+                      onchange="appCadTool.toggleDisplayOption('showCenterLabels', this.checked)" aria-label="Cad check show center labels">
+                    <span>🏷️ Ký hiệu & Tâm khối</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn các nét ghi chú: mũi tên, khối nhà, tem nhãn, văn bản">
+                    <input type="checkbox" id="cadCheckShowAnnotations" checked
+                      onchange="appCadTool.toggleDisplayOption('showAnnotations', this.checked)" aria-label="Cad check show annotations">
+                    <span>🏹 Ghi chú kỹ thuật</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn đường viền ranh giới các khối">
+                    <input type="checkbox" id="cadCheckShowBoundaries" checked
+                      onchange="appCadTool.toggleDisplayOption('showBoundaries', this.checked)" aria-label="Cad check show boundaries">
+                    <span>📐 Ranh giới khối</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn lớp bản đồ nền/quy hoạch chèn từ file PDF hoặc ảnh (Lệnh: PDF / PLAN)">
+                    <input type="checkbox" id="cadCheckShowPlanOverlay" checked
+                      onchange="appCadTool.toggleDisplayOption('showPlanOverlay', this.checked)" aria-label="Cad check show plan overlay">
+                    <span>🗺️ Bản đồ PDF</span>
+                  </label>
+                  <label class="cad-check-label" title="Hiện hoặc ẩn lớp bản đồ quy hoạch sử dụng đất 2030 làm nền bên dưới nét vẽ (Lệnh CAD: QH / QUYHOACH)">
+                    <input type="checkbox" id="cadCheckShowGulandPlanning"
+                      onchange="appPlanning.toggleCadPlanning(this.checked)" aria-label="Cad check show guland planning">
+                    <span>📐 Quy hoạch SDĐ 2030</span>
+                  </label>
+                </div>
+              </details>
+            </div>
           </div>
         </div>
 
@@ -2983,12 +3032,22 @@
             <span>⠿</span>
           </div>
           <button id="btnMapFabZoomIn" class="btn-map-fab" title="Phóng to bản đồ (Mức 24 chi tiết)"
-            onclick="AppState.leafletMap && AppState.leafletMap.zoomIn()">
+            onclick="(window.appEarth && appEarth.is3DActive) ? appEarth.zoomIn() : (AppState.leafletMap && AppState.leafletMap.zoomIn())">
             ➕
           </button>
           <button id="btnMapFabZoomOut" class="btn-map-fab" title="Thu nhỏ bản đồ"
-            onclick="AppState.leafletMap && AppState.leafletMap.zoomOut()">
+            onclick="(window.appEarth && appEarth.is3DActive) ? appEarth.zoomOut() : (AppState.leafletMap && AppState.leafletMap.zoomOut())">
             ➖
+          </button>
+          <button id="btnMapFab3D" class="btn-map-fab" style="display: none;"
+            title="Chuyển sang Địa cầu & Địa hình 3D (Google Earth Mode)" aria-label="Chế độ Địa cầu 3D"
+            onclick="appEarth.toggle3D()">
+            <span class="earth-fab-badge">3D</span>
+          </button>
+          <button id="btnMapFabWayback" class="btn-map-fab" style="display: none;"
+            title="Ảnh vệ tinh lịch sử theo năm (2014–2026)" aria-label="Ảnh vệ tinh lịch sử"
+            onclick="appEarth.toggleTimeline()">
+            🕒
           </button>
           <button id="btnMapFabLayer" class="btn-map-fab" title="Lớp bản đồ: chọn nền, bật/tắt lớp phủ" aria-label="Lớp bản đồ"
             onclick="appMapLayers.open()">
@@ -3016,8 +3075,120 @@
           </button>
         </div>
 
-        <!-- Leaflet Map Canvas -->
+        <!-- Leaflet Map Canvas (2D siêu nhẹ) -->
         <div id="leaflet-map"></div>
+
+        <!-- Earth 3D Globe & Terrain Canvas (MapLibre GL JS v5 — chỉ bật trong Bản đồ Dự án khi chọn 3D) -->
+        <div id="earth3dCanvas" class="earth-3d-canvas" style="display: none;" aria-label="Bản đồ Địa cầu 3D"></div>
+
+        <!-- Thanh Tìm Kiếm Toàn Năng kiểu Google Earth (chỉ hiện trong Bản đồ Dự án) -->
+        <div id="earthSearchBox" class="earth-search-box" style="display: none;" role="search" aria-label="Tìm kiếm địa danh hoặc tọa độ">
+          <div class="earth-search-pill">
+            <span class="earth-search-ico" aria-hidden="true">🔍</span>
+            <input type="search" id="txtEarthSearch" class="earth-search-input"
+              placeholder="Tìm địa danh, mốc, X Y (VN-2000) hoặc Lat, Lng..."
+              autocomplete="off" spellcheck="false"
+              aria-label="Tìm địa danh, mốc dự án hoặc tọa độ VN-2000 / WGS-84"
+              oninput="appEarth.onSearchInput(this.value)"
+              onkeydown="appEarth.onSearchKeydown(event)">
+            <button type="button" id="btnEarthSearchClear" class="earth-search-clear" style="display: none;"
+              title="Xóa từ khóa tìm kiếm" aria-label="Xóa tìm kiếm"
+              onclick="appEarth.clearSearchInput()">✕</button>
+            <button type="button" id="btnEarthSearchGo" class="earth-search-go"
+              title="Bay tới vị trí" onclick="appEarth.executeSearch()">Bay tới</button>
+          </div>
+          <div id="earthSearchDropdown" class="earth-search-dropdown" role="listbox" aria-label="Gợi ý vị trí"></div>
+        </div>
+
+        <!-- La Bàn 3D, Góc Nghiêng & Bay Xoay 360° (chỉ hiện khi đang bật Địa cầu 3D) -->
+        <div id="earthCompassHud" class="earth-compass-hud" style="display: none;" aria-label="Điều khiển Địa cầu 3D">
+          <div class="earth-compass-top">
+            <button type="button" id="btnEarthCompassReset" class="earth-compass-rose"
+              title="Đưa hướng Bắc về trên cùng (0°)" aria-label="Đặt lại hướng Bắc"
+              onclick="appEarth.resetNorth()">
+              <span id="earthCompassNeedle" class="earth-compass-needle">
+                <span class="earth-compass-n">N</span>
+                <span class="earth-compass-s">S</span>
+              </span>
+            </button>
+            <div class="earth-compass-rot-group">
+              <div class="earth-compass-mini-row">
+                <button type="button" class="earth-ctrl-btn" title="Xoay trái 30°" onclick="appEarth.rotateStep(-30)">↺</button>
+                <span id="earthPitchVal" class="earth-pitch-badge" title="Góc nghiêng 3D hiện tại">58°</span>
+                <button type="button" class="earth-ctrl-btn" title="Xoay phải 30°" onclick="appEarth.rotateStep(30)">↻</button>
+              </div>
+              <div class="earth-compass-mini-row">
+                <button type="button" class="earth-ctrl-btn" title="Nhìn thẳng đứng 0°" onclick="appEarth.setPitchPreset(0)">0°</button>
+                <button type="button" class="earth-ctrl-btn" title="Nghiêng 3D chuẩn 58°" onclick="appEarth.setPitchPreset(58)">58°</button>
+                <button type="button" class="earth-ctrl-btn" title="Nghiêng sát địa hình 76°" onclick="appEarth.setPitchPreset(76)">76°</button>
+              </div>
+            </div>
+          </div>
+          <div class="earth-compass-mini-row">
+            <button type="button" id="btnEarthGlobeToggle" class="earth-ctrl-btn active"
+              title="Chuyển đổi giữa Địa cầu 3D (Globe) và Bản đồ 3D phẳng"
+              onclick="appEarth.toggleGlobeProjection()">🌐 Địa cầu</button>
+            <button type="button" id="btnEarthTerrainToggle" class="earth-ctrl-btn active"
+              title="Bật/Tắt & chỉnh độ nổi khối đồi núi DEM 3D (1.4× / 2.5× / Tắt)"
+              onclick="appEarth.toggleTerrain()">⛰️ Đồi 1.4×</button>
+          </div>
+          <button type="button" id="btnEarthOrbitTour" class="earth-ctrl-btn"
+            title="Bay xoay 360° quanh trọng tâm dự án (Orbit Tour)"
+            onclick="appEarth.toggleOrbitTour()">🔄 Bay xoay 360°</button>
+          <select id="selEarthBasemap3D" class="earth-basemap-3d-select"
+            aria-label="Chọn lớp nền cho Địa cầu 3D"
+            onchange="appEarth.setBasemap3D(this.value)">
+            <option value="google_hybrid">🛰️ Vệ tinh Google (Siêu nét)</option>
+            <option value="esri_satellite">🌍 Vệ tinh Esri World Imagery</option>
+            <option value="google_streets">🗺️ Đường phố Google</option>
+            <option value="opentopomap">⛰️ Địa hình OpenTopoMap</option>
+          </select>
+        </div>
+
+        <!-- Thanh Thời Gian Ảnh Vệ Tinh Lịch Sử (Esri Wayback 2014–2026) -->
+        <div id="earthTimelineBar" class="earth-timeline-bar" style="display: none;" aria-label="Ảnh vệ tinh lịch sử theo năm">
+          <div class="earth-timeline-head">
+            <div class="earth-timeline-title">
+              <span>🕒 Ảnh vệ tinh lịch sử</span>
+              <span id="earthTimelineDate" class="earth-timeline-date">11/2025 (2025-11-12)</span>
+            </div>
+            <div class="earth-timeline-controls">
+              <button type="button" class="earth-tl-btn" title="Mốc trước" onclick="appEarth.stepWayback(-1)">◀</button>
+              <button type="button" id="btnEarthTimelinePlay" class="earth-tl-btn" title="Chạy tự động chuỗi ảnh qua các năm" onclick="appEarth.toggleTimelinePlay()">▶</button>
+              <button type="button" class="earth-tl-btn" title="Mốc kế tiếp" onclick="appEarth.stepWayback(1)">▶|</button>
+              <button type="button" class="earth-tl-btn earth-tl-close" title="Đóng Ảnh vệ tinh lịch sử" onclick="appEarth.closeTimeline()">✕</button>
+            </div>
+          </div>
+          <div class="earth-timeline-slider-row">
+            <span id="earthTimelineMinYear" class="earth-timeline-year">2014</span>
+            <input type="range" id="earthTimelineSlider" class="earth-timeline-slider" min="0" max="12" value="12" step="1"
+              aria-label="Chọn mốc năm ảnh vệ tinh lịch sử"
+              oninput="appEarth.setWaybackIndex(this.value)">
+            <span id="earthTimelineMaxYear" class="earth-timeline-year">2025</span>
+          </div>
+          <div class="earth-timeline-opacity-row">
+            <span>Độ mờ so sánh:</span>
+            <input type="range" id="earthTimelineOpacity" min="0.2" max="1" step="0.05" value="1"
+              aria-label="Độ mờ lớp ảnh vệ tinh lịch sử"
+              oninput="appEarth.setWaybackOpacity(this.value)">
+            <b id="earthTimelineOpacityVal">100%</b>
+          </div>
+        </div>
+
+        <!-- Thanh Thông Số Chân Trang kiểu Google Earth (VN-2000 • WGS-84 • Cao độ DEM • Eye Alt) -->
+        <div id="earthTelemetryBar" class="earth-telemetry-bar" style="display: none;" aria-label="Thông số tọa độ và độ cao trực tiếp">
+          <span class="earth-tel-seg"><span class="earth-tel-lbl">VN2K</span><span id="earthTelVn2k">X: --  Y: --</span></span>
+          <span class="earth-tel-sep earth-tel-wgs-wrap" aria-hidden="true"></span>
+          <span class="earth-tel-seg earth-tel-wgs-wrap"><span class="earth-tel-lbl">WGS84</span><span id="earthTelWgs">--°, --°</span></span>
+          <span class="earth-tel-sep" aria-hidden="true"></span>
+          <span class="earth-tel-seg" title="Cao độ mặt đất theo mô hình số độ cao DEM"><span class="earth-tel-lbl">⛰️</span><span id="earthTelElev" class="earth-tel-elev">-- m</span></span>
+          <span class="earth-tel-sep" aria-hidden="true"></span>
+          <span class="earth-tel-seg" title="Độ cao góc nhìn camera (Eye Altitude)"><span class="earth-tel-lbl">👁️</span><span id="earthTelEyeAlt" class="earth-tel-eye">--</span></span>
+        </div>
+
+        <!-- MiniCAD Map Layout & Export Settings: Lớp phủ bố cục chuẩn GIS & Bảng điều khiển (Ẩn mặc định, chỉ mở trong MiniCAD) -->
+        <div id="cadMapLayoutOverlay" class="cad-ml-overlay" style="display: none;" aria-hidden="true"></div>
+        <aside id="cadMapLayoutSidebar" class="cad-ml-sidebar" style="display: none;" aria-label="Tùy chọn trình bày bản đồ GIS"></aside>
 
         <!-- MiniCAD Status & Coordinates HUD Bar (Chuẩn AutoCAD Status Bar) -->
         <div id="cadStatusHud" class="cad-status-hud">
@@ -3255,8 +3426,8 @@
                 onclick="appStakeout.openCameraForThisPoint()">
                 📸 CHỤP ẢNH
               </button>
-              <button class="btn-convert"
-                style="flex: 1.1; height: 42px; font-size: 12px; margin: 0; padding: 0 4px; background: rgba(41, 37, 36, 0.9); border: 1px solid #57534e; color: #faf9f6;"
+              <button class="btn-convert btn-tone-neutral"
+                style="flex: 1.1; height: 42px; font-size: 12px; margin: 0; padding: 0 4px;"
                 title="Sao chép khoảng cách, ΔX, ΔY và sai số GPS để ghi chép hoặc gửi Zalo"
                 onclick="appStakeout.copyStakeoutDelta()">
                 📋 CHÉP SỐ
@@ -3343,22 +3514,22 @@
               <!-- 1. Tiêu đề thẻ dấu -->
               <div class="cam-stamp-section">
                 <label class="cam-stamp-lbl" for="txtCamStampHeader">Tiêu đề khung đóng dấu:</label>
-                <input type="text" id="txtCamStampHeader" class="app-input cam-stamp-input" placeholder="HỆ VN-2000 | ẢNH NGHIỆM THU HIỆN TRƯỜNG" oninput="appCamera.onStampFieldInput()">
+                <input type="text" id="txtCamStampHeader" class="app-input cam-stamp-input" aria-label="Tiêu đề khung đóng dấu" placeholder="HỆ VN-2000 | ẢNH NGHIỆM THU HIỆN TRƯỜNG" oninput="appCamera.onStampFieldInput()">
               </div>
 
               <!-- 2. Dòng MỐC | DỰ ÁN -->
               <div class="cam-stamp-section">
                 <div class="cam-stamp-sec-head">
-                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampMarkProj" checked onchange="appCamera.onStampFieldInput()"> <span>📍 Dòng MỐC &amp; DỰ ÁN</span></label>
+                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampMarkProj" aria-label="Hiển thị dòng Mốc và Dự án" checked onchange="appCamera.onStampFieldInput()"> <span>📍 Dòng MỐC &amp; DỰ ÁN</span></label>
                 </div>
                 <div class="cam-stamp-grid-2">
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampMark">MỐC:</label>
-                    <input type="text" id="txtCamStampMark" class="app-input cam-stamp-input" placeholder="VD: Cổng công ty Emivest Feedmill" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampMark" class="app-input cam-stamp-input" aria-label="Tên mốc đóng dấu" placeholder="VD: Cổng công ty Emivest Feedmill" oninput="appCamera.onStampFieldInput()">
                   </div>
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampProject">DỰ ÁN:</label>
-                    <input type="text" id="txtCamStampProject" class="app-input cam-stamp-input" placeholder="VD: BC_VSV_UD_MT" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampProject" class="app-input cam-stamp-input" aria-label="Tên dự án đóng dấu" placeholder="VD: BC_VSV_UD_MT" oninput="appCamera.onStampFieldInput()">
                   </div>
                 </div>
               </div>
@@ -3366,37 +3537,37 @@
               <!-- 3. Dòng VN-2000 -->
               <div class="cam-stamp-section">
                 <div class="cam-stamp-sec-head">
-                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampVn2000" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng tọa độ VN-2000</span></label>
+                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampVn2000" aria-label="Hiển thị dòng tọa độ VN-2000" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng tọa độ VN-2000</span></label>
                 </div>
                 <div class="cam-stamp-grid-2">
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampX">X (Bắc - m):</label>
-                    <input type="text" id="txtCamStampX" class="app-input cam-stamp-input" placeholder="Tự động (vd: 1142489.578)" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampX" class="app-input cam-stamp-input" aria-label="Tọa độ X VN-2000 đóng dấu" placeholder="Tự động (vd: 1142489.578)" oninput="appCamera.onStampFieldInput()">
                   </div>
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampY">Y (Đông - m):</label>
-                    <input type="text" id="txtCamStampY" class="app-input cam-stamp-input" placeholder="Tự động (vd: 581980.464)" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampY" class="app-input cam-stamp-input" aria-label="Tọa độ Y VN-2000 đóng dấu" placeholder="Tự động (vd: 581980.464)" oninput="appCamera.onStampFieldInput()">
                   </div>
                 </div>
                 <div style="margin-top: 6px;">
                   <label class="cam-stamp-sub-lbl" for="txtCamStampKtt">Kinh tuyến trục &amp; Múi:</label>
-                  <input type="text" id="txtCamStampKtt" class="app-input cam-stamp-input" placeholder="Tự động (vd: KTT 105°00' Múi 3°)" oninput="appCamera.onStampFieldInput()">
+                  <input type="text" id="txtCamStampKtt" class="app-input cam-stamp-input" aria-label="Kinh tuyến trục và múi chiếu đóng dấu" placeholder="Tự động (vd: KTT 105°00' Múi 3°)" oninput="appCamera.onStampFieldInput()">
                 </div>
               </div>
 
               <!-- 4. Dòng WGS-84 -->
               <div class="cam-stamp-section">
                 <div class="cam-stamp-sec-head">
-                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampWgs84" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng tọa độ WGS-84</span></label>
+                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampWgs84" aria-label="Hiển thị dòng tọa độ WGS-84" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng tọa độ WGS-84</span></label>
                 </div>
                 <div class="cam-stamp-grid-2">
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampLat">Lat (°):</label>
-                    <input type="text" id="txtCamStampLat" class="app-input cam-stamp-input" placeholder="Tự động (vd: 10.330361)" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampLat" class="app-input cam-stamp-input" aria-label="Vĩ độ WGS-84 đóng dấu" placeholder="Tự động (vd: 10.330361)" oninput="appCamera.onStampFieldInput()">
                   </div>
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampLng">Lng (°):</label>
-                    <input type="text" id="txtCamStampLng" class="app-input cam-stamp-input" placeholder="Tự động (vd: 105.750340)" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampLng" class="app-input cam-stamp-input" aria-label="Kinh độ WGS-84 đóng dấu" placeholder="Tự động (vd: 105.750340)" oninput="appCamera.onStampFieldInput()">
                   </div>
                 </div>
               </div>
@@ -3404,33 +3575,33 @@
               <!-- 5. Dòng THỰC ĐỊA: Sai số | Hướng/Mục giữa | Thời gian -->
               <div class="cam-stamp-section">
                 <div class="cam-stamp-sec-head">
-                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampFieldLine" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng THỰC ĐỊA</span></label>
+                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampFieldLine" aria-label="Hiển thị dòng thông tin thực địa" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng THỰC ĐỊA</span></label>
                 </div>
                 <div class="cam-stamp-grid-2">
                   <div>
-                    <label class="cam-stamp-chk cam-stamp-chk-sm"><input type="checkbox" id="chkCamStampAcc" checked onchange="appCamera.onStampFieldInput()"> <span>Sai số:</span></label>
-                    <input type="text" id="txtCamStampAcc" class="app-input cam-stamp-input" placeholder="Tự động (vd: ±2.2m)" oninput="appCamera.onStampFieldInput()">
+                    <label class="cam-stamp-chk cam-stamp-chk-sm"><input type="checkbox" id="chkCamStampAcc" aria-label="Hiển thị sai số GPS" checked onchange="appCamera.onStampFieldInput()"> <span>Sai số:</span></label>
+                    <input type="text" id="txtCamStampAcc" class="app-input cam-stamp-input" aria-label="Giá trị sai số GPS đóng dấu" placeholder="Tự động (vd: ±2.2m)" oninput="appCamera.onStampFieldInput()">
                   </div>
                   <div>
-                    <label class="cam-stamp-chk cam-stamp-chk-sm"><input type="checkbox" id="chkCamStampHeading" onchange="appCamera.onStampFieldInput()"> <span>Hướng (La bàn):</span></label>
-                    <input type="text" id="txtCamStampHeading" class="app-input cam-stamp-input" placeholder="Tự động (vd: 125°)" oninput="appCamera.onStampFieldInput()">
+                    <label class="cam-stamp-chk cam-stamp-chk-sm"><input type="checkbox" id="chkCamStampHeading" aria-label="Hiển thị hướng la bàn" onchange="appCamera.onStampFieldInput()"> <span>Hướng (La bàn):</span></label>
+                    <input type="text" id="txtCamStampHeading" class="app-input cam-stamp-input" aria-label="Giá trị hướng la bàn đóng dấu" placeholder="Tự động (vd: 125°)" oninput="appCamera.onStampFieldInput()">
                   </div>
                 </div>
                 <div class="cam-stamp-grid-2" style="margin-top: 6px;">
                   <div>
                     <label class="cam-stamp-sub-lbl" for="txtCamStampMiddle">Mục giữa (tùy chọn):</label>
-                    <input type="text" id="txtCamStampMiddle" class="app-input cam-stamp-input" placeholder="VD: Cao độ Z: 3.45m" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampMiddle" class="app-input cam-stamp-input" aria-label="Thông tin mục giữa dòng thực địa" placeholder="VD: Cao độ Z: 3.45m" oninput="appCamera.onStampFieldInput()">
                   </div>
                   <div>
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                      <label class="cam-stamp-chk cam-stamp-chk-sm"><input type="checkbox" id="chkCamStampTime" checked onchange="appCamera.onStampFieldInput()"> <span>Thời gian:</span></label>
+                      <label class="cam-stamp-chk cam-stamp-chk-sm"><input type="checkbox" id="chkCamStampTime" aria-label="Hiển thị thời gian chụp" checked onchange="appCamera.onStampFieldInput()"> <span>Thời gian:</span></label>
                       <button type="button" class="cam-stamp-mini-btn" onclick="appCamera.fillStampCurrentTime()" title="Điền ngày giờ hiện tại">🕒 Hiện tại</button>
                     </div>
-                    <input type="text" id="txtCamStampTime" class="app-input cam-stamp-input" placeholder="VD: 01/11/2026 11:35:22" oninput="appCamera.onStampFieldInput()">
+                    <input type="text" id="txtCamStampTime" class="app-input cam-stamp-input" aria-label="Thời gian đóng dấu tùy chỉnh" placeholder="VD: 01/11/2026 11:35:22" oninput="appCamera.onStampFieldInput()">
                   </div>
                 </div>
                 <label id="wrapCamStampUseFieldOnUpload" class="cam-stamp-chk cam-stamp-chk-sm" style="display: none; margin-top: 8px;">
-                  <input type="checkbox" id="chkCamStampUseFieldOnUpload" onchange="appCamera.onStampFieldInput()">
+                  <input type="checkbox" id="chkCamStampUseFieldOnUpload" aria-label="Áp dụng mẫu thực địa khi đóng dấu ảnh chọn từ máy" onchange="appCamera.onStampFieldInput()">
                   <span>Áp dụng mẫu THỰC ĐỊA khi đóng dấu ảnh chọn từ máy</span>
                 </label>
               </div>
@@ -3438,9 +3609,9 @@
               <!-- 6. Dòng ĐỊA CHỈ -->
               <div class="cam-stamp-section">
                 <div class="cam-stamp-sec-head">
-                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampAddress" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng ĐỊA CHỈ</span></label>
+                  <label class="cam-stamp-chk"><input type="checkbox" id="chkCamStampAddress" aria-label="Hiển thị dòng địa chỉ" checked onchange="appCamera.onStampFieldInput()"> <span>• Dòng ĐỊA CHỈ</span></label>
                 </div>
-                <input type="text" id="txtCamStampAddress" class="app-input cam-stamp-input" placeholder="Tự động tra xã/phường 2025 (vd: Phường Sa Đéc, Tỉnh Đồng Tháp)" oninput="appCamera.onStampFieldInput()">
+                <input type="text" id="txtCamStampAddress" class="app-input cam-stamp-input" aria-label="Địa chỉ hành chính đóng dấu" placeholder="Tự động tra xã/phường 2025 (vd: Phường Sa Đéc, Tỉnh Đồng Tháp)" oninput="appCamera.onStampFieldInput()">
               </div>
 
               <!-- 7. Các trường thêm mới tùy biến -->
@@ -3592,7 +3763,7 @@
             <div id="barGalleryBatchActions" class="camera-gallery-batch-bar" style="display: none;">
               <div class="cgb-top-row">
                 <label class="cgb-select-all-label" for="chkGallerySelectAll">
-                  <input type="checkbox" id="chkGallerySelectAll" onchange="appCamera.toggleSelectAllGallery(this.checked)">
+                  <input type="checkbox" id="chkGallerySelectAll" aria-label="Chọn tất cả ảnh và video trong thư viện" onchange="appCamera.toggleSelectAllGallery(this.checked)">
                   <span>Chọn tất cả</span>
                 </label>
                 <span class="cgb-count-pill">Đã chọn <b id="txtGallerySelectedCount">0</b>/<span id="txtGalleryTotalCount">0</span></span>
@@ -3663,16 +3834,16 @@
             </div>
           </div>
           <div class="btn-group-row" style="flex-wrap: wrap; gap: 8px;">
-            <button class="btn-sm" onclick="appData.renameCurrentProject()">✏️ Đổi tên</button>
-            <button class="btn-sm btn-red" onclick="appData.deleteCurrentProject()"
-              title="Chuyển dự án hiện tại vào thùng rác (lưu 30 ngày)">🗑️ Xóa file</button>
             <button class="btn-sm btn-green" onclick="appModal.openImportProjectModal()">📥 Nhập File / Mẫu</button>
-            <button class="btn-sm"
-              style="background: rgba(239,68,68,0.18); border: 1px solid rgba(239,68,68,0.45); color: #fca5a5; font-weight: 700;"
+            <button class="btn-sm" onclick="appData.renameCurrentProject()">✏️ Đổi tên</button>
+            <button class="btn-sm btn-tone-red"
+              style="font-weight: 700;"
               onclick="appData.openProjectTrashModal()" id="btnOpenTrashModal"
               title="Xem danh sách các dự án đã xóa trong vòng 30 ngày">
               🗑️ Thùng rác (<span id="txtTrashNavBadge">0</span>)
             </button>
+            <button class="btn-sm btn-red" onclick="appData.deleteCurrentProject()"
+              title="Chuyển dự án hiện tại vào thùng rác (lưu 30 ngày)">🗑️ Xóa file</button>
           </div>
         </div>
 
@@ -3716,9 +3887,6 @@
               </button>
               <button class="btn-sm btn-amber" onclick="appData.copyAppsScriptTemplate()">
                 📋 Lấy Mã Script
-              </button>
-              <button class="btn-sm" onclick="appModal.openGoogleConfig()">
-                ⚙️ Cài Đặt
               </button>
             </div>
           </div>
@@ -3879,7 +4047,7 @@
             style="width: 90px; height: 90px; border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); border: 2px solid rgba(147,204,156,0.35);">
           <div style="font-weight: 900; font-size: 17px; margin-top: 8px; color: #93cc9c; letter-spacing: 0.5px;">
             VN-2000 PRO PWA</div>
-          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.64 Pro</div>
+          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.67 Pro</div>
           <div
             style="display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px; background: rgba(147,204,156,0.12); border: 1px solid rgba(147,204,156,0.25); border-radius: 20px; font-size: 11px; color: #b9dfb6;">
             <span>👤 Tác giả: <b>Đặng Như</b></span>
@@ -3911,7 +4079,7 @@
           <div class="app-card">
             <div class="card-header">
               <span class="card-title">📱 Thông Tin Ứng Dụng & Nền Tảng</span>
-              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.64
+              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.67
                 Pro</span>
             </div>
             <div style="font-size: 12.5px; line-height: 1.6; color: #d6d3d1;">
@@ -4358,20 +4526,20 @@
                       onclick="appElevationProfile.loadFromProject()" title="Chọn mốc từ Sổ đo / Dự án đang mở">
                       📁 Chọn mốc Dự án
                     </button>
-                    <button type="button" class="btn-sm"
-                      style="flex: 1; height: 34px; background: rgba(147, 51, 234, 0.25); border: 1px solid #c084fc; color: #d8b4fe; font-weight: 700;"
+                    <button type="button" class="btn-sm btn-tone-purple"
+                      style="flex: 1; height: 34px; font-weight: 700;"
                       onclick="appElevationProfile.openCadForProfile('align')" title="Mở phân hệ 3.5 MiniCAD để vẽ tuyến đường / tim cọc">
                       📐 Vẽ Tuyến trên MiniCAD
                     </button>
                   </div>
                   <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                    <button type="button" class="btn-sm"
-                      style="flex: 1 1 110px; min-height: 34px; background: rgba(147, 204, 156, 0.2); border: 1px solid #93cc9c; color: #b9dfb6; font-weight: 700;"
+                    <button type="button" class="btn-sm btn-tone-green"
+                      style="flex: 1 1 110px; min-height: 34px; font-weight: 700;"
                       onclick="appElevationProfile.loadAlignmentFromCad()" title="Nạp nhanh tim tuyến đã vẽ trên MiniCAD">
                       📂 Nạp từ MiniCAD
                     </button>
-                    <button type="button" class="btn-sm"
-                      style="flex: 1 1 120px; min-height: 34px; font-size: 11px; background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); font-weight: 600;"
+                    <button type="button" class="btn-sm btn-tone-purple"
+                      style="flex: 1 1 120px; min-height: 34px; font-size: 11px; font-weight: 600;"
                       onclick="appElevationProfile.loadSampleAlignment()" title="Nạp nhanh 5 cọc mẫu thử nghiệm">
                       🛣️ Tuyến Mẫu (5 Cọc)
                     </button>
@@ -4407,7 +4575,7 @@
                     <button type="button" class="btn-sm btn-blue" style="flex: 1; height: 30px; font-size: 11px; font-weight: 700;" onclick="appElevationProfile.addManualAlignPoint()">
                       ➕ Thêm Cọc Mới
                     </button>
-                    <button type="button" class="btn-sm" style="flex: 1; height: 30px; font-size: 11px; background: rgba(147, 204, 156, 0.15); border: 1px solid #3f8a5a; color: #93cc9c; font-weight: 700;" onclick="appElevationProfile.togglePasteAlignModal(true)">
+                    <button type="button" class="btn-sm btn-tone-green" style="flex: 1; height: 30px; font-size: 11px; font-weight: 700;" onclick="appElevationProfile.togglePasteAlignModal(true)">
                       📋 Dán Tọa Độ Cọc
                     </button>
                   </div>
@@ -4490,18 +4658,18 @@
                         9436</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 5px;">
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(147,204,156,0.2); color: #93cc9c; border: 1px solid rgba(147,204,156,0.3);"
+                      <button type="button" class="btn-sm btn-tone-green"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.toggleCutFillShading()"
                         title="Bật/Tắt tô màu phân biệt Đào và Đắp">🎨 Tô Đào/Đắp</button>
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(255,255,255,0.1); color: #d6d3d1;"
+                      <button type="button" class="btn-sm btn-tone-neutral"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.zoomCanvas(1.2)" title="Phóng to bề rộng trắc dọc">🔍+</button>
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(255,255,255,0.1); color: #d6d3d1;"
+                      <button type="button" class="btn-sm btn-tone-neutral"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.zoomCanvas(0.833)" title="Thu nhỏ bề rộng trắc dọc">🔍-</button>
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(255,255,255,0.1); color: #d6d3d1;"
+                      <button type="button" class="btn-sm btn-tone-neutral"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.zoomCanvas(1.0)" title="Khôi phục kích thước chuẩn">↺</button>
                     </div>
                   </div>
@@ -4587,20 +4755,20 @@
                       onclick="appElevationProfile.openProjectPointPicker()" title="Chọn mốc chu vi đáy từ Dự án đang mở">
                       📁 Chọn mốc Dự án
                     </button>
-                    <button type="button" class="btn-sm"
-                      style="flex: 1; height: 34px; background: rgba(16, 185, 129, 0.25); border: 1px solid #10b981; color: #6ee7b7; font-weight: 700;"
+                    <button type="button" class="btn-sm btn-tone-green"
+                      style="flex: 1; height: 34px; font-weight: 700;"
                       onclick="appElevationProfile.openCadForProfile('pit')" title="Mở phân hệ 3.5 MiniCAD để vẽ đa giác chu vi đáy móng">
                       📐 Vẽ Đáy Hố trên MiniCAD
                     </button>
                   </div>
                   <div style="display: flex; gap: 6px; margin-bottom: 8px;">
-                    <button type="button" class="btn-sm"
-                      style="flex: 1; height: 30px; background: rgba(6, 182, 212, 0.2); border: 1px solid #06b6d4; color: #67e8f9; font-weight: 700;"
+                    <button type="button" class="btn-sm btn-tone-cyan"
+                      style="flex: 1; height: 30px; font-weight: 700;"
                       onclick="appElevationProfile.loadPitFromCad()" title="Nạp nhanh đa giác đáy đã vẽ trên CAD Mini">
                       📂 Nạp từ CAD Mini
                     </button>
-                    <button type="button" class="btn-sm"
-                      style="height: 30px; font-size: 11px; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); color: #6ee7b7;"
+                    <button type="button" class="btn-sm btn-tone-green"
+                      style="height: 30px; font-size: 11px;"
                       onclick="appElevationProfile.loadSamplePit()" title="Nạp nhanh móng mẫu 6x8m sâu 2.5m">
                       🚜 Mẫu 4 Đỉnh
                     </button>
@@ -4772,18 +4940,18 @@
                       <span style="font-size: 11.5px; color: #a8a29e;">Đáy (Vàng) • Miệng (Cyan) • Nét Taluy</span>
                     </div>
                     <div style="display: flex; align-items: center; gap: 5px;">
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(147,204,156,0.2); color: #93cc9c; border: 1px solid rgba(147,204,156,0.3);"
+                      <button type="button" class="btn-sm btn-tone-green"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.togglePitTitleBlock()" title="Bật/Tắt Khung tên bản vẽ">📋 Khung
                         tên</button>
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(255,255,255,0.1); color: #d6d3d1;"
+                      <button type="button" class="btn-sm btn-tone-neutral"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.zoomPitCanvas(1.2)" title="Phóng to">🔍+</button>
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(255,255,255,0.1); color: #d6d3d1;"
+                      <button type="button" class="btn-sm btn-tone-neutral"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.zoomPitCanvas(0.833)" title="Thu nhỏ">🔍-</button>
-                      <button type="button" class="btn-sm"
-                        style="height: 24px; padding: 0 7px; font-size: 11.5px; background: rgba(255,255,255,0.1); color: #d6d3d1;"
+                      <button type="button" class="btn-sm btn-tone-neutral"
+                        style="height: 24px; padding: 0 7px; font-size: 11.5px;"
                         onclick="appElevationProfile.zoomPitCanvas(1.0)" title="Khôi phục">↺</button>
                     </div>
                   </div>
@@ -5110,7 +5278,7 @@
               <div class="stg-hero-top">
                 <div class="settings-welcome-logo-wrap">
                   <img src="icon-128.webp" alt="VN2000 Pro" class="settings-welcome-logo" loading="lazy" decoding="async">
-                  <span class="settings-welcome-badge">PRO v2.8.64</span>
+                  <span class="settings-welcome-badge">PRO v2.8.67</span>
                 </div>
                 <div class="stg-hero-copy">
                   <div class="settings-welcome-title" data-i18n="settings.welcome.title">HỆ THỐNG CÀI ĐẶT VN-2000 PRO</div>
@@ -5908,10 +6076,10 @@
           </div>
 
           <div style="display: flex; align-items: center; gap: 8px;">
-            <button type="button" class="btn-sm" id="btnToggleCollapseBlocks" onclick="appCadTool.toggleSection('blocks')" style="height: 24px; padding: 0 8px; font-size: 11px; background: rgba(147,204,156,0.15); color: #93cc9c; border: 1px solid rgba(147,204,156,0.3); border-radius: 4px; cursor: pointer;" title="Thu gọn / Mở rộng bảng danh sách khối">
+            <button type="button" class="btn-sm btn-tone-green" id="btnToggleCollapseBlocks" onclick="appCadTool.toggleSection('blocks')" style="height: 24px; padding: 0 8px; font-size: 11px; border-radius: 4px; cursor: pointer;" title="Thu gọn / Mở rộng bảng danh sách khối">
               📦 <span id="lblToggleCollapseBlocks">Thu gọn khối</span>
             </button>
-            <button type="button" class="btn-sm" id="btnToggleCollapseCoords" onclick="appCadTool.toggleSection('coords')" style="height: 24px; padding: 0 8px; font-size: 11px; background: rgba(147,204,156,0.15); color: #93cc9c; border: 1px solid rgba(147,204,156,0.3); border-radius: 4px; cursor: pointer;" title="Thu gọn / Mở rộng bảng kê chi tiết đỉnh">
+            <button type="button" class="btn-sm btn-tone-green" id="btnToggleCollapseCoords" onclick="appCadTool.toggleSection('coords')" style="height: 24px; padding: 0 8px; font-size: 11px; border-radius: 4px; cursor: pointer;" title="Thu gọn / Mở rộng bảng kê chi tiết đỉnh">
               📍 <span id="lblToggleCollapseCoords">Thu gọn chi tiết</span>
             </button>
           </div>
@@ -5925,7 +6093,6 @@
             <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(41,37,36,0.7); border-bottom: 1px solid rgba(147,204,156,0.2); flex-wrap: wrap; gap: 6px;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 12px; font-weight: 800; color: #93cc9c; text-transform: uppercase; letter-spacing: 0.5px;">📦 Bảng Tổng Hợp Các Khối Được Vẽ</span>
-                <button type="button" onclick="appCadTool.toggleSection('blocks')" style="background: transparent; border: none; color: #a8a29e; font-size: 11px; cursor: pointer; padding: 0 4px;" title="Gập / Mở bảng này">▾</button>
               </div>
               <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11px; color: #facc15; font-weight: 700;">
@@ -5943,7 +6110,7 @@
                   <span style="color: #a8a29e;">Tổng diện tích dự án tính %:</span>
                   <input type="number" step="0.01" id="cadCustomProjectArea" style="width: 110px; height: 24px; font-size: 11px; font-weight: 700; color: #facc15; background: rgba(28,26,24,0.9); border: 1px solid rgba(250,204,21,0.4); border-radius: 4px; padding: 0 6px; text-align: right;" placeholder="Đo thực tế" oninput="appCadTool.updateCustomProjectArea(this.value)" aria-label="Đo thực tế">
                   <span style="color: #facc15; font-weight: 700;">m²</span>
-                  <button type="button" class="btn-sm" style="height: 22px; padding: 0 6px; font-size: 11.5px; background: rgba(147,204,156,0.2); color: #93cc9c; border: 1px solid rgba(147,204,156,0.3);" onclick="appCadTool.resetCustomProjectArea()" title="Đặt lại theo tổng diện tích đo thực tế">🔄 Tự động đo</button>
+                  <button type="button" class="btn-sm btn-tone-green" style="height: 22px; padding: 0 6px; font-size: 11.5px;" onclick="appCadTool.resetCustomProjectArea()" title="Đặt lại theo tổng diện tích đo thực tế">🔄 Tự động đo</button>
                 </div>
                 <span style="font-size: 11.5px; color: #78716c;">(Có thể nhập diện tích quy hoạch để so sánh tỉ lệ)</span>
               </div>
@@ -5969,7 +6136,6 @@
             <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: rgba(41,37,36,0.7); border-bottom: 1px solid rgba(147,204,156,0.2); flex-wrap: wrap; gap: 6px; flex-shrink: 0;">
               <div style="display: flex; align-items: center; gap: 8px;">
                 <span style="font-size: 12px; font-weight: 800; color: #93cc9c; text-transform: uppercase; letter-spacing: 0.5px;">📍 Bảng Kê Chi Tiết Tọa Độ Đỉnh & Cạnh (VN-2000)</span>
-                <button type="button" onclick="appCadTool.toggleSection('coords')" style="background: transparent; border: none; color: #a8a29e; font-size: 11px; cursor: pointer; padding: 0 4px;" title="Gập / Mở bảng này">▾</button>
               </div>
               <span style="font-size: 11px; color: #a8a29e;">Có thể chỉnh sửa cự ly cạnh trực tiếp trên bảng • Tự động tính lại diện tích</span>
             </div>
@@ -6158,15 +6324,10 @@
       <!-- Footer Bảng Kê Rộng Rãi & Nút Chuyển Sang Xuất Bản Vẽ -->
       <div class="modal-footer"
         style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid rgba(147, 204, 156, 0.2);">
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
           <button class="btn-sm btn-blue" style="height: 36px; padding: 0 12px;"
             onclick="appCadTool.copyTableToClipboard()" title="Sao chép bảng kê vào bộ nhớ tạm">
             📋 Sao chép
-          </button>
-          <button class="btn-sm"
-            style="height: 36px; padding: 0 12px; background: rgba(147, 204, 156, 0.15); color: #b9dfb6; border: 1px solid rgba(147, 204, 156, 0.3);"
-            onclick="window.print()" title="In bảng kê">
-            🖨️ In bảng kê
           </button>
           <button class="btn-sm"
             style="height: 36px; padding: 0 12px; font-weight: 700; background: linear-gradient(135deg, #059669 0%, #047857 100%); color: #fff; border: 1px solid #10b981;"
@@ -6174,17 +6335,27 @@
             title="Xuất bảng tính Excel (.xls) có định dạng và màu sắc chuyên nghiệp">
             📊 Xuất Excel
           </button>
-          <button class="btn-sm"
-            style="height: 36px; padding: 0 12px; font-weight: 700; background: rgba(5, 150, 105, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4);"
-            onclick="appCadTool.exportAreaCsv()" title="Xuất dữ liệu thô CSV">
-            📄 Xuất CSV
-          </button>
-          <button class="btn-sm"
-            style="height: 36px; padding: 0 12px; font-weight: 700; background: rgba(16, 185, 129, 0.25); color: #6ee7b7; border: 1px solid #10b981;"
-            onclick="document.getElementById('cadFileInputExcel').click()"
-            title="Nhập dữ liệu hình vẽ / thửa đất từ file Excel (.xlsx, .xls) hoặc CSV">
-            📥 Nhập Excel / CSV
-          </button>
+          <details class="cad-more-group cad-footer-more">
+            <summary class="cad-more-summary btn-sm btn-tone-neutral" style="height: 36px; padding: 0 10px;" title="In bảng kê, Xuất CSV, Nhập Excel/CSV">⋯ Thêm</summary>
+            <div class="cad-more-content">
+              <button class="btn-sm btn-tone-green"
+                style="height: 36px; padding: 0 12px;"
+                onclick="window.print()" title="In bảng kê">
+                🖨️ In bảng kê
+              </button>
+              <button class="btn-sm btn-tone-green"
+                style="height: 36px; padding: 0 12px; font-weight: 700;"
+                onclick="appCadTool.exportAreaCsv()" title="Xuất dữ liệu thô CSV">
+                📄 Xuất CSV
+              </button>
+              <button class="btn-sm btn-tone-green"
+                style="height: 36px; padding: 0 12px; font-weight: 700;"
+                onclick="document.getElementById('cadFileInputExcel').click()"
+                title="Nhập dữ liệu hình vẽ / thửa đất từ file Excel (.xlsx, .xls) hoặc CSV">
+                📥 Nhập Excel / CSV
+              </button>
+            </div>
+          </details>
         </div>
         <div style="display: flex; gap: 8px; align-items: center;">
           <button class="btn-sm"
@@ -6331,12 +6502,12 @@
       <div id="wkWarpControlsAuto" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 11.5px; padding: 6px 10px; background: rgba(28,26,24,0.85); border-radius: 6px;">
         <label style="display: flex; align-items: center; gap: 6px; color: #d6d3d1;">
           Độ nhạy sáng:
-          <input type="range" id="wkThresholdSlider" min="15" max="60" value="28" style="width: 100px;" oninput="document.getElementById('wkThresholdVal').textContent = this.value">
+          <input type="range" id="wkThresholdSlider" aria-label="Độ nhạy sáng triệt tiêu chữ chìm" min="15" max="60" value="28" style="width: 100px;" oninput="document.getElementById('wkThresholdVal').textContent = this.value">
           <b id="wkThresholdVal" style="color: #93cc9c;">28</b>
         </label>
         <label style="display: flex; align-items: center; gap: 6px; color: #d6d3d1;">
           Bán kính nền:
-          <input type="range" id="wkRadiusSlider" min="3" max="8" value="5" style="width: 80px;" oninput="document.getElementById('wkRadiusVal').textContent = this.value + 'px'">
+          <input type="range" id="wkRadiusSlider" aria-label="Bán kính nội suy màu nền" min="3" max="8" value="5" style="width: 80px;" oninput="document.getElementById('wkRadiusVal').textContent = this.value + 'px'">
           <b id="wkRadiusVal" style="color: #93cc9c;">5px</b>
         </label>
         <button type="button" class="btn-sm" style="height: 30px; font-size: 11.5px; font-weight: 700; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; border: 1px solid #34d399;" onclick="appPlanOverlay.applyAutoWatermarkSuppression()">
@@ -6352,7 +6523,7 @@
       <div id="wkWarpControlsGrid" style="display: none; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 11.5px; padding: 6px 10px; background: rgba(28,26,24,0.85); border-radius: 6px;">
         <label style="display: flex; align-items: center; gap: 6px; color: #d6d3d1;">
           Bước lưới tile:
-          <select id="wkGridStepSelect" class="app-input" style="height: 28px; font-size: 11.5px; padding: 0 4px;">
+          <select id="wkGridStepSelect" aria-label="Bước lưới tile mặt nạ chu kỳ" class="app-input" style="height: 28px; font-size: 11.5px; padding: 0 4px;">
             <option value="256">256 px (Tile chuẩn 256px)</option>
             <option value="384">384 px (Tile phóng to)</option>
             <option value="512">512 px (Tile Retina)</option>
@@ -6971,6 +7142,7 @@
               <option value="dgn" data-format="dgn" title="Bản vẽ MicroStation / Famis DGN V7 (.dgn)">.dgn (MicroStation)</option>
               <option value="dat" data-format="dat" title="Số liệu điểm Famis (.dat)">.dat (Famis)</option>
               <option value="kml" data-format="kml" title="Google Earth 3D (.kml)">.kml</option>
+              <option value="kmz" data-format="kmz" title="Gói Google Earth nén chuẩn (.kmz)">.kmz (Google Earth nén)</option>
               <option value="geojson" data-format="geojson" title="Vector GIS GeoJSON (.geojson)">.geojson</option>
               <option value="gpx" data-format="gpx" title="GPS Exchange cho máy định vị và app thực địa (.gpx)">.gpx</option>
               <option value="wkt" data-format="wkt" title="Well-Known Text cho QGIS / PostGIS (.wkt)">.wkt</option>
@@ -7220,7 +7392,7 @@
           <!-- BẢNG IN KÈM BẢN VẼ: tổng hợp diện tích, tổng hợp các điểm, hoặc cả hai -->
           <div style="margin-top: 8px;">
             <label for="cadExportSummaryTables" style="font-size: 11px; color: #a8a29e; font-weight: 600; display: block; margin-bottom: 3px;">Bảng in kèm bản vẽ:</label>
-            <select id="cadExportSummaryTables" class="app-select" style="height: 36px; font-size: 12px; font-weight: 600; width: 100%; border-radius: 6px;" onchange="appCadTool.saveTitleBlockInfo(false); appCadTool.onExportSettingChange()">
+            <select id="cadExportSummaryTables" aria-label="Bảng in kèm bản vẽ MiniCAD" class="app-select" style="height: 36px; font-size: 12px; font-weight: 600; width: 100%; border-radius: 6px;" onchange="appCadTool.saveTitleBlockInfo(false); appCadTool.onExportSettingChange()">
               <option value="area" selected>Bảng tổng hợp diện tích</option>
               <option value="points">Bảng tổng hợp các điểm (tọa độ mốc)</option>
               <option value="both">Cả hai bảng</option>
@@ -7355,6 +7527,9 @@
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); background: rgba(28, 26, 24, 0.95); gap: 10px; flex-wrap: wrap;">
         <button type="button" class="btn-sm btn-blue" onclick="appCadTool.openAreaTableModal()" style="height: 42px; padding: 0 14px; font-size: 12px; font-weight: 700; border-radius: 6px;">
           📋 Bảng Kê Chi Tiết
+        </button>
+        <button type="button" id="btnOpenCadMapLayoutFromExport" class="btn-sm" onclick="appCadTool.closeExportModal(); appMapLayout.open();" style="height: 42px; padding: 0 14px; font-size: 12px; font-weight: 700; border-radius: 6px; background: rgba(37, 99, 235, 0.22); border: 1px solid rgba(96, 165, 250, 0.55); color: #bfdbfe;" title="Mở chế độ Trình bày bản đồ chuẩn GIS (Khung tên, Lưới 4 cạnh, Chú giải động, Tỷ lệ, Kim Bắc)">
+          🗺️ Trình bày bản đồ GIS
         </button>
         <button type="button" class="btn-sm" onclick="appCadTool.closeExportModal()" style="height: 42px; padding: 0 16px; font-size: 12px; background: rgba(255,255,255,0.08); color: #d6d3d1; border-radius: 6px;">
           ✕ Đóng
@@ -8828,24 +9003,26 @@
        được nạp khi cần (loadLib trong mã nguồn chính); service worker đã lưu sẵn nên vẫn chạy ngoại tuyến. -->
   <script src="leaflet.js"></script>
   <script src="offline_regions.js"></script>
-  <script src="geodesy.js?v=2.8.64"></script>
+  <script src="geodesy.js?v=2.8.67"></script>
   <script src="pixoptimizer.js"></script>
-  <script src="src/core/cad_geometry.js?v=2.8.64"></script>
-  <script src="src/core/gis_io.js?v=2.8.64"></script>
-  <script src="src/core/georef.js?v=2.8.64"></script>
-  <script src="src/core/parcel_links.js?v=2.8.64"></script>
-  <script src="src/core/nav_engine.js?v=2.8.64"></script>
-  <script src="src/ui/contrast_guard.js?v=2.8.64"></script>
-    <script src="src/core/planning_map.js?v=2.8.64"></script>
-<script src="app.js?v=2.8.64"></script>
-  <script src="field-workspace.js?v=2.8.64"></script>
-  <script src="vn2000-rezone.js?v=2.8.64"></script>
-  <script src="vn-admin-2025.js?v=2.8.64"></script>
-  <script src="import-preview.js?v=2.8.64"></script>
-  <script src="app-shell.js?v=2.8.64"></script>
-  <script src="assistant-core.js?v=2.8.64"></script>
-  <script src="assistant-dataset.js?v=2.8.64"></script>
-  <script src="assistant.js?v=2.8.64"></script>
+  <script src="src/core/cad_geometry.js?v=2.8.67"></script>
+  <script src="src/core/gis_io.js?v=2.8.67"></script>
+  <script src="src/core/georef.js?v=2.8.67"></script>
+  <script src="src/core/parcel_links.js?v=2.8.67"></script>
+  <script src="src/core/nav_engine.js?v=2.8.67"></script>
+  <script src="src/ui/contrast_guard.js?v=2.8.67"></script>
+    <script src="src/core/planning_map.js?v=2.8.67"></script>
+<script src="app.js?v=2.8.67"></script>
+  <script src="src/core/map_layout.js?v=2.8.67"></script>
+  <script src="src/core/earth_3d.js?v=2.8.67"></script>
+  <script src="field-workspace.js?v=2.8.67"></script>
+  <script src="vn2000-rezone.js?v=2.8.67"></script>
+  <script src="vn-admin-2025.js?v=2.8.67"></script>
+  <script src="import-preview.js?v=2.8.67"></script>
+  <script src="app-shell.js?v=2.8.67"></script>
+  <script src="assistant-core.js?v=2.8.67"></script>
+  <script src="assistant-dataset.js?v=2.8.67"></script>
+  <script src="assistant.js?v=2.8.67"></script>
 
   <!-- PWA SERVICE WORKER REGISTRATION -->
   <!-- Có bản mới: hiện thanh "Cập nhật" — chỉ tải lại khi người dùng bấm (không cắt ngang lúc đang đo, vẽ, nhập liệu). -->
@@ -9179,7 +9356,7 @@
           </div>
           <div style="margin-top: 8px;">
             <label for="selExportSummaryTables" style="font-size: 11px; color: #a8a29e; font-weight: 600; display: block; margin-bottom: 3px;">Bảng in kèm bản vẽ (PDF / PNG / SVG / DXF):</label>
-            <select id="selExportSummaryTables" class="app-select" style="height: 36px; font-size: 12px; font-weight: 600; width: 100%; border-radius: 6px;" onchange="appData.onExportSettingChange()">
+            <select id="selExportSummaryTables" aria-label="Bảng in kèm bản vẽ dự án" class="app-select" style="height: 36px; font-size: 12px; font-weight: 600; width: 100%; border-radius: 6px;" onchange="appData.onExportSettingChange()">
               <option value="both" selected>Cả hai bảng (diện tích + các điểm)</option>
               <option value="area">Bảng tổng hợp diện tích</option>
               <option value="points">Bảng tổng hợp các điểm (tọa độ mốc)</option>
@@ -9350,6 +9527,7 @@
               <option value="dgn" data-format="dgn" title="Bản vẽ MicroStation / Famis DGN V7 (.dgn)" data-handler="appData.selectExportFormat('dgn')">.dgn (MicroStation)</option>
               <option value="dat" data-format="dat" title="Số liệu điểm Famis (.dat)" data-handler="appData.selectExportFormat('dat')">.dat (Famis)</option>
               <option value="kml" data-format="kml" title="Google Earth 3D (.kml)" data-handler="appData.selectExportFormat('kml')">.kml</option>
+              <option value="kmz" data-format="kmz" title="Gói Google Earth nén chuẩn (.kmz)" data-handler="appData.selectExportFormat('kmz')">.kmz (Google Earth nén)</option>
               <option value="geojson" data-format="geojson" title="Vector GIS GeoJSON (.geojson)" data-handler="appData.selectExportFormat('geojson')">.geojson</option>
               <option value="gpx" data-format="gpx" title="GPS Exchange cho máy định vị và app thực địa (.gpx)" data-handler="appData.selectExportFormat('gpx')">.gpx</option>
               <option value="wkt" data-format="wkt" title="Well-Known Text cho QGIS / PostGIS (.wkt)" data-handler="appData.selectExportFormat('wkt')">.wkt</option>

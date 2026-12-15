@@ -5374,6 +5374,386 @@ body[data-theme="light"].field-mode #screen-routing :is(.rt-hud-hint, .rt-turn-t
   }
 }
 
+/* ============================================================================
+   QC-20-EXPERTS: MENU QUICKBAR, TOOLBAR CLUSTERS, PROGRESSIVE DISCLOSURE
+   & SEMANTIC BUTTON TONE SYSTEM (DARK / LIGHT / FIELD MODE / MOBILE)
+   ============================================================================ */
+
+/* 1. Header Help Question Mark (Theme-safe) */
+.header-help-q {
+  font-size: 15px;
+  font-weight: 800;
+  color: #93cc9c;
+  line-height: 1;
+}
+body[data-theme="light"] .header-help-q {
+  color: #166534;
+}
+body.field-mode .header-help-q,
+body[data-theme="light"].field-mode .header-help-q {
+  color: #ffdf00 !important;
+}
+
+/* 2. Drawer Quick System Actions Footer (Settings + Theme) */
+#drawerFeatureIndex {
+  padding-bottom: 0 !important;
+}
+.fi-drawer-quickbar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px -8px 0;
+  padding: 10px 12px calc(var(--sat-safe-bottom, 0px) + 12px);
+  border-top: 1px solid rgba(147, 204, 156, 0.28);
+  background: #141311;
+  box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.45);
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+}
+.fi-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(147, 204, 156, 0.34);
+  background: rgba(41, 37, 36, 0.96);
+  color: #e7e5e4;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+.fi-quick-btn:hover {
+  background: rgba(63, 138, 90, 0.24);
+  border-color: #93cc9c;
+  color: #ffffff;
+}
+.fi-quick-btn:active {
+  transform: scale(0.98);
+}
+body[data-theme="light"] .fi-drawer-quickbar {
+  background: #faf9f6;
+  border-top-color: #cbd5e1;
+  box-shadow: 0 -6px 16px rgba(15, 23, 42, 0.08);
+}
+body[data-theme="light"] .fi-quick-btn {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+body[data-theme="light"] .fi-quick-btn:hover {
+  background: #ecfdf5;
+  border-color: #16a34a;
+  color: #166534;
+}
+body.field-mode .fi-drawer-quickbar,
+body[data-theme="light"].field-mode .fi-drawer-quickbar {
+  background: #000000 !important;
+  border-top-color: #ffdf00 !important;
+  box-shadow: none !important;
+}
+body.field-mode .fi-quick-btn,
+body[data-theme="light"].field-mode .fi-quick-btn {
+  background: #141414 !important;
+  border-color: #ffdf00 !important;
+  color: #ffdf00 !important;
+}
+
+/* 2b. Feature Help Guide Light Theme Contrast Fix */
+body[data-theme="light"] #guideModalBody > div:first-child {
+  background: #eff6ff !important;
+  border-left-color: #2563eb !important;
+  color: #0f172a !important;
+}
+body[data-theme="light"] #guideModalBody .guide-step-card > div:last-child > div:first-child {
+  color: #0f172a !important;
+}
+body[data-theme="light"] #guideModalBody .guide-step-card > div:last-child > div:last-child {
+  color: #334155 !important;
+}
+
+/* 3. MiniCAD Scientific Tool Clusters & Separators */
+.cad-tool-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.cad-cluster-sep {
+  display: inline-block;
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: rgba(147, 204, 156, 0.28);
+  flex: 0 0 auto;
+  align-self: center;
+}
+.cad-cluster-sep.is-danger {
+  width: 2px;
+  height: 22px;
+  margin: 0 6px;
+  background: rgba(239, 68, 68, 0.55);
+  border-radius: 2px;
+}
+body[data-theme="light"] .cad-cluster-sep {
+  background: rgba(15, 23, 42, 0.18);
+}
+body[data-theme="light"] .cad-cluster-sep.is-danger {
+  background: rgba(220, 38, 38, 0.5);
+}
+body.field-mode .cad-cluster-sep,
+body[data-theme="light"].field-mode .cad-cluster-sep {
+  background: rgba(255, 223, 0, 0.55) !important;
+}
+body.field-mode .cad-cluster-sep.is-danger,
+body[data-theme="light"].field-mode .cad-cluster-sep.is-danger {
+  background: #ff5252 !important;
+}
+
+/* 4. Progressive Disclosure <details class="cad-more-group">
+   Expands inline so it NEVER clips inside overflow-x: auto MiniCAD rows */
+.cad-more-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.cad-more-summary {
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+.cad-more-summary::-webkit-details-marker {
+  display: none;
+}
+.cad-more-summary::marker {
+  content: "";
+}
+.cad-more-group[open] > .cad-more-summary {
+  border-color: #93cc9c;
+  background: rgba(63, 138, 90, 0.26);
+  color: #ffffff;
+}
+.cad-more-content {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: rgba(23, 22, 21, 0.72);
+  border: 1px dashed rgba(147, 204, 156, 0.36);
+}
+.cad-more-group.cad-footer-more {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cad-more-group.cad-footer-more .cad-more-content {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+body[data-theme="light"] .cad-more-content {
+  background: rgba(241, 245, 249, 0.94);
+  border-color: rgba(22, 101, 52, 0.34);
+}
+body[data-theme="light"] .cad-more-group[open] > .cad-more-summary {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+body[data-theme="light"] .cad-more-group.cad-footer-more .cad-more-content {
+  background: transparent;
+}
+body.field-mode .cad-more-content,
+body[data-theme="light"].field-mode .cad-more-content {
+  background: #000000 !important;
+  border-color: #ffdf00 !important;
+}
+body.field-mode .cad-more-group[open] > .cad-more-summary,
+body[data-theme="light"].field-mode .cad-more-group[open] > .cad-more-summary {
+  background: #ffdf00 !important;
+  border-color: #ffdf00 !important;
+  color: #000000 !important;
+}
+
+/* 5. Unified Semantic Button Tones (WCAG AA/AAA across Dark, Light, Field Mode) */
+.btn-tone-green {
+  background: rgba(16, 185, 129, 0.18);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #a7f3d0;
+}
+.btn-tone-blue {
+  background: rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(96, 165, 250, 0.48);
+  color: #bfdbfe;
+}
+.btn-tone-amber {
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  color: #fde68a;
+}
+.btn-tone-purple {
+  background: rgba(168, 85, 247, 0.22);
+  border: 1px solid rgba(192, 132, 252, 0.5);
+  color: #e9d5ff;
+}
+.btn-tone-cyan {
+  background: rgba(6, 182, 212, 0.2);
+  border: 1px solid rgba(34, 211, 238, 0.48);
+  color: #a5f3fc;
+}
+.btn-tone-red {
+  background: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+.btn-tone-neutral {
+  background: rgba(68, 64, 60, 0.55);
+  border: 1px solid rgba(168, 162, 158, 0.36);
+  color: #f5f5f4;
+}
+
+/* Active state for CAD buttons using semantic tones */
+.cad-btn.btn-tone-green.active {
+  background: #15803d;
+  border-color: #86efac;
+  color: #ffffff;
+}
+.cad-btn.btn-tone-blue.active {
+  background: #1d4ed8;
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+.cad-btn.btn-tone-amber.active {
+  background: #b45309;
+  border-color: #fcd34d;
+  color: #ffffff;
+}
+.cad-btn.btn-tone-purple.active {
+  background: #7e22ce;
+  border-color: #d8b4fe;
+  color: #ffffff;
+}
+.cad-btn.btn-tone-cyan.active {
+  background: #0e7490;
+  border-color: #67e8f9;
+  color: #ffffff;
+}
+.cad-btn.btn-tone-red.active {
+  background: #b91c1c;
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+
+/* Light Theme Semantic Button Tones (High-Contrast Dark Ink on Soft Tinted Surface) */
+body[data-theme="light"] .btn-tone-green {
+  background: #ecfdf5;
+  border-color: #34d399;
+  color: #065f46;
+}
+body[data-theme="light"] .btn-tone-blue {
+  background: #eff6ff;
+  border-color: #60a5fa;
+  color: #1e40af;
+}
+body[data-theme="light"] .btn-tone-amber {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+body[data-theme="light"] .btn-tone-purple {
+  background: #faf5ff;
+  border-color: #c084fc;
+  color: #6b21a8;
+}
+body[data-theme="light"] .btn-tone-cyan {
+  background: #ecfeff;
+  border-color: #22d3ee;
+  color: #155e75;
+}
+body[data-theme="light"] .btn-tone-red {
+  background: #fef2f2;
+  border-color: #f87171;
+  color: #991b1b;
+}
+body[data-theme="light"] .btn-tone-neutral {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+body[data-theme="light"] .cad-btn.btn-tone-green.active,
+body[data-theme="light"] .cad-btn.btn-tone-blue.active,
+body[data-theme="light"] .cad-btn.btn-tone-amber.active,
+body[data-theme="light"] .cad-btn.btn-tone-purple.active,
+body[data-theme="light"] .cad-btn.btn-tone-cyan.active,
+body[data-theme="light"] .cad-btn.btn-tone-red.active {
+  color: #ffffff;
+}
+
+/* Field Mode (High-Contrast Outdoor Sunlight) for Semantic Button Tones */
+body.field-mode :is(.btn-tone-green, .btn-tone-blue, .btn-tone-amber, .btn-tone-purple, .btn-tone-cyan, .btn-tone-neutral),
+body[data-theme="light"].field-mode :is(.btn-tone-green, .btn-tone-blue, .btn-tone-amber, .btn-tone-purple, .btn-tone-cyan, .btn-tone-neutral) {
+  background: #141414 !important;
+  border-color: #ffdf00 !important;
+  color: #ffffff !important;
+}
+body.field-mode .btn-tone-red,
+body[data-theme="light"].field-mode .btn-tone-red {
+  background: #1f0a0a !important;
+  border-color: #ff5252 !important;
+  color: #ffd0d0 !important;
+}
+body.field-mode .cad-btn:is(.btn-tone-green, .btn-tone-blue, .btn-tone-amber, .btn-tone-purple, .btn-tone-cyan, .btn-tone-red).active,
+body[data-theme="light"].field-mode .cad-btn:is(.btn-tone-green, .btn-tone-blue, .btn-tone-amber, .btn-tone-purple, .btn-tone-cyan, .btn-tone-red).active {
+  background: #ffdf00 !important;
+  border-color: #ffdf00 !important;
+  color: #000000 !important;
+}
+
+/* 6. Project Map Bar Mobile Fit (<= 520px) & Marks Panel Touch Target
+   NOTE: Never set display:flex !important on .map-project-bar (UI Isolation) */
+@media (max-width: 520px) {
+  .map-project-bar {
+    max-width: calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 58px) !important;
+    gap: 3px !important;
+  }
+  .map-project-bar .map-proj-select-box {
+    min-width: 96px !important;
+    max-width: 132px !important;
+    flex: 0 1 132px !important;
+  }
+  .map-project-bar .btn-map-action {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+  }
+  .map-project-bar .map-proj-fit-desktop {
+    display: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  #projectMarksBlocksPanel .pmb-footer .btn-sm {
+    min-height: 36px;
+  }
+}
+
 
 
 

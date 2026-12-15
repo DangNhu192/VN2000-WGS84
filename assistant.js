@@ -329,12 +329,51 @@
                 symbols: () => { appCadTool.openSymbolPanel && appCadTool.openSymbolPanel(); return 'Đã mở bảng Ký hiệu & Nhãn đỉnh MiniCAD.'; },
                 qselect: () => { appCadTool.openQSelectModal && appCadTool.openQSelectModal(); return 'Đã mở bộ lọc Chọn nhanh đối tượng (QSELECT) trên MiniCAD.'; },
                 inquiry_dist: () => { appCadTool.openInquiryModal && appCadTool.openInquiryModal('dist'); return 'Đã mở công cụ Đo khoảng cách (DIST) trên MiniCAD.'; },
-                inquiry_area: () => { appCadTool.openInquiryModal && appCadTool.openInquiryModal('area'); return 'Đã mở công cụ Đo diện tích (AREA) trên MiniCAD.'; }
+                inquiry_area: () => { appCadTool.openInquiryModal && appCadTool.openInquiryModal('area'); return 'Đã mở công cụ Đo diện tích (AREA) trên MiniCAD.'; },
+                layout: () => {
+                    if (typeof appMapLayout === 'undefined' || !appMapLayout.open) return 'Chưa nạp mô-đun Trình bày bản đồ GIS.';
+                    appMapLayout.open();
+                    return 'Đã mở Trình bày bản đồ GIS (Khung tên, Lưới tọa độ, Chú thích & Xuất PNG/PDF 300 DPI).';
+                }
             };
             const fn = map[action];
             if (!fn) return fail('Không rõ lệnh MiniCAD.');
             const msg = fn();
             return { text: '📐 ' + msg, source: DEVICE, after: () => ui.minimize() };
+        },
+        earthView({ action }) {
+            if (typeof appEarth === 'undefined') return fail('Chưa nạp mô-đun Địa cầu 3D & Ảnh vệ tinh lịch sử.');
+            // Nguyên tắc tách biệt phân hệ (AGENTS.md §2): Địa cầu 3D & Wayback chỉ chạy trong Bản đồ Dự án
+            if (S().currentScreen !== 'map' || S().mapMode !== 'project') {
+                if (typeof appNav !== 'undefined' && appNav.openProjectMap) {
+                    appNav.openProjectMap({ loadProject: S().currentProject });
+                }
+            }
+            if (action === 'enter3d') {
+                if (!appEarth.is3DActive && appEarth.enter3D) appEarth.enter3D();
+                return { text: '🌍 Đã kích hoạt chế độ Địa cầu & Địa hình 3D (Google Earth Mode).', source: DEVICE, speak: 'Đã bật Địa cầu 3D.', after: () => ui.minimize() };
+            }
+            if (action === 'exit3d') {
+                if (appEarth.is3DActive && appEarth.exit3D) appEarth.exit3D();
+                return { text: '🗺️ Đã chuyển về bản đồ 2D siêu nhẹ.', source: DEVICE, speak: 'Đã chuyển về bản đồ 2D.', after: () => ui.minimize() };
+            }
+            if (action === 'orbit') {
+                if (!appEarth.is3DActive && appEarth.enter3D) {
+                    Promise.resolve(appEarth.enter3D()).then(() => { if (appEarth.toggleOrbitTour) appEarth.toggleOrbitTour(); });
+                    return { text: '🔄 Đang bật Địa cầu 3D và bắt đầu Bay xoay 360° quanh khu vực dự án.', source: DEVICE, speak: 'Đang bay xoay 360 độ.', after: () => ui.minimize() };
+                }
+                if (appEarth.toggleOrbitTour) appEarth.toggleOrbitTour();
+                return { text: '🔄 Đã chuyển đổi chế độ Bay xoay 360° (Orbit Tour) trên Địa cầu 3D.', source: DEVICE, after: () => ui.minimize() };
+            }
+            if (action === 'wayback_on') {
+                if (appEarth.openTimeline) appEarth.openTimeline();
+                return { text: '🕒 Đã mở Ảnh vệ tinh lịch sử Esri Wayback (2014–2026). Kéo thanh trượt để so sánh biến động theo năm.', source: DEVICE, speak: 'Đã mở ảnh vệ tinh lịch sử.', after: () => ui.minimize() };
+            }
+            if (action === 'wayback_off') {
+                if (appEarth.closeTimeline) appEarth.closeTimeline();
+                return { text: '🕒 Đã đóng lớp Ảnh vệ tinh lịch sử.', source: DEVICE, after: () => ui.minimize() };
+            }
+            return fail('Không rõ thao tác Địa cầu 3D.');
         },
         mapLayer({ kind, value, on, opacity }) {
             const onMapScreen = S().currentScreen === 'map' || S().currentScreen === 'transform_map';
@@ -1013,10 +1052,10 @@
         const pts = activePoints();
         const firstPt = pts[0] && pts[0].name ? pts[0].name : 'M1';
         if (scr === 'map' && mode === 'cad') {
-            return ['Thống kê MiniCAD', 'Mở bảng kê MiniCAD', 'Xuất PDF A3', 'Zoom toàn cảnh bản vẽ', 'Bật quy hoạch', 'Hoàn tác'];
+            return ['Mở trình bày bản đồ', 'Thống kê MiniCAD', 'Mở bảng kê MiniCAD', 'Xuất PDF A3', 'Zoom toàn cảnh bản vẽ', 'Bật quy hoạch'];
         }
         if (scr === 'map' && mode === 'project') {
-            return ['Bật quy hoạch', 'Đổi nền địa hình', 'Bật giao thông trực tiếp', `Tìm mốc ${firstPt}`, 'Tối ưu lộ trình', 'Kiểm tra số liệu'];
+            return ['Bật địa cầu 3D', 'Mở ảnh vệ tinh lịch sử', 'Bật quy hoạch', 'Đổi nền địa hình', `Tìm mốc ${firstPt}`, 'Tối ưu lộ trình'];
         }
         if (scr === 'stakeout') {
             return ['Vị trí của tôi', 'Bật GPS', `Cắm mốc ${firstPt}`, 'Bật chế độ thực địa', 'Kiểm tra số liệu'];

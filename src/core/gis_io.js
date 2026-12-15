@@ -926,6 +926,206 @@ function writeDgn(items) {
 GisIO.writeDgn = writeDgn;
 GisIO.dgnAscii = dgnAscii;
 
+// ============================== 6. KMZ (GOOGLE EARTH ZIP) ==============================
+const KMZ_CRC32_TABLE = (() => {
+    const tbl = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+        let c = i;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        tbl[i] = c >>> 0;
+    }
+    return tbl;
+})();
+
+function kmzCrc32(bytes) {
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+        c = KMZ_CRC32_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    }
+    return (c ^ 0xffffffff) >>> 0;
+}
+
+function kmzUtf8Encode(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(String(str || ''));
+    return Uint8Array.from(Buffer.from(String(str || ''), 'utf8'));
+}
+
+function kmzUtf8Decode(bytes) {
+    if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(bytes);
+    return Buffer.from(bytes).toString('utf8');
+}
+
+/**
+ * Đóng gói nội dung KML thành tệp KMZ (PKZIP STORE chuẩn Google Earth, cờ UTF-8 0x0800).
+ * Trả về Uint8Array sẵn sàng tạo Blob('application/vnd.google-earth.kmz').
+ */
+function writeKmz(kmlText, options = {}) {
+    const entryName = String(options.entryName || 'doc.kml');
+    const nameBytes = kmzUtf8Encode(entryName);
+    const dataBytes = kmzUtf8Encode(String(kmlText || ''));
+    const crc = kmzCrc32(dataBytes);
+    const now = new Date();
+    const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+    const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+
+    const localLen = 30 + nameBytes.length + dataBytes.length;
+    const cdLen = 46 + nameBytes.length;
+    const totalLen = localLen + cdLen + 22;
+    const out = new Uint8Array(totalLen);
+    const dv = new DataView(out.buffer);
+
+    // Local File Header
+    let p = 0;
+    dv.setUint32(p, 0x04034b50, true); p += 4;
+    dv.setUint16(p, 20, true); p += 2;          // version needed
+    dv.setUint16(p, 0x0800, true); p += 2;      // UTF-8 filename flag
+    dv.setUint16(p, 0, true); p += 2;           // STORE (0)
+    dv.setUint16(p, dosTime, true); p += 2;
+    dv.setUint16(p, dosDate, true); p += 2;
+    dv.setUint32(p, crc, true); p += 4;
+    dv.setUint32(p, dataBytes.length, true); p += 4;
+    dv.setUint32(p, dataBytes.length, true); p += 4;
+    dv.setUint16(p, nameBytes.length, true); p += 2;
+    dv.setUint16(p, 0, true); p += 2;           // extra length
+    out.set(nameBytes, p); p += nameBytes.length;
+    out.set(dataBytes, p); p += dataBytes.length;
+
+    // Central Directory Header
+    const cdOffset = p;
+    dv.setUint32(p, 0x02014b50, true); p += 4;
+    dv.setUint16(p, 20, true); p += 2;          // version made by
+    dv.setUint16(p, 20, true); p += 2;          // version needed
+    dv.setUint16(p, 0x0800, true); p += 2;      // UTF-8 flag
+    dv.setUint16(p, 0, true); p += 2;           // STORE
+    dv.setUint16(p, dosTime, true); p += 2;
+    dv.setUint16(p, dosDate, true); p += 2;
+    dv.setUint32(p, crc, true); p += 4;
+    dv.setUint32(p, dataBytes.length, true); p += 4;
+    dv.setUint32(p, dataBytes.length, true); p += 4;
+    dv.setUint16(p, nameBytes.length, true); p += 2;
+    dv.setUint16(p, 0, true); p += 2;           // extra
+    dv.setUint16(p, 0, true); p += 2;           // comment
+    dv.setUint16(p, 0, true); p += 2;           // disk start
+    dv.setUint16(p, 0, true); p += 2;           // internal attr
+    dv.setUint32(p, 0, true); p += 4;           // external attr
+    dv.setUint32(p, 0, true); p += 4;           // local header offset
+    out.set(nameBytes, p); p += nameBytes.length;
+
+    // End of Central Directory (EOCD)
+    dv.setUint32(p, 0x06054b50, true); p += 4;
+    dv.setUint16(p, 0, true); p += 2;
+    dv.setUint16(p, 0, true); p += 2;
+    dv.setUint16(p, 1, true); p += 2;
+    dv.setUint16(p, 1, true); p += 2;
+    dv.setUint32(p, cdLen, true); p += 4;
+    dv.setUint32(p, cdOffset, true); p += 4;
+    dv.setUint16(p, 0, true);
+    return out;
+}
+
+async function kmzInflateRaw(compressedBytes) {
+    if (typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(compressedBytes);
+        writer.close();
+        const chunks = [];
+        const reader = ds.readable.getReader();
+        while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value) chunks.push(value);
+        }
+        const total = chunks.reduce((s, c) => s + c.length, 0);
+        const merged = new Uint8Array(total);
+        let off = 0;
+        for (const c of chunks) { merged.set(c, off); off += c.length; }
+        return merged;
+    }
+    if (typeof require === 'function') {
+        const zlib = require('zlib');
+        return new Uint8Array(zlib.inflateRawSync(compressedBytes));
+    }
+    throw new Error('DEFLATE_NOT_SUPPORTED');
+}
+
+/**
+ * Đọc tệp KMZ (ArrayBuffer / Uint8Array): bóc tách Central Directory tìm doc.kml (hoặc *.kml đầu tiên),
+ * giải nén STORE (0) / DEFLATE (8) rồi phân tích hình học bằng parseKml().
+ */
+async function readKmzBuffer(buffer, fileName = 'data.kmz') {
+    const fail = (error) => ({ ok: false, format: 'kmz', error, features: [], counts: emptyCounts(), fileName });
+    try {
+        const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer || 0);
+        if (bytes.length < 22) return fail('KMZ_KHONG_HOP_LE');
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+        // Tìm End of Central Directory (0x06054b50) từ cuối tệp
+        let eocd = -1;
+        const minPos = Math.max(0, bytes.length - 65557);
+        for (let i = bytes.length - 22; i >= minPos; i--) {
+            if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd < 0) return fail('KMZ_KHONG_HOP_LE');
+
+        const cdCount = dv.getUint16(eocd + 10, true);
+        let cdPos = dv.getUint32(eocd + 16, true);
+        const entries = [];
+        for (let i = 0; i < cdCount && cdPos + 46 <= bytes.length; i++) {
+            if (dv.getUint32(cdPos, true) !== 0x02014b50) break;
+            const method = dv.getUint16(cdPos + 10, true);
+            const compSize = dv.getUint32(cdPos + 20, true);
+            const nameLen = dv.getUint16(cdPos + 28, true);
+            const extraLen = dv.getUint16(cdPos + 30, true);
+            const commentLen = dv.getUint16(cdPos + 32, true);
+            const localOff = dv.getUint32(cdPos + 42, true);
+            const name = kmzUtf8Decode(bytes.subarray(cdPos + 46, cdPos + 46 + nameLen));
+            entries.push({ name, method, compSize, localOff });
+            cdPos += 46 + nameLen + extraLen + commentLen;
+        }
+
+        const kmlEntry = entries.find(e => /(^|\/)doc\.kml$/i.test(e.name))
+            || entries.find(e => /\.kml$/i.test(e.name));
+        if (!kmlEntry) return fail('KHONG_TIM_THAY_KML_TRONG_KMZ');
+
+        const lh = kmlEntry.localOff;
+        if (lh + 30 > bytes.length || dv.getUint32(lh, true) !== 0x04034b50) return fail('KMZ_KHONG_HOP_LE');
+        const lNameLen = dv.getUint16(lh + 26, true);
+        const lExtraLen = dv.getUint16(lh + 28, true);
+        const dataStart = lh + 30 + lNameLen + lExtraLen;
+        const rawData = bytes.subarray(dataStart, dataStart + kmlEntry.compSize);
+
+        let kmlBytes;
+        if (kmlEntry.method === 0) kmlBytes = rawData;
+        else if (kmlEntry.method === 8) kmlBytes = await kmzInflateRaw(rawData);
+        else return fail('KMZ_PHUONG_THUC_NEN_CHUA_HO_TRO');
+
+        const kmlText = GisIO.stripBom(kmzUtf8Decode(kmlBytes));
+        if (!kmlText.trim()) return fail('FILE_RONG');
+        const features = GisIO.parseKml(kmlText) || [];
+        const counts = emptyCounts();
+        features.forEach(f => {
+            if (f.kind === 'point') counts.points += ringPointCount(f.rings);
+            else if (f.kind === 'line') { counts.lines++; counts.vertices += ringPointCount(f.rings); }
+            else { counts.polygons++; counts.vertices += ringPointCount(f.rings); }
+        });
+        return {
+            ok: features.length > 0,
+            format: 'kmz',
+            innerKmlName: kmlEntry.name,
+            fileName,
+            error: features.length ? null : 'KHONG_TIM_THAY_HINH_HOC',
+            features,
+            counts
+        };
+    } catch (err) {
+        return fail(String(err && err.message || err));
+    }
+}
+
+GisIO.writeKmz = writeKmz;
+GisIO.readKmzBuffer = readKmzBuffer;
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = GisIO;
 } else if (typeof window !== 'undefined') {

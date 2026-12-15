@@ -72,18 +72,18 @@
         drawerItem_batch: ['Chuyển đổi hàng loạt', 'Batch conversion', 'Dán bảng, CSV / Excel, quét ảnh', 'Paste a table, CSV / Excel, photo OCR', 'table', 'batch csv excel ocr nhap file import'],
         drawerItem_rezone: ['Đổi KTT / múi chiếu', 'Change CM / zone', 'VN-2000 giữa các tỉnh, múi 3° / 6°', 'VN-2000 between provinces, 3° / 6°', 'rotate', 'rezone kinh tuyen truc'],
         drawerItem_transform_map: ['Chấm tọa độ trên bản đồ', 'Pick coordinates on map', 'Chạm bản đồ để lấy tọa độ', 'Tap the map to get coordinates', 'pin', 'cham diem pick'],
-        drawerItem_map: ['Bản đồ dự án', 'Project map', 'Mốc, vệ tinh, đo cự ly & góc', 'Points, satellite, distance & angle', 'map', 'ban do moc ve tinh'],
+        drawerItem_map: ['Bản đồ dự án', 'Project map', 'Địa cầu 3D, ảnh lịch sử, mốc & tìm kiếm', '3D Globe, historical imagery, marks & search', 'map', 'ban do moc ve tinh 3d earth dia cau google earth lich su wayback'],
         drawerItem_stakeout: ['Cắm mốc', 'Stakeout', 'La bàn, radar dẫn hướng, bíp đích', 'Compass, guidance radar, arrival beep', 'target', 'stakeout radar'],
-        drawerItem_camera: ['GPS live shots', 'GPS live shots', 'Chụp ảnh, quay video in tọa độ, GPS, giờ', 'Live field photo/video with GPS, coordinates, time', 'camera', 'gps live shots camera chup anh anh dong dau photo'],
+        drawerItem_camera: ['GPS live shots', 'GPS live shots', 'Chụp ảnh/video in tọa độ, gửi/tải ZIP nhiều ảnh', 'Live field photo/video with GPS, batch share/ZIP', 'camera', 'gps live shots camera chup anh anh dong dau photo zip chon nhieu'],
         drawerItem_gps_toggle: ['GPS & sai số', 'GPS & accuracy', 'Bật / tắt, độ chính xác ±m', 'On / off, accuracy ±m', 'gps', 'gps ve tinh'],
         drawerItem_settings_rtk: ['Máy RTK ngoài', 'External RTK receiver', 'GNSS Bluetooth, độ chính xác cm', 'Bluetooth GNSS, cm accuracy', 'bluetooth', 'rtk gnss rover'],
-        drawerItem_routing: ['Lộ trình & chỉ đường', 'Routes & directions', 'Xe máy, ô tô, Google Maps', 'Motorbike, car, Google Maps', 'route', 'routing toi uu lo trinh'],
-        drawerItem_datamgmt: ['Sổ đo & dự án', 'Field book & projects', 'Bảng mốc, xuất DWG / KML / CSV', 'Point table, DWG / KML / CSV export', 'book', 'so do dwg kml csv xuat export'],
+        drawerItem_routing: ['Lộ trình & chỉ đường', 'Routes & directions', 'Tối ưu chặng, kéo thả thứ tự, dẫn đường', 'Route optimization, drag reorder, turn-by-turn', 'route', 'routing toi uu lo trinh chi duong'],
+        drawerItem_datamgmt: ['Sổ đo & dự án', 'Field book & projects', 'Bảng mốc, xuất DXF / DGN / KML / KMZ / PDF / Excel', 'Point table, DXF / DGN / KML / KMZ / PDF / Excel export', 'book', 'so do dwg dxf dgn kml kmz google earth csv pdf excel xuat export'],
         drawerItem_settings_storage: ['Google Sheets / Cloud', 'Google Sheets / Cloud', 'Đồng bộ lên Google Drive', 'Sync to Google Drive', 'cloud', 'dong bo drive sync'],
         drawerItem_geodesy: ['Bài toán trắc địa', 'Survey calculations', 'Cự ly, phương vị, diện tích', 'Distance, bearing, area', 'angle', 'geodesy cu ly phuong vi dien tich'],
         drawerItem_settings_resection: ['Giao hội', 'Resection', 'Bù tọa độ trạm khi mất GPS', 'Station coordinates without GPS', 'triangle', 'resection giao hoi'],
-        drawerItem_profile_volume: ['Trắc dọc & đào đắp', 'Profile & earthwork', 'Mặt cắt, khối lượng m³', 'Cross-sections, volumes in m³', 'chart', 'profile volume dao dap'],
-        drawerItem_cad_tool: ['MiniCAD', 'MiniCAD', 'Vẽ mặt bằng, bảng kê, xuất DWG', 'Site plans, area tables, DWG export', 'pen', 'cad ve mat bang dwg'],
+        drawerItem_profile_volume: ['Trắc dọc & đào đắp', 'Profile & earthwork', 'Mặt cắt, khối lượng m³', 'Cross-sections, volumes in m³', 'chart', 'profile volume dao dap trac doc ho mong'],
+        drawerItem_cad_tool: ['MiniCAD', 'MiniCAD', 'Vẽ mặt bằng, bảng kê, trình bày bản đồ GIS & xuất DXF/KMZ/PDF', 'Site plans, area tables, GIS Map Layout & DXF/KMZ/PDF export', 'pen', 'cad ve mat bang dwg dxf dgn kml kmz pdf png layout trinh bay ban do gis in an'],
         drawerItem_settings_ktt: ['Kinh tuyến trục', 'Central meridian', '34 tỉnh mới, 63 tỉnh cũ, múi 3° / 6°', '34 new / 63 old provinces, 3° / 6°', 'globe', 'ktt tinh'],
         drawerItem_datetime: ['Ngày giờ', 'Date & time', 'Đồng bộ tự động hoặc chỉnh tay', 'Automatic or manual', 'clock', 'ngay gio datetime'],
         drawerItem_user_guide: ['Cẩm nang', 'User guide', 'Hướng dẫn 14 chức năng thực địa', 'Guide to 14 field features', 'guide', 'huong dan guide'],
@@ -212,9 +212,14 @@
         const empty = shown.length ? '' : `<p class="fi-empty">${en ? 'No matching feature.' : 'Không có chức năng nào khớp.'}</p>`;
         const legend = model.some(g => g.items.some(it => it.pinned))
             ? `<p class="fi-legend"><span class="fi-star">${svg(ICON.star, 14)}</span>${en ? 'On Home — change with Customize' : 'Đang hiện trên Trang chủ — đổi bằng nút Tùy chỉnh'}</p>` : '';
-        host.innerHTML = `<div class="fi-chips" role="group" aria-label="${en ? 'Filter by group' : 'Lọc theo nhóm'}">${chips}</div><div class="fi-list">${home}${groups}${empty}${legend}</div>`;
+        const quickFooter = sc.home
+            ? `<div class="fi-drawer-quickbar" role="group" aria-label="${en ? 'Quick system actions' : 'Thao tác hệ thống nhanh'}">` +
+              `<button type="button" class="fi-quick-btn" data-fi-action="settings">⚙️ <span>${en ? 'Settings' : 'Cài đặt hệ thống'}</span></button>` +
+              `<button type="button" class="fi-quick-btn" data-fi-action="theme">🌓 <span>${en ? 'Theme' : 'Sáng / Tối'}</span></button>` +
+              `</div>` : '';
+        host.innerHTML = `<div class="fi-chips" role="group" aria-label="${en ? 'Filter by group' : 'Lọc theo nhóm'}">${chips}</div><div class="fi-list">${home}${groups}${empty}${legend}</div>${quickFooter}`;
         if (sc.count && byId(sc.count)) byId(sc.count).textContent = String(total);
-        if (search) search.placeholder = en ? 'Find: stakeout, DWG, KML, GPS…' : 'Tìm: cắm mốc, DWG, KML, GPS…';
+        if (search) search.placeholder = en ? 'Find: stakeout, DXF, layout, GPS…' : 'Tìm: cắm mốc, DXF, trình bày, GPS…';
     }
     const renderAll = () => { render('hub'); render('drawer'); };
 
@@ -223,6 +228,17 @@
         const host = byId(sc.list);
         if (!host) return;
         host.addEventListener('click', e => {
+            const act = e.target.closest('[data-fi-action]');
+            if (act) {
+                const kind = act.dataset.fiAction;
+                if (kind === 'settings' && typeof appModal !== 'undefined' && appModal.openUnifiedSettings) {
+                    if (scopeName === 'drawer' && typeof appNav !== 'undefined' && appNav.closeTreeMenu) appNav.closeTreeMenu();
+                    appModal.openUnifiedSettings();
+                } else if (kind === 'theme' && typeof appTheme !== 'undefined' && appTheme.toggleTheme) {
+                    appTheme.toggleTheme();
+                }
+                return;
+            }
             const chip = e.target.closest('[data-fi-chip]');
             if (chip) { sc.group = chip.dataset.fiChip; render(scopeName); return; }
             const rowEl = e.target.closest('[data-fi-target]');

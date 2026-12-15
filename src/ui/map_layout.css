@@ -1,0 +1,912 @@
+/* ============================================================================
+ * MINICAD — MAP LAYOUT & EXPORT SETTINGS (TRÌNH BÀY BẢN ĐỒ CHUẨN GIS)
+ * Hỗ trợ đầy đủ: Dark Theme, Light Theme, Field Mode & Mobile (0px tràn ngang)
+ * ============================================================================ */
+
+:root {
+  --ml-bg: rgba(24, 22, 20, 0.96);
+  --ml-card: rgba(38, 35, 32, 0.88);
+  --ml-input: #171513;
+  --ml-border: rgba(147, 204, 156, 0.28);
+  --ml-text: #faf9f6;
+  --ml-muted: #a8a29e;
+  --ml-accent: #93cc9c;
+  --ml-accent-strong: #3f8a5a;
+}
+
+/* ---------- 1. LIVE CARTOGRAPHIC OVERLAY (POINTER-EVENTS: NONE) ---------- */
+.cad-ml-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1050;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cad-ml-paper {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1.5px solid #0f172a;
+  background: transparent;
+}
+
+.cad-ml-paper.with-mask {
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.44), 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+
+.cad-ml-paper.border-none {
+  border-color: rgba(15, 23, 42, 0.25);
+  border-style: dashed;
+}
+
+/* Cổ giấy trắng 4 cạnh chứa nhãn tọa độ X, Y chuẩn bản đồ in */
+.cad-ml-collar-top,
+.cad-ml-collar-bottom,
+.cad-ml-collar-left,
+.cad-ml-collar-right {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.94);
+  pointer-events: none;
+}
+.cad-ml-collar-top { left: 0; right: 0; }
+.cad-ml-collar-bottom { left: 0; right: 0; bottom: 0; }
+.cad-ml-collar-left { left: 0; bottom: 0; }
+.cad-ml-collar-right { right: 0; bottom: 0; }
+
+.cad-ml-grid-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.cad-ml-inner {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  overflow: hidden;
+}
+
+/* Khung tên & Tiêu đề (dạng Banner phía trên hoặc Hộp nổi góc) */
+.cad-ml-title-banner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  color: #0f172a;
+  border-bottom: 1.5px solid #0f172a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 4px 14px;
+  box-sizing: border-box;
+  z-index: 4;
+}
+
+.cad-ml-title-float {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border: 1.5px solid #0f172a;
+  padding: 6px 11px;
+  max-width: 52%;
+  text-align: center;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+}
+
+.cad-ml-title-float.pos-top-left { top: 8px; left: 8px; text-align: left; }
+.cad-ml-title-float.pos-top-right { top: 8px; right: 8px; text-align: right; }
+.cad-ml-title-float.pos-top-center { top: 8px; left: 50%; transform: translateX(-50%); }
+
+.cad-ml-tb-main {
+  font-weight: 800;
+  color: #0f172a;
+  text-transform: uppercase;
+  line-height: 1.18;
+  letter-spacing: 0.25px;
+}
+
+.cad-ml-tb-sub {
+  font-size: 11px;
+  font-style: italic;
+  color: #334155;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+.cad-ml-tb-meta {
+  font-size: 9.5px;
+  color: #475569;
+  line-height: 1.25;
+  margin-top: 2px;
+}
+
+/* Mũi tên hướng Bắc */
+.cad-ml-north-box {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(15, 23, 42, 0.25);
+  border-radius: 999px;
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+}
+.cad-ml-north-box.pos-top-right { top: 10px; right: 10px; }
+.cad-ml-north-box.pos-top-left { top: 10px; left: 10px; }
+.cad-ml-north-box.pos-bottom-left { bottom: 10px; left: 10px; }
+.cad-ml-north-box.pos-bottom-right { bottom: 10px; right: 10px; }
+
+/* Ẩn tạm các cửa sổ vẽ phụ (CLI, HUD, FAB) khi đang căn khung Trình bày bản đồ để nhìn trọn khổ giấy */
+#map-view-container.cad-layout-active #cadFloatingCmdBar,
+#map-view-container.cad-layout-active #cadStatusHud,
+#map-view-container.cad-layout-active #mapRightControls,
+#map-view-container.cad-layout-active #cadThumbActionBar {
+  display: none !important;
+}
+
+/* Thước tỷ lệ đen-trắng */
+.cad-ml-scale-box {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.94);
+  color: #0f172a;
+  border: 1px solid #0f172a;
+  padding: 5px 18px 6px 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+}
+.cad-ml-scale-box.pos-bottom-left { bottom: 10px; left: 10px; }
+.cad-ml-scale-box.pos-bottom-right { bottom: 10px; right: 10px; }
+.cad-ml-scale-box.pos-bottom-center { bottom: 10px; left: 50%; transform: translateX(-50%); }
+
+.cad-ml-sb-ratio {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+
+.cad-ml-sb-ticks {
+  position: relative;
+  height: 13px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cad-ml-sb-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.cad-ml-sb-bar {
+  display: flex;
+  height: 7px;
+  border: 1px solid #0f172a;
+  box-sizing: border-box;
+}
+
+.cad-ml-sb-seg {
+  display: block;
+  height: 100%;
+  box-sizing: border-box;
+  border-right: 1px solid #0f172a;
+}
+.cad-ml-sb-seg:last-child { border-right: none; }
+.cad-ml-sb-seg.dark { background: #0f172a; }
+.cad-ml-sb-seg.light { background: #ffffff; }
+
+/* Bảng chú thích động & Bảng tọa độ trên giấy */
+.cad-ml-legend-box {
+  position: absolute;
+  background: rgba(255, 255, 255, 0.95);
+  color: #0f172a;
+  border: 1.4px solid #0f172a;
+  min-width: 156px;
+  max-width: 38%;
+  max-height: 70%;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.24);
+}
+.cad-ml-legend-box.pos-bottom-right { bottom: 10px; right: 10px; }
+.cad-ml-legend-box.pos-bottom-left { bottom: 10px; left: 10px; }
+.cad-ml-legend-box.pos-top-right { top: 10px; right: 10px; }
+.cad-ml-legend-box.pos-top-left { top: 10px; left: 10px; }
+
+.cad-ml-legend-title {
+  background: #f1f5f9;
+  color: #0f172a;
+  border-bottom: 1px solid #0f172a;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  letter-spacing: 0.4px;
+}
+
+.cad-ml-legend-list {
+  padding: 5px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cad-ml-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  line-height: 1.25;
+  color: #0f172a;
+}
+
+.cad-ml-legend-sym {
+  width: 24px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cad-ml-legend-txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cad-ml-coord-box {
+  border-top: 1px solid #334155;
+  padding: 4px 6px 5px;
+  background: #ffffff;
+}
+
+.cad-ml-coord-title {
+  font-size: 9px;
+  font-weight: 800;
+  text-align: center;
+  text-transform: uppercase;
+  color: #0f172a;
+  margin-bottom: 3px;
+}
+
+.cad-ml-coord-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5px;
+  color: #0f172a;
+}
+
+.cad-ml-coord-tbl th,
+.cad-ml-coord-tbl td {
+  border: 0.7px solid #94a3b8;
+  padding: 1.5px 3px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cad-ml-coord-tbl th {
+  background: #f1f5f9;
+  font-weight: 800;
+  text-align: center;
+}
+
+.cad-ml-coord-tbl td:first-child {
+  text-align: left;
+  font-weight: 700;
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cad-ml-coord-more {
+  font-size: 8.5px;
+  font-style: italic;
+  text-align: center;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.cad-ml-step-badge {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.8);
+  color: #fef08a;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: Arial, sans-serif;
+}
+
+/* ---------- 2. BẢNG ĐIỀU KHIỂN SIDEBAR (DESKTOP) / SHEET (MOBILE) ---------- */
+.cad-ml-sidebar {
+  position: absolute;
+  top: calc(var(--sat-safe-top, 0px) + 52px);
+  right: calc(var(--sat-safe-right, 0px) + 10px);
+  bottom: calc(var(--sat-safe-bottom, 0px) + 42px);
+  width: 368px;
+  max-width: calc(100vw - 20px);
+  background: var(--ml-bg);
+  color: var(--ml-text);
+  border: 1.5px solid var(--ml-border);
+  border-radius: 14px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  z-index: 2550;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-sizing: border-box;
+}
+
+.cad-ml-drag-handle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 0 4px;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+.cad-ml-drag-pill {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(147, 204, 156, 0.55);
+}
+
+.cad-ml-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ml-border);
+  flex-shrink: 0;
+}
+
+.cad-ml-header-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cad-ml-icon { font-size: 20px; flex-shrink: 0; }
+.cad-ml-title { font-size: 13px; font-weight: 800; color: var(--ml-accent); letter-spacing: 0.3px; }
+.cad-ml-sub { font-size: 11px; color: var(--ml-muted); font-weight: 600; }
+
+.cad-ml-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.cad-ml-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--ml-border);
+  background: var(--ml-card);
+  color: var(--ml-text);
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.cad-ml-icon-btn.cad-ml-close {
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+.cad-ml-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 3px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ml-border);
+  flex-shrink: 0;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.cad-ml-tab {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ml-muted);
+  border-radius: 7px;
+  padding: 5px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  line-height: 1.15;
+}
+.cad-ml-tab.active {
+  background: rgba(63, 138, 90, 0.25);
+  border-color: var(--ml-accent);
+  color: var(--ml-accent);
+}
+
+.cad-ml-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cad-ml-section {
+  background: var(--ml-card);
+  border: 1px solid var(--ml-border);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cad-ml-section.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.cad-ml-sec-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ml-accent);
+  letter-spacing: 0.35px;
+}
+
+.cad-ml-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ml-text);
+  cursor: pointer;
+}
+.cad-ml-toggle-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ml-accent-strong);
+  cursor: pointer;
+}
+
+.cad-ml-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.cad-ml-field > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ml-muted);
+}
+
+.cad-ml-input,
+.cad-ml-select {
+  width: 100%;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--ml-border);
+  background: var(--ml-input);
+  color: var(--ml-text);
+  font-size: 12px;
+  font-weight: 600;
+  box-sizing: border-box;
+  outline: none;
+}
+.cad-ml-input:focus,
+.cad-ml-select:focus {
+  border-color: var(--ml-accent);
+}
+
+.cad-ml-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.cad-ml-check-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.cad-ml-edge-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cad-ml-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: var(--ml-text);
+  cursor: pointer;
+}
+.cad-ml-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ml-accent-strong);
+  flex-shrink: 0;
+}
+
+.cad-ml-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cad-ml-preset-card {
+  width: 100%;
+  text-align: left;
+  background: var(--ml-input);
+  border: 1.2px solid var(--ml-border);
+  border-radius: 9px;
+  padding: 8px 10px;
+  color: var(--ml-text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cad-ml-preset-card.active {
+  border-color: var(--ml-accent);
+  background: rgba(63, 138, 90, 0.22);
+}
+
+.cad-ml-preset-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.cad-ml-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(147, 204, 156, 0.18);
+  color: var(--ml-accent);
+  white-space: nowrap;
+}
+.cad-ml-preset-desc {
+  font-size: 11px;
+  color: var(--ml-muted);
+  line-height: 1.35;
+}
+
+.cad-ml-step-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cad-ml-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cad-ml-chip {
+  height: 25px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ml-border);
+  background: var(--ml-input);
+  color: var(--ml-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cad-ml-chip.active {
+  background: var(--ml-accent-strong);
+  border-color: var(--ml-accent);
+  color: #ffffff;
+}
+
+.cad-ml-color {
+  width: 100%;
+  height: 34px;
+  padding: 2px;
+  border-radius: 7px;
+  border: 1px solid var(--ml-border);
+  background: var(--ml-input);
+  cursor: pointer;
+}
+
+.cad-ml-legend-toolbar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cad-ml-mini-btn {
+  flex: 1;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid var(--ml-border);
+  background: rgba(63, 138, 90, 0.2);
+  color: var(--ml-accent);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cad-ml-legend-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.cad-ml-legend-row {
+  display: grid;
+  grid-template-columns: 18px 28px 92px 1fr 24px;
+  align-items: center;
+  gap: 5px;
+  background: var(--ml-input);
+  border: 1px solid var(--ml-border);
+  border-radius: 7px;
+  padding: 5px 6px;
+}
+
+.cad-ml-color-sm {
+  width: 26px;
+  height: 26px;
+  padding: 1px;
+  border-radius: 5px;
+  border: 1px solid var(--ml-border);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cad-ml-sym-select {
+  height: 28px;
+  font-size: 11px;
+  padding: 0 3px;
+  border-radius: 5px;
+  border: 1px solid var(--ml-border);
+  background: var(--ml-card);
+  color: var(--ml-text);
+  min-width: 0;
+}
+
+.cad-ml-legend-label-in {
+  height: 28px;
+  font-size: 11.5px;
+  padding: 0 6px;
+}
+
+.cad-ml-del-btn {
+  width: 24px;
+  height: 26px;
+  border-radius: 5px;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.cad-ml-north-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.cad-ml-north-card {
+  background: var(--ml-input);
+  border: 1.2px solid var(--ml-border);
+  border-radius: 9px;
+  padding: 7px 6px;
+  color: var(--ml-text);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.cad-ml-north-card.active {
+  border-color: var(--ml-accent);
+  background: rgba(63, 138, 90, 0.22);
+}
+
+.cad-ml-north-preview {
+  background: #ffffff;
+  border-radius: 8px;
+  width: 54px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cad-ml-hint {
+  font-size: 11px;
+  color: var(--ml-muted);
+  line-height: 1.4;
+  background: rgba(147, 204, 156, 0.08);
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+
+.cad-ml-footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  padding: 9px 10px;
+  border-top: 1px solid var(--ml-border);
+  background: rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+
+.cad-ml-btn {
+  height: 38px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 1px solid transparent;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.cad-ml-btn-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  border-color: #60a5fa;
+}
+.cad-ml-btn-pdf {
+  background: linear-gradient(135deg, #3f8a5a 0%, #2f6e47 100%);
+  color: #ffffff;
+  border-color: #93cc9c;
+}
+.cad-ml-btn-ghost {
+  background: var(--ml-card);
+  color: var(--ml-text);
+  border-color: var(--ml-border);
+}
+
+/* ---------- 3. LIGHT THEME OVERRIDES ---------- */
+[data-theme="light"] .cad-ml-sidebar {
+  --ml-bg: rgba(255, 255, 255, 0.97);
+  --ml-card: #f8fafc;
+  --ml-input: #ffffff;
+  --ml-border: #cbd5e1;
+  --ml-text: #0f172a;
+  --ml-muted: #475569;
+  --ml-accent: #166534;
+  --ml-accent-strong: #15803d;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+}
+[data-theme="light"] .cad-ml-tabs {
+  background: #f1f5f9;
+}
+[data-theme="light"] .cad-ml-tab.active {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #14532d;
+}
+[data-theme="light"] .cad-ml-preset-card.active,
+[data-theme="light"] .cad-ml-north-card.active {
+  background: #dcfce7;
+  border-color: #16a34a;
+}
+[data-theme="light"] .cad-ml-badge {
+  background: #dcfce7;
+  color: #166534;
+}
+[data-theme="light"] .cad-ml-mini-btn {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+[data-theme="light"] .cad-ml-footer {
+  background: #f1f5f9;
+}
+
+/* ---------- 4. FIELD MODE (HIGH-CONTRAST OUTDOOR — KỂ CẢ LIGHT + FIELD) ---------- */
+body.field-mode .cad-ml-sidebar,
+body[data-theme="light"].field-mode .cad-ml-sidebar {
+  --ml-bg: #000000;
+  --ml-card: #0c0c0c;
+  --ml-input: #000000;
+  --ml-border: #facc15;
+  --ml-text: #ffffff;
+  --ml-muted: #fde047;
+  --ml-accent: #facc15;
+  --ml-accent-strong: #eab308;
+  box-shadow: 0 0 0 2px #facc15;
+}
+body.field-mode .cad-ml-tabs,
+body[data-theme="light"].field-mode .cad-ml-tabs,
+body.field-mode .cad-ml-footer,
+body[data-theme="light"].field-mode .cad-ml-footer {
+  background: #000000;
+}
+body.field-mode .cad-ml-tab.active,
+body[data-theme="light"].field-mode .cad-ml-tab.active,
+body.field-mode .cad-ml-preset-card.active,
+body[data-theme="light"].field-mode .cad-ml-preset-card.active {
+  background: #272300;
+  border-color: #facc15;
+  color: #facc15;
+}
+body.field-mode .cad-ml-sidebar .cad-ml-input,
+body.field-mode .cad-ml-sidebar .cad-ml-select,
+body.field-mode .cad-ml-sidebar .cad-ml-sym-select,
+body[data-theme="light"].field-mode .cad-ml-sidebar .cad-ml-input,
+body[data-theme="light"].field-mode .cad-ml-sidebar .cad-ml-select,
+body[data-theme="light"].field-mode .cad-ml-sidebar .cad-ml-sym-select {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 1.5px solid #facc15 !important;
+}
+
+/* ---------- 5. RESPONSIVE MOBILE (DRAGGABLE BOTTOM SHEET, 0PX TRÀN NGANG) ---------- */
+@media (max-width: 768px) {
+  #map-view-container.cad-layout-active #mapCadToolbar {
+    display: none !important;
+  }
+  .cad-ml-sidebar {
+    top: auto;
+    left: calc(var(--sat-safe-left, 0px) + 6px);
+    right: calc(var(--sat-safe-right, 0px) + 6px);
+    bottom: calc(var(--sat-safe-bottom, 0px) + 64px);
+    width: auto;
+    max-width: none;
+    height: min(calc(var(--ui-avail-h, 100dvh) * 0.52), 420px);
+    border-radius: 16px 16px 12px 12px;
+  }
+  .cad-ml-sidebar.is-peek .cad-ml-tabs,
+  .cad-ml-sidebar.is-peek .cad-ml-body {
+    display: none;
+  }
+  .cad-ml-drag-handle {
+    display: flex;
+  }
+  .cad-ml-input,
+  .cad-ml-select {
+    font-size: 14px;
+    height: 36px;
+  }
+  .cad-ml-legend-row {
+    grid-template-columns: 18px 26px 82px 1fr 24px;
+  }
+  .cad-ml-title-float {
+    max-width: 72%;
+    padding: 4px 7px;
+  }
+  .cad-ml-legend-box {
+    max-width: 56%;
+  }
+}

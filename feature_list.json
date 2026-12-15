@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.8.64",
-  "active_feature": "F-019",
+  "version": "2.8.67",
+  "active_feature": "F-022",
   "features": [
     {
       "id": "F-001",
@@ -178,6 +178,30 @@
       "category": "GIS & Bản đồ",
       "status": "done",
       "phase": "PHASE_4"
+    },
+    {
+      "id": "F-020",
+      "name": "MiniCAD Map Layout & Export Settings (GIS Layout Studio) + Tối ưu QC 20 Chuyên gia",
+      "description": "Bảng điều khiển trình bày bản đồ chuẩn GIS (Khung tên, Lưới tọa độ VN-2000/WGS-84 nhãn 4 cạnh, Bảng chú thích động & tọa độ, Thước tỷ lệ, Mũi tên Bắc, 3 Layout Presets, Xuất PNG 300 DPI / PDF A4-A3 chống vỡ khung/CORS) kèm tái cấu trúc cụm nút & sửa đồng bộ trạng thái P0 theo hội đồng 20 chuyên gia QC.",
+      "category": "MiniCAD & Xuất Bản Vẽ",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-021",
+      "name": "VN2000 Earth Studio — Nâng cấp chuẩn Google Earth Pro (3D Globe, DEM, Wayback, Omnibox, KMZ, Glass UI)",
+      "description": "Địa cầu 3D MapLibre GL v5 + địa hình nổi AWS Terrarium DEM + Hillshade + Sky Atmosphere + Bay xoay 360° (Orbit Tour), Ảnh vệ tinh lịch sử Esri Wayback 2014–2026 (2D & 3D), Thanh tìm kiếm toàn năng Omnibox (VN-2000/WGS-84/DMS/mốc/địa danh), Thanh thông số Telemetry trực tiếp (VN2K/WGS84/DEM/Eye Alt), đọc/xuất KMZ thuần JS và hệ giao diện Glassmorphic toàn ứng dụng.",
+      "category": "GIS & Địa cầu 3D",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-022",
+      "name": "Tổng duyệt Toàn diện App v2.8.67 (A11y 100%, English i18n, CSS Safe-Area, AI Assistant 3D/Wayback/Layout)",
+      "description": "Bổ sung aria-label 100% cho 28 điều khiển biểu mẫu, thay raw 52vh bằng --ui-avail-h & nâng font sidebar >=11px, nâng cấp Trợ lý AI hỗ trợ điều khiển Địa cầu 3D / Bay xoay 360° / Ảnh vệ tinh lịch sử Wayback / Trình bày bản đồ GIS và bổ sung đầy đủ bản dịch tiếng Anh cho toàn bộ phân hệ mới.",
+      "category": "Kiểm định & Trải nghiệm",
+      "status": "done",
+      "phase": "PHASE_5"
     }
   ]
 }
