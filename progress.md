@@ -3,11 +3,25 @@
 ## Thông tin dự án
 - **Dự án**: VN2000-PWA (WGS84 - VN2000 Pro Geodetic Survey App)
 - **Kiến trúc Harness**: Harness-Kit + Antigravity-Harness (L3 Architecture Factory)
-- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 530/530 bài test đạt 100%.
+- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 781/781 bài test đạt 100%.
 
 ---
 
 ## Nhật ký tiến độ gần nhất
+
+### [2026-12-15] WP-NOTES-AI-EXTRACT-WAYBACK: Trường Ghi Chú Điểm/Khối, AI Bóc Tách Tọa Độ & Tùy Chỉnh Bước Thời Gian + Cảnh Báo Thiếu Ảnh Esri Wayback (v2.8.70 — F-024)
+- **Yêu cầu từ người dùng**:
+  1. Bổ sung trường thông tin **"Ghi chú"** cho điểm/đỉnh/khối trên **MiniCAD** và **Chuyển đổi tọa độ**, đồng thời bổ sung **AI tự bóc tách dữ liệu** trong chức năng nhập dữ liệu chuyển tọa độ.
+  2. Trong **"Ảnh vệ tinh lịch sử Esri Wayback (2014–2026)"**: cảnh báo rõ ràng nếu giai đoạn nào chưa có hình ảnh để tránh nhầm lẫn mốc thời gian, và cho phép tùy chỉnh bước thời gian hiển thị (`1 tháng / 3 tháng / 6 tháng / 1 năm / 2 năm / 3 năm / tất cả mốc`).
+- **Đã triển khai**:
+  - **AI Tự Bóc Tách Tọa Độ (`src/ai/vn2000_mini_ai.js`)**: Xây dựng `Vn2000MiniAI.extractCoordinates(rawText, ctx)` chạy ngoại tuyến `< 5 ms`, bóc tách văn bản tự do Zalo/PDF/Word/Excel/DMS (`10°46'36.8"N`), dấu ngăn nghìn/thập phân VN (`1.191.942,305`), tự đảo trục ngược (`Y↔X`, `Lng↔Lat`), cao độ `H/Z`, gợi ý KTT/Múi và tự tách **Tên mốc** + **Ghi chú**.
+  - **Chuyển đổi tọa độ (`index.html`, `app.js`)**: Thêm nút **`🧠 AI Bóc tách`** ở cả Đơn điểm (`#boxSingleAiExtract`) và Đa điểm (`#btnMultiAiExtractToolbar`, `#btnMultiAiExtract`), nâng cấp `parseAndFillString()` / `parsePasteMultiText()` tự dự phòng bằng AI; bổ sung cột **Ghi chú** chỉnh sửa trực tiếp trong `#tblMultiInputPoints`, `#tblMultiTransResult`, `#modalMultiSavePoints`, `#sheetPanelMulti`, dòng `#resPtNoteRow` ở Đơn điểm và đồng bộ qua Sổ đo, Sao chép, CSV/Excel/GIS.
+  - **MiniCAD (`index.html`, `app.js`)**: Thêm ô **`#cadActiveShapeNote`** trên thanh công cụ vẽ, lưu/khôi phục `shape.note` trong `saveAndStartNewShape()`/`continueShape()`, bổ sung `updateShapeNote()` & `updateVertexNote()`, chỉnh sửa trực tiếp **Ghi chú khối & đỉnh** trong `#modalCadAreaTable` (Tab Ranh & Tab Đỉnh), `#cadBlocksStatsPanel`, popup sửa nhanh trên bản đồ (`#txtCadQuickNoteInput`) và giữ nguyên ghi chú khi xuất KML/KMZ/GeoJSON (`appGis.featuresFromShapes`).
+  - **Ảnh vệ tinh lịch sử Esri Wayback (`src/core/earth_3d.js`, `index.html`, `src/ui/earth_glass.css`)**: Giữ trọn vẹn toàn bộ đợt phát hành thực tế từ Esri (`_allWaybackReleases`), bổ sung bộ chọn **`#selEarthTimelineStep`** (`1m / 3m / 6m / 1y / 2y / 3y / all` lưu `localStorage`), hàm `buildWaybackTimelineSlots()` & `evaluateWaybackTilemapResponse()`, kiểm tra sẵn có theo vị trí/zoom qua `tilemap` + bắt `tileerror`, hiển thị thanh cảnh báo **`#earthTimelineStatus`** (`is-ok` / `is-warn` / `is-empty`) nêu rõ giai đoạn chưa có ảnh mới hoặc đang tái sử dụng ảnh mốc cũ kèm nút **`⏭ Mốc có ảnh gần nhất`**.
+  - **Đồng bộ `v2.8.70`**: `sw.js`, `index.html`, `package.json`, `feature_list.json` (`F-024`), `tests/note_field_and_ai_coord_extract.test.js`.
+- **Kiểm thử**: **781/781 tests PASS (10 suites, 0 fail)** + Playwright E2E thật xác thực đầy đủ Đơn điểm/Đa điểm AI Extract, Ghi chú MiniCAD, Esri Wayback bước thời gian & cảnh báo thiếu ảnh, Dark/Light/Field/Mobile `390×844` (`0px` tràn ngang, `0` lỗi JS).
+
+---
 
 ### [2026-11-20] WP-MAP-LAYERS-AUDIT-CLEANUP: Loại Bỏ Lớp Rỗng OpenSeaMap & Tối Ưu Hóa Toàn Diện Các Lớp Bản Đồ Trắc Địa (F-027)
 - **Yêu cầu từ người dùng**:

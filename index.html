@@ -42,15 +42,15 @@
   <link rel="preconnect" href="https://mt1.google.com" crossorigin>
 
   <!-- APPLICATION MASTER STYLESHEET (LOVABLE PRO 2026 & GOOGLE EARTH GLASS) -->
-  <link rel="stylesheet" href="style.css?v=2.8.69">
-  <link rel="stylesheet" href="field-workspace.css?v=2.8.69">
-  <link rel="stylesheet" href="ui-polish.css?v=2.8.69">
-  <link rel="stylesheet" href="ui-unified.css?v=2.8.69">
-  <link rel="stylesheet" href="ui-sylva.css?v=2.8.69">
-  <link rel="stylesheet" href="ui-assistant.css?v=2.8.69">
-  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.69">
-  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.69">
-  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.69">
+  <link rel="stylesheet" href="style.css?v=2.8.70">
+  <link rel="stylesheet" href="field-workspace.css?v=2.8.70">
+  <link rel="stylesheet" href="ui-polish.css?v=2.8.70">
+  <link rel="stylesheet" href="ui-unified.css?v=2.8.70">
+  <link rel="stylesheet" href="ui-sylva.css?v=2.8.70">
+  <link rel="stylesheet" href="ui-assistant.css?v=2.8.70">
+  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.70">
+  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.70">
+  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.70">
 </head>
 
 <body>
@@ -1081,9 +1081,28 @@
                   <button class="btn-sm btn-green" onclick="appTransform.getLiveGps()">📍 GPS</button>
                   <button class="btn-sm btn-blue" onclick="appTransform.openPickOnMap()"
                     title="Chấm chọn tọa độ trên bản đồ (Đơn điểm / Đa điểm)">🎯 Chấm điểm bản đồ</button>
+                  <button class="btn-sm" style="background: rgba(139, 92, 246, 0.22); border: 1px solid #a78bfa; color: #ddd6fe; font-weight: 700;"
+                    id="btnSingleAiExtractToggle" onclick="appTransform.toggleSingleAiExtract()"
+                    title="Dán tin nhắn Zalo, trích lục sổ đỏ, văn bản lộn xộn để AI tự bóc tách tọa độ, tên mốc và ghi chú">🧠 AI Bóc tách</button>
                   <button class="btn-sm" onclick="appTransform.pasteCoords()">📋 Dán</button>
                   <button class="btn-sm" onclick="appTransform.copyWgs()">📋 Chép</button>
                   <button class="btn-sm btn-red" style="flex: 0 0 42px; padding: 0;" onclick="appTransform.clearWgs()" title="Xóa tọa độ WGS-84" aria-label="Xóa tọa độ WGS-84">🗑️</button>
+                </div>
+                <!-- Khung AI Bóc Tách Thông Minh Đơn Điểm -->
+                <div id="boxSingleAiExtract"
+                  style="display: none; background: rgba(30, 27, 46, 0.85); border: 1px dashed #a78bfa; border-radius: 8px; padding: 10px; margin-top: 8px;">
+                  <label class="form-label" for="txtSingleAiExtract" style="color: #ddd6fe; font-weight: 700;">🧠 Dán văn bản tự do (Zalo, trích lục, DMS, X/Y kèm mô tả — AI tự bóc tách):</label>
+                  <textarea id="txtSingleAiExtract" class="app-input" rows="3"
+                    style="height: auto; font-family: ui-monospace, monospace; font-size: 11.5px;"
+                    placeholder="VD: M1: X=1.191.942,305 Y=603.797,312 - Cọc bê tông góc hàng rào phía Bắc&#10;hoặc: Điểm A (10°46'36.8&quot;N, 106°42'03.2&quot;E) gần trụ điện 22kV"
+                    aria-label="Dán văn bản tự do để AI bóc tách tọa độ đơn điểm"></textarea>
+                  <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
+                    <button type="button" id="btnSingleAiExtractRun" class="btn-sm"
+                      style="background: linear-gradient(135deg, #7c3aed, #6d28d9); border: 1px solid #a78bfa; color: #fff; font-weight: 700;"
+                      onclick="appTransform.runSingleAiExtract()">🧠 AI Bóc tách &amp; Chuyển đổi</button>
+                    <button type="button" class="btn-sm" onclick="appTransform.toggleSingleAiExtract(false)">Đóng</button>
+                  </div>
+                  <div id="singleAiExtractStatus" style="display: none; margin-top: 6px; font-size: 11px; color: #c4b5fd; line-height: 1.4;"></div>
                 </div>
               </div>
 
@@ -1130,6 +1149,10 @@
                   <div class="result-row">
                     <span class="res-lbl">Tên điểm:</span>
                     <b id="resPtName" class="res-val res-val-selectable" style="color: #fbbf24;">Điểm Chuyển Đổi</b>
+                  </div>
+                  <div class="result-row" id="resPtNoteRow" style="display: none;">
+                    <span class="res-lbl">Ghi chú:</span>
+                    <span id="resPtNote" class="res-val res-val-selectable" style="color: #cbd5e1;">--</span>
                   </div>
                   <div class="result-row">
                     <span class="res-lbl">VN-2000 (X - Y):</span>
@@ -1296,6 +1319,12 @@
                       title="Dán nhanh tọa độ từ Excel, Zalo hoặc Clipboard">
                       📋 Dán text nhanh
                     </button>
+                    <button type="button" id="btnMultiAiExtractToolbar" class="btn-sm"
+                      style="background: rgba(139, 92, 246, 0.24); border: 1px solid #a78bfa; color: #ddd6fe; font-weight: 700;"
+                      onclick="appTransform.openMultiAiExtract()"
+                      title="Dùng AI tự bóc tách hàng loạt tọa độ VN-2000/WGS-84/DMS, tên mốc và ghi chú từ tin nhắn Zalo, PDF, Word, Excel">
+                      🧠 AI Bóc tách
+                    </button>
                     <button type="button" class="btn-sm" style="background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fbbf24; font-weight: 700;"
                       onclick="appOcr.openOcrModal()"
                       title="Quét ảnh chụp màn hình / Sổ đỏ / Bản vẽ tọa độ (OCR)">
@@ -1325,19 +1354,21 @@
                     </button>
                   </div>
 
-                  <!-- Khung Dán Nhanh nếu mở -->
+                  <!-- Khung Dán Nhanh & AI Bóc Tách nếu mở -->
                   <div id="boxPasteMultiText"
-                    style="display: none; background: #1c1a18; border: 1px dashed #93cc9c; border-radius: 8px; padding: 10px; margin-top: 8px;">
-                    <label class="form-label" style="color: #93cc9c; font-weight: 700;">Dán dữ liệu (Tên [Tab/Phẩy]
-                      X/Lat [Tab/Phẩy] Y/Lng):</label>
+                    style="display: none; background: #1c1a18; border: 1px dashed #a78bfa; border-radius: 8px; padding: 10px; margin-top: 8px;">
+                    <label class="form-label" for="txtMultiPasteArea" style="color: #ddd6fe; font-weight: 700;">Dán bảng tọa độ hoặc văn bản tự do (Zalo, Word, PDF, DMS — AI tự bóc tách Tên mốc, Tọa độ &amp; Ghi chú):</label>
                     <textarea id="txtMultiPasteArea" class="app-input" rows="4"
                       style="height: auto; font-family: monospace; font-size: 11.5px;"
-                      placeholder="Ví dụ:&#10;M1  1144058.62  539624.57&#10;M2  1144080.15  539650.22" aria-label="Ví dụ:&#10;M1  1144058.62  539624.57&#10;M2  1144080.15  539650.22"></textarea>
-                    <div style="display: flex; gap: 6px; margin-top: 6px;">
-                      <button class="btn-sm btn-blue" onclick="appTransform.parsePasteMultiText()">✓ Nạp vào danh
-                        sách</button>
-                      <button class="btn-sm" onclick="appTransform.togglePasteMultiModal(false)">Đóng</button>
+                      placeholder="Ví dụ dạng bảng:&#10;M1  1144058.62  539624.57  Cọc bê tông góc Bắc&#10;hoặc văn bản tự do Zalo:&#10;Điểm A (10°46'36.8&quot;N, 106°42'03.2&quot;E) gần trụ điện 22kV" aria-label="Dán dữ liệu tọa độ hoặc văn bản tự do để AI bóc tách"></textarea>
+                    <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
+                      <button type="button" id="btnMultiAiExtract" class="btn-sm"
+                        style="background: linear-gradient(135deg, #7c3aed, #6d28d9); border: 1px solid #a78bfa; color: #fff; font-weight: 700;"
+                        onclick="appTransform.aiExtractMultiText()">🧠 AI Bóc tách thông minh</button>
+                      <button type="button" class="btn-sm btn-blue" onclick="appTransform.parsePasteMultiText()">✓ Nạp chuẩn bảng</button>
+                      <button type="button" class="btn-sm" onclick="appTransform.togglePasteMultiModal(false)">Đóng</button>
                     </div>
+                    <div id="multiAiExtractBanner" style="display: none; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(124, 58, 237, 0.14); border: 1px solid rgba(167, 139, 250, 0.35); font-size: 11px; color: #ddd6fe; line-height: 1.45;"></div>
                   </div>
                 </div>
 
@@ -1355,7 +1386,7 @@
 
                   <div id="boxMultiEmptyNotice"
                     style="text-align: center; color: var(--text-muted); padding: 20px 10px; font-size: 12.5px;">
-                    Chưa có điểm nào trong bảng. Bấm <b>"➕ Thêm mốc"</b> để gõ trực tiếp, hoặc nhấn <b>"📋 Dán text nhanh"</b>, <b>"📂 Nhập file"</b>, <b>"🎯 Lấy từ Bản đồ"</b>.
+                    Chưa có điểm nào trong bảng. Bấm <b>"➕ Thêm mốc"</b> để gõ trực tiếp, hoặc nhấn <b>"🧠 AI Bóc tách"</b>, <b>"📋 Dán text nhanh"</b>, <b>"📂 Nhập file"</b>, <b>"🎯 Lấy từ Bản đồ"</b>.
                   </div>
 
                   <div id="boxMultiPointsTableWrap"
@@ -1368,6 +1399,7 @@
                           <th style="min-width: 90px;">Tên mốc</th>
                           <th id="thMultiCol1" style="min-width: 125px;">Tọa độ 1 (Lat / X)</th>
                           <th id="thMultiCol2" style="min-width: 125px;">Tọa độ 2 (Lng / Y)</th>
+                          <th style="min-width: 135px;">Ghi chú</th>
                           <th style="min-width: 140px;">Kết quả chuyển đổi tức thời</th>
                           <th style="width: 50px; text-align: center;">Xóa</th>
                         </tr>
@@ -1490,6 +1522,7 @@
                           <th>VN-2000 Y (Đông)</th>
                           <th>WGS-84 Lat</th>
                           <th>WGS-84 Lng</th>
+                          <th>Ghi chú</th>
                           <th>KTT</th>
                         </tr>
                       </thead>
@@ -1515,7 +1548,7 @@
                   </div>
                 <!-- Modal Đặt Tên & Lưu Điểm Kết Quả Chuyển Đổi Đa Điểm -->
                 <div id="modalMultiSavePoints" class="modal-overlay" onclick="if(event.target === this) appTransform.closeSaveMultiModal()">
-                  <div class="modal-box" style="max-width: 840px; max-height: calc(var(--ui-avail-h) * 0.92); display: flex; flex-direction: column;">
+                  <div class="modal-box" style="max-width: 880px; max-height: calc(var(--ui-avail-h) * 0.92); display: flex; flex-direction: column;">
                     <div class="modal-title">
                       <span style="color: #2dd4bf;">💾 Đặt Tên & Lưu Điểm Kết Quả Chuyển Đổi Đa Điểm</span>
                       <button type="button" class="btn-modal-close" onclick="appTransform.closeSaveMultiModal()">✕</button>
@@ -1549,7 +1582,7 @@
 
                     <!-- Bảng xem trước danh sách điểm sẽ lưu -->
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                      <span style="font-size: 11px; color: #a8a29e;">Có thể sửa trực tiếp tên từng mốc trong ô nhập ở bảng:</span>
+                      <span style="font-size: 11px; color: #a8a29e;">Có thể sửa trực tiếp tên và ghi chú từng mốc trong bảng:</span>
                       <div style="display: flex; gap: 6px;">
                         <button type="button" class="btn-sm" style="height: 24px; padding: 0 8px; font-size: 11px;" onclick="appTransform.toggleSelectAllMultiSave(true)">Tất cả</button>
                         <button type="button" class="btn-sm btn-red" style="height: 24px; padding: 0 8px; font-size: 11px;" onclick="appTransform.toggleSelectAllMultiSave(false)">Bỏ chọn</button>
@@ -1562,7 +1595,8 @@
                           <tr>
                             <th style="width: 38px; text-align: center;">Lưu</th>
                             <th style="width: 40px; text-align: center;">STT</th>
-                            <th style="text-align: left; min-width: 120px;">Tên mốc mới</th>
+                            <th style="text-align: left; min-width: 115px;">Tên mốc mới</th>
+                            <th style="text-align: left; min-width: 130px;">Ghi chú</th>
                             <th style="text-align: right; min-width: 95px;">VN-2000 X (Bắc) [m]</th>
                             <th style="text-align: right; min-width: 95px;">VN-2000 Y (Đông) [m]</th>
                             <th style="text-align: center; min-width: 85px;">KTT / Múi</th>
@@ -2136,6 +2170,7 @@
                       <th>Tên mốc</th>
                       <th>Tọa độ 1 (X/Lat)</th>
                       <th>Tọa độ 2 (Y/Lng)</th>
+                      <th>Ghi chú</th>
                       <th style="width: 35px;">Xóa</th>
                     </tr>
                   </thead>
@@ -2165,6 +2200,7 @@
                         <th style="padding: 4px; text-align: right;">VN2K Y (m)</th>
                         <th style="padding: 4px; text-align: right;">WGS Lat</th>
                         <th style="padding: 4px; text-align: right;">WGS Lng</th>
+                        <th style="padding: 4px;">Ghi chú</th>
                       </tr>
                     </thead>
                     <tbody id="tbodySheetMultiResult">
@@ -2433,6 +2469,9 @@
               <input type="text" id="cadActiveShapeName" class="app-input"
                 style="height: 26px; width: 104px; font-size: 11px; padding: 0 6px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.4); color: #faf9f6; border-radius: 5px; flex: none;"
                 placeholder="Tên khối (Thửa 1)" title="Đặt tên khối trước khi vẽ hoặc lưu" aria-label="Tên khối (Thửa 1)">
+              <input type="text" id="cadActiveShapeNote" class="app-input"
+                style="height: 26px; width: 118px; font-size: 11px; padding: 0 6px; background: rgba(41,37,36,0.9); border: 1px solid rgba(147,204,156,0.3); color: #e2e8f0; border-radius: 5px; flex: none;"
+                placeholder="Ghi chú khối..." title="Thêm ghi chú mô tả cho khối/tuyến đang vẽ (loại đất, chủ hộ, hiện trạng...)" aria-label="Ghi chú khối đang vẽ">
               <details class="cad-more-group">
                 <summary class="cad-btn cad-more-summary" title="Tùy chỉnh kiểu dáng, màu sắc và kích thước icon đỉnh khi vẽ">🎨 Kiểu đỉnh ▾</summary>
                 <div class="cad-more-content">
@@ -3166,7 +3205,7 @@
         </div>
 
         <!-- Thanh Thời Gian Ảnh Vệ Tinh Lịch Sử (Esri Wayback 2014–2026) -->
-        <div id="earthTimelineBar" class="earth-timeline-bar" style="display: none;" aria-label="Ảnh vệ tinh lịch sử theo năm">
+        <div id="earthTimelineBar" class="earth-timeline-bar" style="display: none;" aria-label="Ảnh vệ tinh lịch sử theo thời gian">
           <div class="earth-timeline-head">
             <div class="earth-timeline-title">
               <span>🕒 Ảnh vệ tinh lịch sử</span>
@@ -3174,24 +3213,43 @@
             </div>
             <div class="earth-timeline-controls">
               <button type="button" class="earth-tl-btn" title="Mốc trước" onclick="appEarth.stepWayback(-1)">◀</button>
-              <button type="button" id="btnEarthTimelinePlay" class="earth-tl-btn" title="Chạy tự động chuỗi ảnh qua các năm" onclick="appEarth.toggleTimelinePlay()">▶</button>
+              <button type="button" id="btnEarthTimelinePlay" class="earth-tl-btn" title="Chạy tự động chuỗi ảnh qua các giai đoạn" onclick="appEarth.toggleTimelinePlay()">▶</button>
               <button type="button" class="earth-tl-btn" title="Mốc kế tiếp" onclick="appEarth.stepWayback(1)">▶|</button>
               <button type="button" class="earth-tl-btn earth-tl-close" title="Đóng Ảnh vệ tinh lịch sử" onclick="appEarth.closeTimeline()">✕</button>
             </div>
           </div>
           <div class="earth-timeline-slider-row">
             <span id="earthTimelineMinYear" class="earth-timeline-year">2014</span>
-            <input type="range" id="earthTimelineSlider" class="earth-timeline-slider" min="0" max="12" value="12" step="1"
-              aria-label="Chọn mốc năm ảnh vệ tinh lịch sử"
+            <input type="range" id="earthTimelineSlider" class="earth-timeline-slider" min="0" max="12" value="11" step="1"
+              aria-label="Chọn mốc thời gian ảnh vệ tinh lịch sử"
               oninput="appEarth.setWaybackIndex(this.value)">
-            <span id="earthTimelineMaxYear" class="earth-timeline-year">2025</span>
+            <span id="earthTimelineMaxYear" class="earth-timeline-year">2026</span>
+          </div>
+          <div id="earthTimelineStatus" class="earth-timeline-status is-ok" role="status" aria-live="polite">
+            <span class="earth-tl-status-txt">✅ Sẵn sàng xem ảnh vệ tinh lịch sử Esri Wayback</span>
           </div>
           <div class="earth-timeline-opacity-row">
-            <span>Độ mờ so sánh:</span>
-            <input type="range" id="earthTimelineOpacity" min="0.2" max="1" step="0.05" value="1"
-              aria-label="Độ mờ lớp ảnh vệ tinh lịch sử"
-              oninput="appEarth.setWaybackOpacity(this.value)">
-            <b id="earthTimelineOpacityVal">100%</b>
+            <div class="earth-timeline-step-wrap">
+              <label for="selEarthTimelineStep">Bước thời gian:</label>
+              <select id="selEarthTimelineStep" class="earth-timeline-step-select"
+                aria-label="Tùy chỉnh bước thời gian ảnh vệ tinh lịch sử"
+                onchange="appEarth.setWaybackStep(this.value)">
+                <option value="1m">1 tháng</option>
+                <option value="3m">3 tháng (Quý)</option>
+                <option value="6m">6 tháng</option>
+                <option value="1y" selected>1 năm</option>
+                <option value="2y">2 năm</option>
+                <option value="3y">3 năm</option>
+                <option value="all">Tất cả mốc có ảnh</option>
+              </select>
+            </div>
+            <div class="earth-timeline-op-wrap">
+              <span>Độ mờ:</span>
+              <input type="range" id="earthTimelineOpacity" min="0.2" max="1" step="0.05" value="1"
+                aria-label="Độ mờ lớp ảnh vệ tinh lịch sử"
+                oninput="appEarth.setWaybackOpacity(this.value)">
+              <b id="earthTimelineOpacityVal">100%</b>
+            </div>
           </div>
         </div>
 
@@ -4067,7 +4125,7 @@
             style="width: 90px; height: 90px; border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); border: 2px solid rgba(147,204,156,0.35);">
           <div style="font-weight: 900; font-size: 17px; margin-top: 8px; color: #93cc9c; letter-spacing: 0.5px;">
             VN-2000 PRO PWA</div>
-          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.69 Pro</div>
+          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.70 Pro</div>
           <div
             style="display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px; background: rgba(147,204,156,0.12); border: 1px solid rgba(147,204,156,0.25); border-radius: 20px; font-size: 11px; color: #b9dfb6;">
             <span>👤 Tác giả: <b>Đặng Như</b></span>
@@ -4099,7 +4157,7 @@
           <div class="app-card">
             <div class="card-header">
               <span class="card-title">📱 Thông Tin Ứng Dụng & Nền Tảng</span>
-              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.69
+              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.70
                 Pro</span>
             </div>
             <div style="font-size: 12.5px; line-height: 1.6; color: #d6d3d1;">
@@ -5297,7 +5355,7 @@
               <div class="stg-hero-top">
                 <div class="settings-welcome-logo-wrap">
                   <img src="icon-128.webp" alt="VN2000 Pro" class="settings-welcome-logo" loading="lazy" decoding="async">
-                  <span class="settings-welcome-badge">PRO v2.8.69</span>
+                  <span class="settings-welcome-badge">PRO v2.8.70</span>
                 </div>
                 <div class="stg-hero-copy">
                   <div class="settings-welcome-title" data-i18n="settings.welcome.title">HỆ THỐNG CÀI ĐẶT VN-2000 PRO</div>
@@ -6233,6 +6291,7 @@
                 <th style="text-align: center; width: 44px;">Màu</th>
                 <th style="text-align: center; width: 60px;">Cỡ</th>
                 <th style="text-align: center; width: 75px;">Hiện đỉnh</th>
+                <th style="text-align: left; min-width: 120px;">Ghi chú</th>
                 <th style="text-align: center; min-width: 90px;">Thao tác</th>
               </tr>
             </thead>
@@ -9033,29 +9092,29 @@
        được nạp khi cần (loadLib trong mã nguồn chính); service worker đã lưu sẵn nên vẫn chạy ngoại tuyến. -->
   <script src="leaflet.js"></script>
   <script src="offline_regions.js"></script>
-  <script src="geodesy.js?v=2.8.69"></script>
+  <script src="geodesy.js?v=2.8.70"></script>
   <script src="pixoptimizer.js"></script>
-  <script src="src/core/cad_geometry.js?v=2.8.69"></script>
-  <script src="src/core/gis_io.js?v=2.8.69"></script>
-  <script src="src/core/dxf_writer.js?v=2.8.69"></script>
-  <script src="src/core/georef.js?v=2.8.69"></script>
-  <script src="src/core/parcel_links.js?v=2.8.69"></script>
-  <script src="src/core/nav_engine.js?v=2.8.69"></script>
-  <script src="src/ui/contrast_guard.js?v=2.8.69"></script>
-    <script src="src/core/planning_map.js?v=2.8.69"></script>
-<script src="app.js?v=2.8.69"></script>
-  <script src="src/core/map_layout.js?v=2.8.69"></script>
-  <script src="src/core/earth_3d.js?v=2.8.69"></script>
-  <script src="field-workspace.js?v=2.8.69"></script>
-  <script src="vn2000-rezone.js?v=2.8.69"></script>
-  <script src="vn-admin-2025.js?v=2.8.69"></script>
-  <script src="import-preview.js?v=2.8.69"></script>
-  <script src="app-shell.js?v=2.8.69"></script>
-  <script src="assistant-core.js?v=2.8.69"></script>
-  <script src="assistant-dataset.js?v=2.8.69"></script>
-  <script src="src/ai/vn2000_mini_ai_weights.js?v=2.8.69"></script>
-  <script src="src/ai/vn2000_mini_ai.js?v=2.8.69"></script>
-  <script src="assistant.js?v=2.8.69"></script>
+  <script src="src/core/cad_geometry.js?v=2.8.70"></script>
+  <script src="src/core/gis_io.js?v=2.8.70"></script>
+  <script src="src/core/dxf_writer.js?v=2.8.70"></script>
+  <script src="src/core/georef.js?v=2.8.70"></script>
+  <script src="src/core/parcel_links.js?v=2.8.70"></script>
+  <script src="src/core/nav_engine.js?v=2.8.70"></script>
+  <script src="src/ui/contrast_guard.js?v=2.8.70"></script>
+    <script src="src/core/planning_map.js?v=2.8.70"></script>
+<script src="app.js?v=2.8.70"></script>
+  <script src="src/core/map_layout.js?v=2.8.70"></script>
+  <script src="src/core/earth_3d.js?v=2.8.70"></script>
+  <script src="field-workspace.js?v=2.8.70"></script>
+  <script src="vn2000-rezone.js?v=2.8.70"></script>
+  <script src="vn-admin-2025.js?v=2.8.70"></script>
+  <script src="import-preview.js?v=2.8.70"></script>
+  <script src="app-shell.js?v=2.8.70"></script>
+  <script src="assistant-core.js?v=2.8.70"></script>
+  <script src="assistant-dataset.js?v=2.8.70"></script>
+  <script src="src/ai/vn2000_mini_ai_weights.js?v=2.8.70"></script>
+  <script src="src/ai/vn2000_mini_ai.js?v=2.8.70"></script>
+  <script src="assistant.js?v=2.8.70"></script>
 
   <!-- PWA SERVICE WORKER REGISTRATION -->
   <!-- Có bản mới: hiện thanh "Cập nhật" — chỉ tải lại khi người dùng bấm (không cắt ngang lúc đang đo, vẽ, nhập liệu). -->

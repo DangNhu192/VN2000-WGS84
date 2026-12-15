@@ -75,9 +75,207 @@
 
     // ============================== PURE MATH & PARSING HELPERS ==============================
 
+    const WAYBACK_STEP_OPTIONS = [
+        { id: '1m',  label: '1 tháng', months: 1 },
+        { id: '3m',  label: '3 tháng (Quý)', months: 3 },
+        { id: '6m',  label: '6 tháng', months: 6 },
+        { id: '1y',  label: '1 năm', months: 12 },
+        { id: '2y',  label: '2 năm', months: 24 },
+        { id: '3y',  label: '3 năm', months: 36 },
+        { id: 'all', label: 'Tất cả mốc có ảnh', months: 0 }
+    ];
+
     function buildWaybackTileUrl(releaseId) {
         const id = Number(releaseId) || DEFAULT_WAYBACK_RELEASES[DEFAULT_WAYBACK_RELEASES.length - 1].id;
         return `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/${id}/{z}/{y}/{x}`;
+    }
+
+    function buildWaybackTilemapUrl(releaseId, z, y, x) {
+        const id = Number(releaseId) || DEFAULT_WAYBACK_RELEASES[DEFAULT_WAYBACK_RELEASES.length - 1].id;
+        return `https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tilemap/${id}/${z}/${y}/${x}`;
+    }
+
+    function latLngToTileXY(lat, lng, zoom) {
+        const z = Math.max(0, Math.min(18, Math.round(Number(zoom) || 14)));
+        const n = Math.pow(2, z);
+        const clampedLat = Math.max(-85.0511, Math.min(85.0511, Number(lat) || 10.7769));
+        const rad = clampedLat * Math.PI / 180;
+        const x = Math.max(0, Math.min(n - 1, Math.floor(((Number(lng) || 106.7009) + 180) / 360 * n)));
+        const y = Math.max(0, Math.min(n - 1, Math.floor((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n)));
+        return { z, x, y };
+    }
+
+    function _parseReleaseMonthIndex(dateStr) {
+        const m = String(dateStr || '').match(/^(\d{4})-(\d{2})/);
+        if (!m) return null;
+        const year = parseInt(m[1], 10);
+        const month = parseInt(m[2], 10);
+        return { year, month, ym: year * 12 + (month - 1) };
+    }
+
+    /**
+     * Xây dựng danh sách mốc thời gian hiển thị theo bước tùy chọn ('1m', '3m', '6m', '1y', '2y', '3y', 'all').
+     * Giai đoạn nào không có đợt phát hành ảnh trong danh mục sẽ được gắn cờ `hasData: false` kèm `fallbackRelease`
+     * để giao diện hiển thị cảnh báo rõ ràng, chống nhầm lẫn mốc thời gian.
+     */
+    function buildWaybackTimelineSlots(allReleases, stepKey = '1y', opts = {}) {
+        const seen = new Map();
+        (Array.isArray(allReleases) && allReleases.length ? allReleases : DEFAULT_WAYBACK_RELEASES).forEach(r => {
+            if (!r || !r.id || !r.date) return;
+            const parsed = _parseReleaseMonthIndex(r.date);
+            if (!parsed) return;
+            seen.set(Number(r.id), {
+                id: Number(r.id),
+                date: String(r.date),
+                year: parsed.year,
+                month: parsed.month,
+                ym: parsed.ym,
+                label: r.label || `${String(parsed.month).padStart(2, '0')}/${parsed.year}`
+            });
+        });
+        const sorted = Array.from(seen.values()).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+        if (!sorted.length) return [];
+
+        const stepDef = WAYBACK_STEP_OPTIONS.find(s => s.id === stepKey) || WAYBACK_STEP_OPTIONS.find(s => s.id === '1y');
+        if (stepDef.id === 'all' || !stepDef.months) {
+            return sorted.map(r => ({
+                id: r.id,
+                date: r.date,
+                year: r.year,
+                month: r.month,
+                label: r.label,
+                periodLabel: r.label,
+                hasData: true,
+                release: r,
+                fallbackRelease: r,
+                reason: 'available'
+            }));
+        }
+
+        const stepMonths = stepDef.months;
+        const minYear = sorted[0].year;
+        const maxReleaseYear = sorted[sorted.length - 1].year;
+        const currentYear = Number(opts.endYear) || Math.max(maxReleaseYear, 2026);
+
+        let startYm, endYm;
+        if (stepMonths === 1) {
+            startYm = sorted[0].ym;
+            endYm = Math.max(sorted[sorted.length - 1].ym, currentYear * 12 + (opts.endMonth ? Number(opts.endMonth) - 1 : 0));
+        } else if (stepMonths === 3) {
+            startYm = minYear * 12;
+            endYm = currentYear * 12 + 9;
+        } else if (stepMonths === 6) {
+            startYm = minYear * 12;
+            endYm = currentYear * 12 + 6;
+        } else {
+            startYm = minYear * 12;
+            endYm = currentYear * 12;
+        }
+
+        const slots = [];
+        for (let ym = startYm; ym <= endYm; ym += stepMonths) {
+            const pYear = Math.floor(ym / 12);
+            const pMonth = (ym % 12) + 1;
+            const spanEndYm = ym + stepMonths - 1;
+            const endYear = Math.floor(spanEndYm / 12);
+
+            let periodLabel = '';
+            if (stepMonths === 1) {
+                periodLabel = `${String(pMonth).padStart(2, '0')}/${pYear}`;
+            } else if (stepMonths === 3) {
+                const q = Math.floor((pMonth - 1) / 3) + 1;
+                periodLabel = `Q${q}/${pYear}`;
+            } else if (stepMonths === 6) {
+                const half = pMonth <= 6 ? '6T đầu' : '6T cuối';
+                periodLabel = `${half} ${pYear}`;
+            } else if (stepMonths === 12) {
+                periodLabel = `Năm ${pYear}`;
+            } else {
+                periodLabel = `${pYear}–${endYear}`;
+            }
+
+            // Tìm các đợt phát hành nằm trong khoảng [ym, spanEndYm]
+            const inPeriod = sorted.filter(r => r.ym >= ym && r.ym <= spanEndYm);
+            if (inPeriod.length > 0) {
+                const pick = inPeriod[inPeriod.length - 1]; // ưu tiên đợt mới nhất trong giai đoạn
+                slots.push({
+                    id: pick.id,
+                    date: pick.date,
+                    year: pick.year,
+                    month: pick.month,
+                    label: pick.label,
+                    periodLabel,
+                    hasData: true,
+                    release: pick,
+                    fallbackRelease: pick,
+                    reason: 'available'
+                });
+            } else {
+                // Không có đợt phát hành nào trong giai đoạn này → tìm ảnh gần nhất trước đó để tham chiếu rõ ràng
+                let prevRel = null;
+                for (let i = sorted.length - 1; i >= 0; i--) {
+                    if (sorted[i].ym < ym) { prevRel = sorted[i]; break; }
+                }
+                const nextRel = sorted.find(r => r.ym > spanEndYm) || null;
+                const fallback = prevRel || nextRel;
+                const padM = String(pMonth).padStart(2, '0');
+                slots.push({
+                    id: null,
+                    date: `${pYear}-${padM}-01`,
+                    year: pYear,
+                    month: pMonth,
+                    label: periodLabel,
+                    periodLabel,
+                    hasData: false,
+                    release: null,
+                    fallbackRelease: fallback,
+                    reason: 'no_release'
+                });
+            }
+        }
+        return slots;
+    }
+
+    /**
+     * Đánh giá trạng thái sẵn có của ảnh vệ tinh tại vị trí hiện tại dựa vào slot thời gian & phản hồi Esri tilemap.
+     */
+    function evaluateWaybackTilemapResponse(slot, tilemapData, catalogById) {
+        if (!slot) {
+            return { state: 'no_tile', title: 'Chưa có dữ liệu', message: 'Chưa có mốc ảnh vệ tinh lịch sử được chọn.' };
+        }
+        if (!slot.hasData || !slot.release) {
+            const fb = slot.fallbackRelease;
+            const fbText = fb ? `đang giữ ảnh gần nhất từ ${fb.label} (${fb.date})` : 'chưa có ảnh thay thế';
+            return {
+                state: 'no_release',
+                actualRelease: fb || null,
+                message: `Giai đoạn ${slot.periodLabel} chưa có đợt phát hành ảnh vệ tinh mới — ${fbText} (không phải ảnh chụp của ${slot.periodLabel}).`
+            };
+        }
+        if (tilemapData && Array.isArray(tilemapData.data) && Number(tilemapData.data[0]) === 0) {
+            return {
+                state: 'no_tile',
+                actualRelease: null,
+                message: `Giai đoạn ${slot.periodLabel} (${slot.date}) chưa có ảnh vệ tinh tại vị trí hoặc mức phóng đại hiện tại. Hãy thu nhỏ bản đồ hoặc chọn mốc khác.`
+            };
+        }
+        if (tilemapData && Array.isArray(tilemapData.select) && tilemapData.select.length > 0) {
+            const actualId = Number(tilemapData.select[0]);
+            if (actualId && actualId !== Number(slot.release.id)) {
+                const actualRel = (catalogById && catalogById.get) ? catalogById.get(actualId) : null;
+                const actualDesc = actualRel ? `${actualRel.label} (${actualRel.date})` : `mốc cũ hơn (#${actualId})`;
+                return {
+                    state: 'reused_older',
+                    actualRelease: actualRel || null,
+                    message: `Khu vực đang xem chưa có ảnh chụp mới ở giai đoạn ${slot.periodLabel} — Esri đang hiển thị lại ảnh từ ${actualDesc} (tránh nhầm mốc thời gian).`
+                };
+            }
+        }
+        return {
+            state: 'available',
+            actualRelease: slot.release,
+            message: `Có ảnh vệ tinh giai đoạn ${slot.periodLabel} • Phát hành: ${slot.release.date}`
+        };
     }
 
     /** Giải mã cao độ (mét) từ điểm ảnh RGB chuẩn Mapzen/AWS Terrarium */
@@ -269,11 +467,24 @@
 
     // ============================== APP EARTH STUDIO ENGINE ==============================
 
+    const INITIAL_WAYBACK_SLOTS = buildWaybackTimelineSlots(DEFAULT_WAYBACK_RELEASES, '1y');
+    const INITIAL_LAST_VALID_IDX = (() => {
+        for (let i = INITIAL_WAYBACK_SLOTS.length - 1; i >= 0; i--) {
+            if (INITIAL_WAYBACK_SLOTS[i].hasData) return i;
+        }
+        return Math.max(0, INITIAL_WAYBACK_SLOTS.length - 1);
+    })();
+
     const appEarth = {
         // Pure helpers exported for unit testing
-        WAYBACK_RELEASES: DEFAULT_WAYBACK_RELEASES.slice(),
+        WAYBACK_RELEASES: INITIAL_WAYBACK_SLOTS,
+        WAYBACK_STEP_OPTIONS,
         BASEMAP_3D_DEFS,
         buildWaybackTileUrl,
+        buildWaybackTilemapUrl,
+        latLngToTileXY,
+        buildWaybackTimelineSlots,
+        evaluateWaybackTilemapResponse,
         decodeTerrariumRgb,
         computeEyeAltitude,
         formatEyeAltitude,
@@ -289,14 +500,23 @@
         map3d: null,
         _libPromise: null,
         _waybackFetched: false,
+        _allWaybackReleases: DEFAULT_WAYBACK_RELEASES.slice(),
+        _waybackCatalogById: new Map(DEFAULT_WAYBACK_RELEASES.map(r => [Number(r.id), r])),
 
         // Timeline state (Historical Satellite Imagery)
         timelineOpen: false,
-        waybackIndex: DEFAULT_WAYBACK_RELEASES.length - 1,
+        waybackStep: '1y',
+        waybackIndex: INITIAL_LAST_VALID_IDX,
         waybackOpacity: 1.0,
         timelinePlaying: false,
         _timelineTimer: null,
         _leafletWaybackLayer: null,
+        _waybackTilemapCache: new Map(),
+        _waybackCheckTimer: null,
+        _waybackCheckReqId: 0,
+        _waybackTileErrorCount: 0,
+        _waybackAvailState: null,
+        _waybackMoveHandler: null,
 
         // Orbit Tour state
         orbitActive: false,
@@ -939,26 +1159,97 @@
                 if (t) clearTimeout(t);
                 if (!res || !res.ok) return;
                 const data = await res.json();
-                // Gom 1 mốc tiêu biểu mỗi năm (ưu tiên bản giữa/cuối năm mới nhất) để slider gọn gàng 2014–2026
-                const byYear = new Map();
+                // Lưu toàn bộ các đợt phát hành thực tế (hỗ trợ bước 1 tháng / 3 tháng / 6 tháng / 1 năm / 2 năm / tất cả)
+                const allList = [];
                 Object.keys(data || {}).forEach(k => {
                     const item = data[k];
                     const title = String(item && item.itemTitle || '');
                     const m = title.match(/(\d{4})-(\d{2})-(\d{2})/);
                     if (!m) return;
                     const year = parseInt(m[1], 10);
+                    const month = parseInt(m[2], 10);
                     const date = `${m[1]}-${m[2]}-${m[3]}`;
-                    const rel = { id: Number(k), date, year, label: `${m[2]}/${m[1]}` };
-                    const prev = byYear.get(year);
-                    if (!prev || date > prev.date) byYear.set(year, rel);
+                    allList.push({ id: Number(k), date, year, month, label: `${m[2]}/${m[1]}` });
                 });
-                if (byYear.size >= 5) {
-                    this.WAYBACK_RELEASES = Array.from(byYear.values()).sort((a, b) => a.date.localeCompare(b.date));
-                    this.waybackIndex = Math.min(this.waybackIndex, this.WAYBACK_RELEASES.length - 1);
+                if (allList.length >= 5) {
+                    allList.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+                    this._allWaybackReleases = allList;
+                    this._waybackCatalogById = new Map(allList.map(r => [Number(r.id), r]));
+                    const curSlot = this.WAYBACK_RELEASES[this.waybackIndex];
+                    const keepDate = curSlot ? curSlot.date : null;
+                    this._rebuildWaybackSlots(this.waybackStep, keepDate);
                     this._renderTimelineUi();
+                    if (this.timelineOpen) this._applyWaybackLayer();
                 }
             } catch (_) {
-                // Giữ bộ mốc curated offline mặc định 2014–2025
+                // Giữ bộ mốc curated offline mặc định 2014–2025 (+ nhận diện thiếu mốc 2026)
+            }
+        },
+
+        _rebuildWaybackSlots(stepKey, keepDate = null) {
+            const validStep = WAYBACK_STEP_OPTIONS.some(s => s.id === stepKey) ? stepKey : '1y';
+            this.waybackStep = validStep;
+            const slots = buildWaybackTimelineSlots(this._allWaybackReleases, validStep);
+            if (!slots.length) return;
+            this.WAYBACK_RELEASES = slots;
+
+            if (keepDate) {
+                let bestIdx = 0;
+                let bestDiff = Infinity;
+                const targetTs = Date.parse(keepDate) || 0;
+                slots.forEach((s, i) => {
+                    const diff = Math.abs((Date.parse(s.date) || 0) - targetTs);
+                    if (diff < bestDiff) {
+                        bestDiff = diff;
+                        bestIdx = i;
+                    }
+                });
+                this.waybackIndex = bestIdx;
+            } else {
+                // Mặc định chọn mốc mới nhất có dữ liệu ảnh
+                let lastValid = slots.length - 1;
+                for (let i = slots.length - 1; i >= 0; i--) {
+                    if (slots[i].hasData) { lastValid = i; break; }
+                }
+                this.waybackIndex = lastValid;
+            }
+        },
+
+        setWaybackStep(stepKey) {
+            const curSlot = this.WAYBACK_RELEASES[this.waybackIndex];
+            const keepDate = curSlot ? curSlot.date : null;
+            this._rebuildWaybackSlots(stepKey, keepDate);
+            try {
+                if (typeof localStorage !== 'undefined') localStorage.setItem('vn2k_earth_wayback_step', this.waybackStep);
+            } catch (_) {}
+            this._renderTimelineUi();
+            if (this.timelineOpen) this._applyWaybackLayer();
+            const stepMeta = WAYBACK_STEP_OPTIONS.find(s => s.id === this.waybackStep);
+            if (typeof showToast === 'function' && stepMeta) {
+                const availCount = this.WAYBACK_RELEASES.filter(s => s.hasData).length;
+                const missingCount = this.WAYBACK_RELEASES.length - availCount;
+                const extra = missingCount > 0 ? ` (${availCount} có ảnh, ${missingCount} giai đoạn chưa có ảnh riêng)` : ` (${availCount} mốc)`;
+                showToast(`🕒 Bước thời gian: ${stepMeta.label}${extra}`);
+            }
+        },
+
+        jumpToNearestAvailableWayback(preferDir = -1) {
+            const slots = this.WAYBACK_RELEASES || [];
+            if (!slots.length) return;
+            const cur = this.waybackIndex;
+            let bestIdx = -1;
+            let bestDist = Infinity;
+            for (let i = 0; i < slots.length; i++) {
+                if (!slots[i].hasData || i === cur) continue;
+                const dist = Math.abs(i - cur);
+                const dirBias = (preferDir < 0 && i < cur) || (preferDir > 0 && i > cur) ? -0.1 : 0;
+                if (dist + dirBias < bestDist) {
+                    bestDist = dist + dirBias;
+                    bestIdx = i;
+                }
+            }
+            if (bestIdx >= 0) {
+                this.setWaybackIndex(bestIdx);
             }
         },
 
@@ -969,21 +1260,41 @@
 
         openTimeline() {
             if (typeof document === 'undefined') return;
+            // Khôi phục bước thời gian người dùng đã chọn trước đó (nếu có)
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    const savedStep = localStorage.getItem('vn2k_earth_wayback_step');
+                    if (savedStep && savedStep !== this.waybackStep && WAYBACK_STEP_OPTIONS.some(s => s.id === savedStep)) {
+                        this._rebuildWaybackSlots(savedStep, null);
+                    }
+                }
+            } catch (_) {}
             this.timelineOpen = true;
+            if (!this._waybackFetched) this.refreshWaybackCatalog();
             const bar = document.getElementById('earthTimelineBar');
             if (bar) bar.style.display = 'flex';
+            this._bindWaybackViewportMonitor(true);
             this._renderTimelineUi();
             this._applyWaybackLayer();
             this.syncFabButtons();
             if (typeof showToast === 'function') {
-                const rel = this.WAYBACK_RELEASES[this.waybackIndex];
-                showToast(`🕒 Ảnh vệ tinh lịch sử: mốc ${rel ? rel.date : ''}`);
+                const slot = this.WAYBACK_RELEASES[this.waybackIndex];
+                if (slot && !slot.hasData) {
+                    showToast(`⚠️ Giai đoạn ${slot.periodLabel} chưa có ảnh vệ tinh riêng!`, true);
+                } else {
+                    showToast(`🕒 Ảnh vệ tinh lịch sử: ${slot ? (slot.periodLabel + ' • ' + slot.date) : ''}`);
+                }
             }
         },
 
         closeTimeline(silent = false) {
             this.stopTimelinePlay();
             this.timelineOpen = false;
+            this._bindWaybackViewportMonitor(false);
+            if (this._waybackCheckTimer) {
+                clearTimeout(this._waybackCheckTimer);
+                this._waybackCheckTimer = null;
+            }
             if (typeof document !== 'undefined') {
                 const bar = document.getElementById('earthTimelineBar');
                 if (bar) bar.style.display = 'none';
@@ -993,6 +1304,36 @@
             if (!silent && typeof showToast === 'function') {
                 showToast('🛰️ Đã tắt Ảnh vệ tinh lịch sử, trở về ảnh vệ tinh hiện hành');
             }
+        },
+
+        _bindWaybackViewportMonitor(bind) {
+            const map = globalScope.AppState && globalScope.AppState.leafletMap;
+            if (!map || typeof map.on !== 'function') return;
+            if (bind) {
+                if (!this._waybackMoveHandler) {
+                    this._waybackMoveHandler = () => {
+                        if (!this.timelineOpen) return;
+                        this._scheduleWaybackAvailabilityCheck();
+                    };
+                }
+                map.off('moveend', this._waybackMoveHandler);
+                map.off('zoomend', this._waybackMoveHandler);
+                map.on('moveend', this._waybackMoveHandler);
+                map.on('zoomend', this._waybackMoveHandler);
+            } else if (this._waybackMoveHandler) {
+                map.off('moveend', this._waybackMoveHandler);
+                map.off('zoomend', this._waybackMoveHandler);
+            }
+        },
+
+        _scheduleWaybackAvailabilityCheck() {
+            if (this._waybackCheckTimer) clearTimeout(this._waybackCheckTimer);
+            this._waybackCheckTimer = setTimeout(() => {
+                this._waybackCheckTimer = null;
+                if (!this.timelineOpen) return;
+                const slot = this.WAYBACK_RELEASES[this.waybackIndex];
+                if (slot) this._checkWaybackLocalAvailability(slot);
+            }, 420);
         },
 
         setWaybackIndex(idx) {
@@ -1049,15 +1390,28 @@
 
         _renderTimelineUi() {
             if (typeof document === 'undefined') return;
-            const rel = this.WAYBACK_RELEASES[this.waybackIndex] || this.WAYBACK_RELEASES[0];
+            const slot = this.WAYBACK_RELEASES[this.waybackIndex] || this.WAYBACK_RELEASES[0];
             const slider = document.getElementById('earthTimelineSlider');
             if (slider) {
                 slider.min = '0';
                 slider.max = String(Math.max(0, this.WAYBACK_RELEASES.length - 1));
                 slider.value = String(this.waybackIndex);
             }
+            const stepSel = document.getElementById('selEarthTimelineStep');
+            if (stepSel && stepSel.value !== this.waybackStep) {
+                stepSel.value = this.waybackStep;
+            }
             const dateBadge = document.getElementById('earthTimelineDate');
-            if (dateBadge && rel) dateBadge.textContent = `${rel.label} (${rel.date})`;
+            if (dateBadge && slot) {
+                if (slot.hasData) {
+                    dateBadge.textContent = `${slot.periodLabel || slot.label} (${slot.date})`;
+                    dateBadge.classList.remove('is-warn', 'is-empty');
+                } else {
+                    dateBadge.textContent = `${slot.periodLabel || slot.label} • Chưa có ảnh`;
+                    dateBadge.classList.add('is-warn');
+                    dateBadge.classList.remove('is-empty');
+                }
+            }
             const minLbl = document.getElementById('earthTimelineMinYear');
             const maxLbl = document.getElementById('earthTimelineMaxYear');
             if (minLbl && this.WAYBACK_RELEASES[0]) minLbl.textContent = String(this.WAYBACK_RELEASES[0].year);
@@ -1069,34 +1423,146 @@
             }
         },
 
-        _applyWaybackLayer() {
-            const rel = this.WAYBACK_RELEASES[this.waybackIndex];
-            if (!rel) return;
-            const url = buildWaybackTileUrl(rel.id);
+        _renderWaybackStatus(evalRes, slot) {
+            this._waybackAvailState = evalRes;
+            if (typeof document === 'undefined') return;
+            const statusEl = document.getElementById('earthTimelineStatus');
+            const dateBadge = document.getElementById('earthTimelineDate');
+            if (dateBadge && evalRes) {
+                dateBadge.classList.toggle('is-warn', evalRes.state === 'no_release' || evalRes.state === 'reused_older');
+                dateBadge.classList.toggle('is-empty', evalRes.state === 'no_tile');
+                if (slot && slot.hasData && evalRes.state === 'reused_older' && evalRes.actualRelease) {
+                    dateBadge.textContent = `${slot.periodLabel} (Ảnh ${evalRes.actualRelease.label})`;
+                } else if (slot && slot.hasData && evalRes.state === 'no_tile') {
+                    dateBadge.textContent = `${slot.periodLabel} • Không có ảnh`;
+                }
+            }
+            if (!statusEl || !evalRes) return;
 
-            // 1. Áp lên Leaflet 2D
+            statusEl.className = 'earth-timeline-status';
+            if (evalRes.state === 'available') {
+                statusEl.classList.add('is-ok');
+                statusEl.innerHTML = `<span class="earth-tl-status-txt">✅ ${escapeHtml(evalRes.message)}</span>`;
+            } else if (evalRes.state === 'no_release' || evalRes.state === 'reused_older') {
+                statusEl.classList.add('is-warn');
+                const jumpBtn = evalRes.state === 'no_release'
+                    ? `<button type="button" class="earth-tl-jump-btn" onclick="appEarth.jumpToNearestAvailableWayback(-1)" title="Chuyển nhanh tới mốc gần nhất có ảnh">⏭ Mốc có ảnh gần nhất</button>`
+                    : '';
+                statusEl.innerHTML = `<span class="earth-tl-status-txt">⚠️ ${escapeHtml(evalRes.message)}</span>${jumpBtn}`;
+            } else {
+                statusEl.classList.add('is-empty');
+                statusEl.innerHTML = `<span class="earth-tl-status-txt">🚫 ${escapeHtml(evalRes.message)}</span><button type="button" class="earth-tl-jump-btn" onclick="appEarth.jumpToNearestAvailableWayback(-1)" title="Chuyển tới mốc có ảnh gần nhất">⏭ Mốc khác</button>`;
+            }
+        },
+
+        _getActiveCenterZoom() {
+            if (this.is3DActive && this.map3d && typeof this.map3d.getCenter === 'function') {
+                const c = this.map3d.getCenter();
+                return { lat: c.lat, lng: c.lng, zoom: Math.min(18, Math.round(this.map3d.getZoom() || 14)) };
+            }
+            const map = globalScope.AppState && globalScope.AppState.leafletMap;
+            if (map && typeof map.getCenter === 'function') {
+                const c = map.getCenter();
+                return { lat: c.lat, lng: c.lng, zoom: Math.min(18, Math.round(map.getZoom() || 14)) };
+            }
+            return { lat: 10.7769, lng: 106.7009, zoom: 14 };
+        },
+
+        async _checkWaybackLocalAvailability(slot) {
+            if (!slot) return;
+            // Nếu bản thân giai đoạn không có đợt phát hành nào → báo ngay không cần gọi mạng
+            if (!slot.hasData || !slot.release) {
+                this._renderWaybackStatus(evaluateWaybackTilemapResponse(slot, null, this._waybackCatalogById), slot);
+                return;
+            }
+            // Hiển thị trạng thái khớp danh mục trước, rồi kiểm chứng tilemap theo vị trí thực tế
+            const baseEval = evaluateWaybackTilemapResponse(slot, null, this._waybackCatalogById);
+            this._renderWaybackStatus(baseEval, slot);
+
+            if (typeof fetch !== 'function') return;
+            const { lat, lng, zoom } = this._getActiveCenterZoom();
+            const { z, x, y } = latLngToTileXY(lat, lng, zoom);
+            const cacheKey = `${slot.release.id}/${z}/${y}/${x}`;
+            if (this._waybackTilemapCache.has(cacheKey)) {
+                const cached = this._waybackTilemapCache.get(cacheKey);
+                this._renderWaybackStatus(evaluateWaybackTilemapResponse(slot, cached, this._waybackCatalogById), slot);
+                return;
+            }
+
+            const reqId = ++this._waybackCheckReqId;
+            try {
+                const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+                const res = await fetch(buildWaybackTilemapUrl(slot.release.id, z, y, x), ctrl ? { signal: ctrl.signal } : undefined);
+                if (timer) clearTimeout(timer);
+                if (reqId !== this._waybackCheckReqId || !this.timelineOpen) return;
+                if (!res || !res.ok) return;
+                const data = await res.json();
+                this._waybackTilemapCache.set(cacheKey, data);
+                if (this._waybackTilemapCache.size > 240) {
+                    const firstKey = this._waybackTilemapCache.keys().next().value;
+                    this._waybackTilemapCache.delete(firstKey);
+                }
+                const checked = evaluateWaybackTilemapResponse(slot, data, this._waybackCatalogById);
+                this._renderWaybackStatus(checked, slot);
+            } catch (_) {
+                // Mạng chặn CORS/offline → giữ trạng thái kiểm tra theo danh mục & tileerror thật
+            }
+        },
+
+        _applyWaybackLayer() {
+            const slot = this.WAYBACK_RELEASES[this.waybackIndex];
+            if (!slot) return;
+            this._waybackTileErrorCount = 0;
+
+            const activeRelease = slot.hasData ? slot.release : slot.fallbackRelease;
+            if (!activeRelease || !activeRelease.id) {
+                this._removeWaybackLayer();
+                this._renderWaybackStatus(evaluateWaybackTilemapResponse(slot, null, this._waybackCatalogById), slot);
+                return;
+            }
+
+            const url = buildWaybackTileUrl(activeRelease.id);
+
+            // 1. Áp lên Leaflet 2D + lắng nghe lỗi tải gạch thật để báo ngay nếu khu vực chưa có ảnh
             if (globalScope.AppState && globalScope.AppState.leafletMap && typeof L !== 'undefined') {
                 if (this._leafletWaybackLayer) {
                     try { globalScope.AppState.leafletMap.removeLayer(this._leafletWaybackLayer); } catch (_) {}
                 }
-                this._leafletWaybackLayer = L.tileLayer(url, {
+                const layer = L.tileLayer(url, {
                     maxZoom: 22,
                     maxNativeZoom: 18,
                     opacity: this.waybackOpacity,
                     crossOrigin: 'anonymous',
                     zIndex: 215
-                }).addTo(globalScope.AppState.leafletMap);
+                });
+                layer.on('tileerror', () => {
+                    if (this._leafletWaybackLayer !== layer || !this.timelineOpen) return;
+                    this._waybackTileErrorCount++;
+                    if (this._waybackTileErrorCount === 2 && slot.hasData) {
+                        this._renderWaybackStatus({
+                            state: 'no_tile',
+                            actualRelease: null,
+                            message: `Giai đoạn ${slot.periodLabel} (${slot.date}) chưa có dữ liệu ảnh ở vị trí/mức zoom hiện tại hoặc mất kết nối máy chủ Esri.`
+                        }, slot);
+                    }
+                });
+                this._leafletWaybackLayer = layer.addTo(globalScope.AppState.leafletMap);
             }
 
             // 2. Áp lên MapLibre 3D (nếu đang khởi tạo)
             if (this.map3d) this._applyWayback3D();
+
+            // 3. Kiểm tra và hiển thị thông báo rõ ràng về tình trạng ảnh của giai đoạn đang chọn
+            this._checkWaybackLocalAvailability(slot);
         },
 
         _applyWayback3D() {
             if (!this.map3d || !this.timelineOpen) return;
-            const rel = this.WAYBACK_RELEASES[this.waybackIndex];
-            if (!rel) return;
-            const url = buildWaybackTileUrl(rel.id);
+            const slot = this.WAYBACK_RELEASES[this.waybackIndex];
+            const activeRelease = slot ? (slot.hasData ? slot.release : slot.fallbackRelease) : null;
+            if (!activeRelease || !activeRelease.id) return;
+            const url = buildWaybackTileUrl(activeRelease.id);
             try {
                 if (this.map3d.getLayer('earth-wayback-layer')) this.map3d.removeLayer('earth-wayback-layer');
                 if (this.map3d.getSource('earth-wayback')) this.map3d.removeSource('earth-wayback');

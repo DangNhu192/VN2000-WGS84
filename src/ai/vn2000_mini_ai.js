@@ -462,6 +462,679 @@
         };
     }
 
+    // ---------------- AI Bóc Tách Dữ Liệu Tọa Độ & Ghi Chú Tự Do (Offline < 5ms) ----------------
+    function parseFlexibleNumber(raw) {
+        if (raw === null || raw === undefined) return NaN;
+        let s = String(raw).trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
+        if (!s) return NaN;
+        // Dạng có cả chấm và phẩy: phân biệt ngăn cách nghìn vs thập phân (VN: 1.191.942,305 vs US: 1,191,942.305)
+        if (s.includes('.') && s.includes(',')) {
+            if (s.lastIndexOf(',') > s.lastIndexOf('.')) {
+                s = s.replace(/\./g, '').replace(',', '.');
+            } else {
+                s = s.replace(/,/g, '');
+            }
+        } else if (s.includes(',')) {
+            const parts = s.split(',');
+            if (parts.length === 2 && parts[1].length === 3 && /^\d{1,3}$/.test(parts[0]) && Number(parts[0]) >= 1) {
+                // Có thể là 1,191 hoặc 10,776 -> chỉ coi là dấu nghìn nếu có >= 2 nhóm 3 số (đã xử lý ở nhánh nhiều dấu phẩy), còn 1 dấu phẩy luôn là thập phân VN
+                s = s.replace(',', '.');
+            } else if (parts.length > 2 && parts.slice(1).every(p => p.length === 3)) {
+                s = parts.join('');
+            } else {
+                s = s.replace(',', '.');
+            }
+        } else if (s.includes('.')) {
+            const parts = s.split('.');
+            // VD: 1.191.942 (2 dấu chấm, mỗi nhóm 3 chữ số) => dấu ngăn nghìn VN
+            if (parts.length >= 3 && parts.slice(1).every(p => /^\d{3}$/.test(p))) {
+                s = parts.join('');
+            }
+        }
+        const n = Number(s);
+        return Number.isFinite(n) ? n : NaN;
+    }
+
+    function parseDmsValue(deg, min, sec, hemi) {
+        const d = parseFlexibleNumber(deg);
+        const m = min !== undefined && min !== '' ? parseFlexibleNumber(min) : 0;
+        const sc = sec !== undefined && sec !== '' ? parseFlexibleNumber(sec) : 0;
+        if (!Number.isFinite(d) || !Number.isFinite(m) || !Number.isFinite(sc)) return NaN;
+        if (m < 0 || m >= 60 || sc < 0 || sc >= 60) return NaN;
+        const sign = d < 0 ? -1 : 1;
+        let val = sign * (Math.abs(d) + m / 60 + sc / 3600);
+        const h = String(hemi || '').toUpperCase();
+        if (h === 'S' || h === 'W' || h === 'T') val = -Math.abs(val);
+        return val;
+    }
+
+    function isLikelyVn2000Pair(a, b) {
+        if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+        const normal = (a >= 650000 && a <= 2750000 && b >= 80000 && b <= 1350000);
+        const swapped = (b >= 650000 && b <= 2750000 && a >= 80000 && a <= 1350000);
+        return normal || swapped;
+    }
+
+    function isLikelyWgs84Pair(a, b) {
+        if (!Number.isFinite(a) || !Number.isFinite(b)) return false;
+        if (Math.abs(a) > 180 || Math.abs(b) > 180) return false;
+        if (a === 0 || b === 0) return false;
+        // Ưu tiên miền Việt Nam + vùng biển Đông (Lat 5..25, Lng 99..121) hoặc tọa độ địa lý hợp lệ có thập phân
+        const vnNormal = (a >= 5 && a <= 25.5 && b >= 99 && b <= 122);
+        const vnSwapped = (b >= 5 && b <= 25.5 && a >= 99 && a <= 122);
+        if (vnNormal || vnSwapped) return true;
+        const hasDecimal = (Math.abs(a % 1) > 1e-6 || Math.abs(b % 1) > 1e-6);
+        return hasDecimal && Math.abs(a) <= 90 && Math.abs(b) <= 180;
+    }
+
+    function classifyPair(v1, v2, label1, label2, forcedSystem) {
+        const l1 = String(label1 || '').toLowerCase();
+        const l2 = String(label2 || '').toLowerCase();
+
+        // 1. Có nhãn trục rõ ràng
+        if ((l1 === 'x' || l1 === 'n' || l1 === 'bac') && (l2 === 'y' || l2 === 'e' || l2 === 'dong')) {
+            // Chống đảo nếu số liệu rõ ràng là Y trước X
+            if (v1 < 850000 && v2 >= 850000 && v2 <= 2750000) {
+                return { system: 'vn2000', x: v2, y: v1, swapped: true };
+            }
+            return { system: 'vn2000', x: v1, y: v2, swapped: false };
+        }
+        if ((l1 === 'y' || l1 === 'e' || l1 === 'dong') && (l2 === 'x' || l2 === 'n' || l2 === 'bac')) {
+            return { system: 'vn2000', x: v2, y: v1, swapped: true };
+        }
+        if ((l1 === 'lat' || l1 === 'b' || l1 === 'vido') && (l2 === 'lng' || l2 === 'lon' || l2 === 'long' || l2 === 'l' || l2 === 'kinhdo')) {
+            if (v1 >= 95 && v2 <= 30) return { system: 'wgs84', lat: v2, lng: v1, swapped: true };
+            return { system: 'wgs84', lat: v1, lng: v2, swapped: false };
+        }
+        if ((l1 === 'lng' || l1 === 'lon' || l1 === 'long' || l1 === 'l' || l1 === 'kinhdo') && (l2 === 'lat' || l2 === 'b' || l2 === 'vido')) {
+            return { system: 'wgs84', lat: v2, lng: v1, swapped: true };
+        }
+
+        // 2. Tự động nhận diện theo độ lớn
+        if (forcedSystem !== 'wgs84' && isLikelyVn2000Pair(v1, v2)) {
+            if (v1 < 850000 && v2 >= 850000 && v2 <= 2750000) {
+                return { system: 'vn2000', x: v2, y: v1, swapped: true };
+            }
+            if (v1 < v2 && v2 > 1000000 && v1 < 950000) {
+                return { system: 'vn2000', x: v2, y: v1, swapped: true };
+            }
+            return { system: 'vn2000', x: v1, y: v2, swapped: false };
+        }
+        if (forcedSystem !== 'vn2000' && isLikelyWgs84Pair(v1, v2)) {
+            if (v1 >= 95 && v1 <= 122 && v2 >= 5 && v2 <= 26) {
+                return { system: 'wgs84', lat: v2, lng: v1, swapped: true };
+            }
+            if (Math.abs(v1) > 50 && Math.abs(v2) < 50 && Math.abs(v2) <= 90) {
+                return { system: 'wgs84', lat: v2, lng: v1, swapped: true };
+            }
+            return { system: 'wgs84', lat: v1, lng: v2, swapped: false };
+        }
+        return null;
+    }
+
+    function cleanNoteSnippet(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/^[\s\-–—:;,.|\/\\()\[\]]+/, '')
+            .replace(/[\s\-–—:;,.|\/\\()\[\]]+$/, '')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+    }
+
+    function extractGlobalMetadata(rawText, ctx) {
+        const meta = { detectedKtt: null, detectedProvince: null, detectedMui: null };
+        const text = String(rawText || '');
+        const folded = foldText(text);
+
+        // Phát hiện múi chiếu 3° hoặc 6°
+        const muiMatch = folded.match(/\bmui\s*(?:chieu\s*)?(3|6)\b/);
+        if (muiMatch) meta.detectedMui = parseInt(muiMatch[1], 10);
+
+        // Phát hiện KTT (VD: KTT 105°45', kinh tuyến trục 105.75, KTT: 105° 00')
+        const kttDms = text.match(/(?:ktt|kinh\s*tuy[eế]n\s*tr[uụ]c|cm)\s*[:=]?\s*(\d{3})\s*[°dº]\s*(\d{1,2})\s*['’m]?/i);
+        if (kttDms) {
+            const deg = parseInt(kttDms[1], 10);
+            const min = parseInt(kttDms[2], 10);
+            if (deg >= 102 && deg <= 118 && min >= 0 && min < 60) {
+                meta.detectedKtt = Number((deg + min / 60).toFixed(4));
+            }
+        } else {
+            const kttDec = text.match(/(?:ktt|kinh\s*tuy[eế]n\s*tr[uụ]c|cm)\s*[:=]?\s*(\d{3}(?:[.,]\d{1,4})?)\s*[°º]?/i);
+            if (kttDec) {
+                const v = parseFlexibleNumber(kttDec[1]);
+                if (v >= 102 && v <= 118) meta.detectedKtt = v;
+            }
+        }
+
+        // Phát hiện tên tỉnh thành nếu ctx.provinces được truyền vào
+        const provinces = (ctx && Array.isArray(ctx.provinces)) ? ctx.provinces : [];
+        const Core = (ctx && ctx.core) || (root && root.AssistantCore) || null;
+        if (provinces.length && Core && typeof Core.findProvince === 'function') {
+            const pi = Core.findProvince(text, provinces);
+            if (pi >= 0 && provinces[pi]) {
+                meta.detectedProvince = provinces[pi].name;
+                if (meta.detectedKtt === null && Number.isFinite(provinces[pi].ktt)) {
+                    meta.detectedKtt = provinces[pi].ktt;
+                }
+            }
+        }
+        return meta;
+    }
+
+    function isHeaderLine(line) {
+        const f = foldText(line);
+        if (!f) return true;
+        // Dòng chỉ toàn chữ tiêu đề bảng (không chứa số tọa độ thực)
+        if (!/\d/.test(f)) {
+            if (/^(stt|tt|ten|diem|moc|dinh|toa do|kinh do|vi do|lat|lng|ghi chu|mo ta|ktt|he toa do|bang toa do|trich luc)/.test(f)) {
+                return true;
+            }
+        }
+        if (/^(stt|tt)\s*[\t,;|]\s*(ten|moc|diem|dinh|x|lat)/.test(f)) return true;
+        if (/^(ten|moc|diem|point)\s*[\t,;|]\s*(x|y|lat|lng|vi do|kinh do)/.test(f)) return true;
+        return false;
+    }
+
+    /**
+     * AI bóc tách thông minh tọa độ, tên mốc, cao độ & ghi chú từ văn bản tự do (Zalo, PDF, Excel, Word, SMS).
+     * Chạy hoàn toàn ngoại tuyến (< 5 ms), không bịa số, tự động phát hiện VN-2000 / WGS-84 / DMS / đảo trục X↔Y.
+     */
+    function extractCoordinates(rawText, ctx) {
+        const text = String(rawText || '').trim();
+        if (!text) {
+            return {
+                ok: false,
+                points: [],
+                dominantSystem: null,
+                detectedKtt: null,
+                detectedProvince: null,
+                detectedMui: null,
+                swappedCount: 0,
+                warnings: ['Chưa có văn bản đầu vào để AI bóc tách.'],
+                summary: 'Văn bản trống.'
+            };
+        }
+
+        const meta = extractGlobalMetadata(text, ctx || {});
+        const lines = text.split(/\r\n|\r|\n/);
+        const points = [];
+        const warnings = [];
+        let swappedCount = 0;
+
+        // Bộ đệm gom nhiều dòng thành 1 điểm (trường hợp tin nhắn Zalo xuống dòng từng mục: Tên / X / Y / Ghi chú)
+        let pendingBlock = null;
+        const flushPending = () => {
+            if (!pendingBlock) return;
+            const hasPair = (pendingBlock.x !== null && pendingBlock.y !== null) || (pendingBlock.lat !== null && pendingBlock.lng !== null);
+            if (hasPair) {
+                let classified = null;
+                if (pendingBlock.x !== null && pendingBlock.y !== null) {
+                    classified = classifyPair(pendingBlock.x, pendingBlock.y, 'x', 'y');
+                } else {
+                    classified = classifyPair(pendingBlock.lat, pendingBlock.lng, 'lat', 'lng');
+                }
+                if (classified) {
+                    if (classified.swapped) swappedCount++;
+                    points.push({
+                        name: pendingBlock.name || `M${points.length + 1}`,
+                        system: classified.system,
+                        x: classified.system === 'vn2000' ? classified.x : null,
+                        y: classified.system === 'vn2000' ? classified.y : null,
+                        lat: classified.system === 'wgs84' ? classified.lat : null,
+                        lng: classified.system === 'wgs84' ? classified.lng : null,
+                        h: pendingBlock.h !== null ? pendingBlock.h : null,
+                        note: cleanNoteSnippet(pendingBlock.note),
+                        swapped: !!classified.swapped,
+                        confidence: 0.94,
+                        rawLine: pendingBlock.rawLines.join(' | ')
+                    });
+                }
+            }
+            pendingBlock = null;
+        };
+
+        // Regex bắt DMS linh hoạt (VD: 10°46'36.8"N, 106° 42' 03,2" E, 10d46m36.8s, 10°46.613')
+        const DMS_RE = /(-?\d{1,3})\s*[°ºd]\s*(\d{1,2}(?:[.,]\d+)?)\s*['’′m]?\s*(?:(\d{1,2}(?:[.,]\d+)?)\s*(?:["”″s]|''))?\s*([NSEWĐBT])?/gi;
+        // Regex bắt cặp gán nhãn trục: X=..., Y=..., Lat:..., Lng:...
+        const LABELED_AXIS_RE = /(?:^|[\s,;:|(\[\-])(x|y|b|l|n|e|lat|lng|lon|long|v[ĩi]\s*[đd][ộo]|kinh\s*[đd][ộo]|b[ắa]c|[đd][ôo]ng)\s*(?:\([^)]*\))?\s*[:=]?\s*(-?\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?)\s*(?:m|mét|met|°|º)?(?=$|[\s,;:|)\]\-])/gi;
+        // Regex bắt cao độ H / Z
+        const ELEV_RE = /(?:^|[\s,;:|(\[\-])(?:cao\s*[đd][ộo]\s*[hz]?|h|z)\s*[:=]\s*(-?\d+(?:[.,]\d+)?)\s*(?:m|mét|met)?(?=$|[\s,;:|)\]\-])/i;
+        // Regex bắt ghi chú rõ ràng
+        const EXPLICIT_NOTE_RE = /(?:ghi\s*ch[úu]|m[ôo]\s*t[ảa]|note|v[ịi]\s*tr[íi]|hi[ệe]n\s*tr[ạa]ng)\s*[:=\-]\s*(.+)$/i;
+
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+            const rawLine = lines[lineIdx].trim();
+            if (!rawLine || isHeaderLine(rawLine)) continue;
+
+            // Bỏ qua dòng chỉ khai báo KTT/múi/tỷ lệ/ngày tháng toàn cục (không có tọa độ)
+            const foldedLine = foldText(rawLine);
+            if (/^(ktt|kinh tuyen truc|he toa do|mui|ty le|ti le|du an|cong trinh|ngay)\b/.test(foldedLine) && !/\d{6,}/.test(rawLine.replace(/[.,]/g, '')) && (rawLine.match(/\d+[.,]\d+/g) || []).length < 2) {
+                continue;
+            }
+
+            // Kiểm tra xem dòng hiện tại có phải dòng ghi chú/tên bổ sung cho block đang chờ không
+            if (pendingBlock) {
+                const onlyNoteM = rawLine.match(/^(?:ghi\s*ch[úu]|m[ôo]\s*t[ảa]|note|v[ịi]\s*tr[íi]|hi[ệe]n\s*tr[ạa]ng)\s*[:=\-]\s*(.+)$/i);
+                if (onlyNoteM) {
+                    pendingBlock.note = pendingBlock.note ? `${pendingBlock.note}; ${onlyNoteM[1].trim()}` : onlyNoteM[1].trim();
+                    pendingBlock.rawLines.push(rawLine);
+                    continue;
+                }
+            }
+
+            // Bước A: Tách phần Ghi chú rõ ràng (nếu có nhãn "Ghi chú: ...", "Mô tả: ...")
+            let workLine = rawLine;
+            let explicitNote = '';
+            const expNoteMatch = workLine.match(EXPLICIT_NOTE_RE);
+            if (expNoteMatch && expNoteMatch.index > 0) {
+                explicitNote = expNoteMatch[1].trim();
+                workLine = workLine.slice(0, expNoteMatch.index).trim();
+            }
+
+            // Bước B: Tách cao độ H / Z (nếu có nhãn rõ)
+            let hVal = null;
+            const elevMatch = workLine.match(ELEV_RE);
+            if (elevMatch) {
+                const hv = parseFlexibleNumber(elevMatch[1]);
+                if (Number.isFinite(hv) && Math.abs(hv) < 9000) {
+                    hVal = hv;
+                    workLine = workLine.slice(0, elevMatch.index) + ' ' + workLine.slice(elevMatch.index + elevMatch[0].length);
+                }
+            }
+
+            // Bước C: Khử nhiễu giữ nguyên độ dài chuỗi (index 1-1 với workLine) để cắt before/after chính xác tuyệt đối
+            const maskSpaces = m => ' '.repeat(m.length);
+            const maskedLine = workLine
+                .replace(/\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/g, maskSpaces)
+                .replace(/\b1\s*[:/]\s*\d{2,6}\b/g, maskSpaces)
+                .replace(/(?:^|\s)(?:\+84|0)[35789]\d{8}\b/g, maskSpaces)
+                .replace(/(?:ktt|kinh\s*tuy[eế]n\s*tr[uụ]c)\s*[:=]?\s*\d{3}\s*(?:[°ºd]\s*\d{1,2}['’]?|[.,]\d+)/gi, maskSpaces);
+
+            // Bước D: Thử bắt tọa độ DMS trước (VD: 10°46'36.8"N 106°42'03.2"E)
+            const dmsMatches = [];
+            let dm;
+            DMS_RE.lastIndex = 0;
+            while ((dm = DMS_RE.exec(maskedLine)) !== null) {
+                // Phải có ký hiệu độ (°/º/d) mới tính là DMS
+                const rawToken = dm[0];
+                if (!/[°ºd]/i.test(rawToken)) continue;
+                const val = parseDmsValue(dm[1], dm[2], dm[3], dm[4]);
+                if (Number.isFinite(val)) {
+                    dmsMatches.push({ val, start: dm.index, end: dm.index + rawToken.length, raw: rawToken, hemi: (dm[4] || '').toUpperCase() });
+                }
+            }
+            if (dmsMatches.length >= 2) {
+                flushPending();
+                const d1 = dmsMatches[0], d2 = dmsMatches[1];
+                let l1 = '', l2 = '';
+                if (d1.hemi === 'N' || d1.hemi === 'S' || d1.hemi === 'B') l1 = 'lat';
+                else if (d1.hemi === 'E' || d1.hemi === 'W' || d1.hemi === 'Đ' || d1.hemi === 'T') l1 = 'lng';
+                if (d2.hemi === 'N' || d2.hemi === 'S' || d2.hemi === 'B') l2 = 'lat';
+                else if (d2.hemi === 'E' || d2.hemi === 'W' || d2.hemi === 'Đ' || d2.hemi === 'T') l2 = 'lng';
+                const cls = classifyPair(d1.val, d2.val, l1, l2, 'wgs84');
+                if (cls) {
+                    if (cls.swapped) swappedCount++;
+                    const before = cleanNoteSnippet(workLine.slice(0, d1.start).replace(/(?:lat|lng|lon|b|l|v[ĩi]\s*[đd][ộo]|kinh\s*[đd][ộo])\s*[:=]?\s*$/i, ''));
+                    const after = cleanNoteSnippet(workLine.slice(d2.end));
+                    const { name, extraNote } = splitNameAndNote(before, after, explicitNote, points.length + 1);
+                    points.push({
+                        name,
+                        system: 'wgs84',
+                        x: null,
+                        y: null,
+                        lat: cls.lat,
+                        lng: cls.lng,
+                        h: hVal,
+                        note: extraNote,
+                        swapped: !!cls.swapped,
+                        confidence: 0.96,
+                        rawLine
+                    });
+                    continue;
+                }
+            }
+
+            // Bước E: Thử bắt các giá trị có gán nhãn trục rõ ràng (X=..., Y=..., Lat=..., Lng=...)
+            const axisHits = [];
+            let am;
+            LABELED_AXIS_RE.lastIndex = 0;
+            while ((am = LABELED_AXIS_RE.exec(maskedLine)) !== null) {
+                const rawLbl = foldText(am[1]).replace(/\s+/g, '');
+                const val = parseFlexibleNumber(am[2]);
+                if (!Number.isFinite(val)) continue;
+                let normLbl = rawLbl;
+                if (rawLbl === 'vido') normLbl = 'lat';
+                else if (rawLbl === 'kinhdo') normLbl = 'lng';
+                axisHits.push({ lbl: normLbl, val, start: am.index, end: am.index + am[0].length });
+            }
+
+            if (axisHits.length >= 2) {
+                flushPending();
+                // Hỗ trợ cả trường hợp nhiều điểm trên cùng 1 dòng có gắn nhãn X/Y lặp lại
+                for (let k = 0; k + 1 < axisHits.length; k += 2) {
+                    const a1 = axisHits[k], a2 = axisHits[k + 1];
+                    const cls = classifyPair(a1.val, a2.val, a1.lbl, a2.lbl);
+                    if (!cls) continue;
+                    if (cls.swapped) swappedCount++;
+                    const segStart = k === 0 ? 0 : axisHits[k - 1].end;
+                    const segEnd = (k + 2 < axisHits.length) ? axisHits[k + 2].start : workLine.length;
+                    const before = cleanNoteSnippet(workLine.slice(segStart, a1.start));
+                    const after = cleanNoteSnippet(workLine.slice(a2.end, segEnd));
+                    const { name, extraNote } = splitNameAndNote(before, after, k === 0 ? explicitNote : '', points.length + 1);
+                    points.push({
+                        name,
+                        system: cls.system,
+                        x: cls.system === 'vn2000' ? cls.x : null,
+                        y: cls.system === 'vn2000' ? cls.y : null,
+                        lat: cls.system === 'wgs84' ? cls.lat : null,
+                        lng: cls.system === 'wgs84' ? cls.lng : null,
+                        h: hVal,
+                        note: extraNote,
+                        swapped: !!cls.swapped,
+                        confidence: 0.97,
+                        rawLine
+                    });
+                }
+                continue;
+            }
+
+            // Nếu dòng chỉ có 1 trục gán nhãn VÀ không chứa thêm số tọa độ nào khác cùng dòng (vd dòng 1: "X: 1191942.3", dòng 2: "Y: 603797.3") → gom vào pendingBlock
+            const restAfterSingleHit = axisHits.length === 1
+                ? (maskedLine.slice(0, axisHits[0].start) + ' ' + maskedLine.slice(axisHits[0].end))
+                : '';
+            const hasAnotherCoordNumOnLine = axisHits.length === 1 && /\d{5,}|\d{1,3}[.,]\d{3,}/.test(restAfterSingleHit);
+            if (axisHits.length === 1 && !hasAnotherCoordNumOnLine) {
+                const hit = axisHits[0];
+                const isX = (hit.lbl === 'x' || hit.lbl === 'n' || hit.lbl === 'bac');
+                const isY = (hit.lbl === 'y' || hit.lbl === 'e' || hit.lbl === 'dong');
+                const isLat = (hit.lbl === 'lat' || hit.lbl === 'b');
+                const isLng = (hit.lbl === 'lng' || hit.lbl === 'lon' || hit.lbl === 'long' || hit.lbl === 'l');
+                const needNew = !pendingBlock
+                    || (isX && pendingBlock.x !== null)
+                    || (isY && pendingBlock.y !== null)
+                    || (isLat && pendingBlock.lat !== null)
+                    || (isLng && pendingBlock.lng !== null);
+                if (needNew) {
+                    flushPending();
+                    pendingBlock = { name: '', x: null, y: null, lat: null, lng: null, h: hVal, note: explicitNote, rawLines: [] };
+                }
+                if (isX) pendingBlock.x = hit.val;
+                else if (isY) pendingBlock.y = hit.val;
+                else if (isLat) pendingBlock.lat = hit.val;
+                else if (isLng) pendingBlock.lng = hit.val;
+                if (hVal !== null) pendingBlock.h = hVal;
+                const beforeHit = cleanNoteSnippet(workLine.slice(0, hit.start));
+                const afterHit = cleanNoteSnippet(workLine.slice(hit.end));
+                if (!pendingBlock.name && beforeHit) {
+                    const parsed = splitNameAndNote(beforeHit, '', '', points.length + 1);
+                    if (parsed.hadExplicitName) pendingBlock.name = parsed.name;
+                    if (parsed.extraNote) pendingBlock.note = pendingBlock.note ? `${pendingBlock.note}; ${parsed.extraNote}` : parsed.extraNote;
+                }
+                if (afterHit) pendingBlock.note = pendingBlock.note ? `${pendingBlock.note}; ${afterHit}` : afterHit;
+                pendingBlock.rawLines.push(rawLine);
+                continue;
+            }
+
+            // Kiểm tra dòng chỉ chứa "Tên mốc: M1" / "Điểm 1:" ngay trước cặp X/Y nhiều dòng
+            const onlyNameMatch = rawLine.match(/^(?:t[êe]n(?:\s*m[ốo]c|\s*[đd]i[ểe]m)?|m[ốo]c|[đd][ỉi]nh|c[ọo]c|[đd]i[ểe]m)\s*[:=\-]?\s*([^\d\r\n]{0,20}\d*[a-zA-Z0-9_\-.]*)(?:\s*[-–—|]\s*(.+))?$/i);
+            if (onlyNameMatch && !/\d{4,}/.test(rawLine)) {
+                flushPending();
+                pendingBlock = {
+                    name: cleanNoteSnippet(onlyNameMatch[1]),
+                    x: null, y: null, lat: null, lng: null, h: null,
+                    note: cleanNoteSnippet(onlyNameMatch[2] || explicitNote),
+                    rawLines: [rawLine]
+                };
+                continue;
+            }
+
+            // Bước F: Dòng dạng bảng (Tab / ; / |) hoặc văn bản tự do không có nhãn X/Y → trích số tọa độ ứng viên
+            flushPending();
+            const tabularResult = tryParseTabularLine(workLine, explicitNote, hVal, points.length + 1);
+            if (tabularResult) {
+                if (tabularResult.swapped) swappedCount++;
+                points.push(Object.assign(tabularResult, { rawLine }));
+                continue;
+            }
+
+            // Quét tất cả số ứng viên trong câu tự do (bỏ qua STT nhỏ ở đầu dòng)
+            const numRe = /-?\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?/g;
+            const nums = [];
+            let nm;
+            while ((nm = numRe.exec(maskedLine)) !== null) {
+                const rawTok = nm[0];
+                // Tránh dính chữ cái ngay trước số như "M1", "DC02", "P3", "22kV"
+                const prevCh = nm.index > 0 ? maskedLine[nm.index - 1] : ' ';
+                const nextCh = maskedLine[nm.index + rawTok.length] || ' ';
+                if (/[a-zA-ZÀ-ỹ_]/.test(prevCh) || /[a-zA-ZÀ-ỹ]/.test(nextCh)) {
+                    // Cho phép hậu tố đơn vị 'm' ngay sau số tọa độ (vd 1191942.3m)
+                    if (!((nextCh === 'm' || nextCh === 'M') && !/[a-zA-ZÀ-ỹ]/.test(maskedLine[nm.index + rawTok.length + 1] || ''))) {
+                        continue;
+                    }
+                }
+                const val = parseFlexibleNumber(rawTok);
+                if (Number.isFinite(val)) {
+                    nums.push({ val, raw: rawTok, start: nm.index, end: nm.index + rawTok.length });
+                }
+            }
+
+            // Tìm cặp tọa độ hợp lệ tốt nhất trong mảng nums (ưu tiên VN-2000 trước, rồi WGS-84)
+            let pickedPair = null;
+            for (let i = 0; i + 1 < nums.length; i++) {
+                const n1 = nums[i], n2 = nums[i + 1];
+                const cls = classifyPair(n1.val, n2.val, '', '');
+                if (cls) {
+                    // Tránh nhận nhầm cặp STT + Vĩ độ (VD: "1  10.7769  106.7009"): nếu n2 & nums[i+2] là cặp đẹp hơn thì bỏ qua i
+                    if (i + 2 < nums.length && Number.isInteger(n1.val) && n1.val >= 1 && n1.val <= 500) {
+                        const altCls = classifyPair(nums[i + 1].val, nums[i + 2].val, '', '');
+                        if (altCls) continue;
+                    }
+                    pickedPair = { n1, n2, cls, nextIdx: i + 2 };
+                    break;
+                }
+            }
+
+            if (pickedPair) {
+                if (pickedPair.cls.swapped) swappedCount++;
+                // Kiểm tra số thứ 3 ngay sau cặp tọa độ có phải cao độ H không
+                let endPos = pickedPair.n2.end;
+                if (hVal === null && pickedPair.nextIdx < nums.length) {
+                    const candH = nums[pickedPair.nextIdx];
+                    const between = maskedLine.slice(pickedPair.n2.end, candH.start).trim();
+                    if (/^[,;\t|]?$/.test(between) && Math.abs(candH.val) < 4500 && !isLikelyWgs84Pair(candH.val, 106)) {
+                        hVal = candH.val;
+                        endPos = candH.end;
+                    }
+                }
+                const before = cleanNoteSnippet(workLine.slice(0, pickedPair.n1.start));
+                const after = cleanNoteSnippet(workLine.slice(endPos));
+                const { name, extraNote } = splitNameAndNote(before, after, explicitNote, points.length + 1);
+                points.push({
+                    name,
+                    system: pickedPair.cls.system,
+                    x: pickedPair.cls.system === 'vn2000' ? pickedPair.cls.x : null,
+                    y: pickedPair.cls.system === 'vn2000' ? pickedPair.cls.y : null,
+                    lat: pickedPair.cls.system === 'wgs84' ? pickedPair.cls.lat : null,
+                    lng: pickedPair.cls.system === 'wgs84' ? pickedPair.cls.lng : null,
+                    h: hVal,
+                    note: extraNote,
+                    swapped: !!pickedPair.cls.swapped,
+                    confidence: 0.90,
+                    rawLine
+                });
+            }
+        }
+        flushPending();
+
+        const vnCount = points.filter(p => p.system === 'vn2000').length;
+        const wgsCount = points.filter(p => p.system === 'wgs84').length;
+        const dominantSystem = points.length === 0 ? null : (vnCount > 0 && wgsCount > 0 ? 'mixed' : (vnCount > 0 ? 'vn2000' : 'wgs84'));
+
+        if (swappedCount > 0) {
+            warnings.push(`AI đã tự phát hiện và đảo đúng thứ tự trục cho ${swappedCount} điểm bị nhập ngược (Y↔X hoặc Lng↔Lat).`);
+        }
+        if (meta.detectedKtt !== null) {
+            warnings.push(`Phát hiện gợi ý KTT ${meta.detectedKtt}°${meta.detectedProvince ? ' (' + meta.detectedProvince + ')' : ''}${meta.detectedMui ? ', múi ' + meta.detectedMui + '°' : ''}.`);
+        }
+        if (points.length === 0) {
+            warnings.push('Không tìm thấy cặp tọa độ VN-2000 hoặc WGS-84 hợp lệ nào trong văn bản.');
+        }
+
+        const noteCount = points.filter(p => p.note).length;
+        const sysLabel = dominantSystem === 'vn2000' ? 'VN-2000 (X, Y)' : (dominantSystem === 'wgs84' ? 'WGS-84 (Lat, Lng)' : (dominantSystem === 'mixed' ? 'Hỗn hợp VN-2000 & WGS-84' : 'Không rõ'));
+        const summary = points.length > 0
+            ? `🧠 AI đã bóc tách ${points.length} mốc • Hệ: ${sysLabel}${noteCount > 0 ? ` • ${noteCount} ghi chú` : ''}${swappedCount > 0 ? ` • Tự đảo trục ${swappedCount} điểm` : ''}`
+            : '⚠️ AI chưa tìm thấy cặp tọa độ hợp lệ nào.';
+
+        return {
+            ok: points.length > 0,
+            points,
+            dominantSystem,
+            detectedKtt: meta.detectedKtt,
+            detectedProvince: meta.detectedProvince,
+            detectedMui: meta.detectedMui,
+            swappedCount,
+            warnings,
+            summary
+        };
+    }
+
+    function splitNameAndNote(beforeStr, afterStr, explicitNote, fallbackIdx) {
+        let name = '';
+        let hadExplicitName = false;
+        let noteParts = [];
+
+        let before = cleanNoteSnippet(beforeStr)
+            .replace(/^\d{1,3}\s*[.)\-–—]\s*/, '') // Bỏ STT dạng "1. ", "2) "
+            .trim();
+
+        if (before) {
+            // Ưu tiên 1: Dạng có tiền tố "Mốc 3 ...", "Đỉnh 1 ...", "Cọc A2 ...", "Điểm A ..."
+            const leadPointM = before.match(/^(t[êe]n(?:\s*m[ốo]c|\s*[đd]i[ểe]m)?|m[ốo]c|[đd][ỉi]nh|c[ọo]c|[đd]i[ểe]m)\s*[:=\-]?\s*([A-Za-zÀ-ỹ0-9][A-Za-zÀ-ỹ0-9_\-.]{0,14})(?:\s+(.+))?$/i);
+            if (leadPointM) {
+                const prefixRaw = leadPointM[1].trim();
+                const token = cleanNoteSnippet(leadPointM[2]);
+                const rest = cleanNoteSnippet(leadPointM[3] || '');
+                const isGenericTen = /^t[êe]n/i.test(prefixRaw);
+                if (token) {
+                    name = (!isGenericTen && token.length <= 4 && !/^(m|p|dc|kv)/i.test(token))
+                        ? `${prefixRaw} ${token}`
+                        : token;
+                    hadExplicitName = true;
+                }
+                if (rest) noteParts.push(rest);
+            } else if (before.length <= 22 && !/\s{2,}/.test(before)) {
+                // Chuỗi ngắn trước tọa độ (VD: "M1", "DC01", "Góc Đông Nam", "Trạm A")
+                const parenM = before.match(/^([^\s(]{1,16})\s*\(([^)]+)\)$/);
+                if (parenM) {
+                    name = cleanNoteSnippet(parenM[1]);
+                    noteParts.push(cleanNoteSnippet(parenM[2]));
+                    hadExplicitName = true;
+                } else {
+                    name = before;
+                    hadExplicitName = true;
+                }
+            } else {
+                // Câu dài trước tọa độ: thử tách mã mốc ở đầu câu, phần còn lại đưa vào Ghi chú
+                const leadCode = before.match(/^([A-Za-zÀ-ỹ]{1,6}[\-_]?\d{1,4}[A-Za-z]?)\s*[:\-–—,]?\s+(.+)$/);
+                if (leadCode) {
+                    name = cleanNoteSnippet(leadCode[1]);
+                    noteParts.push(cleanNoteSnippet(leadCode[2]));
+                    hadExplicitName = true;
+                } else {
+                    noteParts.push(before);
+                }
+            }
+        }
+
+        const cleanAfter = cleanNoteSnippet(afterStr)
+            .replace(/^(?:m|mét|met)\b[\s,;:\-–—]*/i, '')
+            .trim();
+        if (cleanAfter) noteParts.push(cleanAfter);
+        if (explicitNote) noteParts.push(cleanNoteSnippet(explicitNote));
+
+        // Loại bỏ phần trùng lặp & dấu câu thừa
+        const uniq = [];
+        noteParts.forEach(p => {
+            const c = cleanNoteSnippet(p);
+            if (c && !uniq.includes(c)) uniq.push(c);
+        });
+
+        return {
+            name: name || `M${fallbackIdx}`,
+            hadExplicitName,
+            extraNote: uniq.join(' — ')
+        };
+    }
+
+    function tryParseTabularLine(line, explicitNote, hVal, fallbackIdx) {
+        let cols = null;
+        if (line.includes('\t')) cols = line.split('\t').map(s => s.trim());
+        else if (line.includes('|')) cols = line.split('|').map(s => s.trim()).filter(Boolean);
+        else if (line.includes(';')) cols = line.split(';').map(s => s.trim());
+        if (!cols || cols.length < 2) return null;
+
+        // Tìm vị trí cặp cột số tọa độ liên tiếp
+        let coordStart = -1;
+        let cls = null;
+        for (let i = 0; i + 1 < cols.length; i++) {
+            const v1 = parseFlexibleNumber(cols[i]);
+            const v2 = parseFlexibleNumber(cols[i + 1]);
+            const c = classifyPair(v1, v2, '', '');
+            if (c) {
+                // Nếu cột i là STT nhỏ (1..500) và cột i+1, i+2 tạo cặp hợp lệ thì dịch sang phải
+                if (i + 2 < cols.length && Number.isInteger(v1) && v1 >= 1 && v1 <= 500) {
+                    const cNext = classifyPair(parseFlexibleNumber(cols[i + 1]), parseFlexibleNumber(cols[i + 2]), '', '');
+                    if (cNext) continue;
+                }
+                coordStart = i;
+                cls = c;
+                break;
+            }
+        }
+        if (coordStart < 0 || !cls) return null;
+
+        // Cột trước coordStart → Tên mốc (bỏ cột STT nếu có 2 cột trước)
+        let name = '';
+        if (coordStart === 1) {
+            const c0 = cleanNoteSnippet(cols[0]);
+            name = /^\d+$/.test(c0) ? `M${c0}` : c0;
+        } else if (coordStart >= 2) {
+            // Thường cột 0 = STT, cột 1 = Tên mốc
+            const c1 = cleanNoteSnippet(cols[1]);
+            const c0 = cleanNoteSnippet(cols[0]);
+            name = c1 || (/^\d+$/.test(c0) ? `M${c0}` : c0);
+        }
+
+        // Các cột sau cặp tọa độ → kiểm tra Cao độ H (nếu là số nhỏ) + Ghi chú
+        let finalH = hVal;
+        const tailNotes = [];
+        for (let j = coordStart + 2; j < cols.length; j++) {
+            const cell = cleanNoteSnippet(cols[j]);
+            if (!cell) continue;
+            const num = parseFlexibleNumber(cell);
+            if (finalH === null && j === coordStart + 2 && Number.isFinite(num) && Math.abs(num) < 4500 && !/[a-zA-ZÀ-ỹ]/.test(cell)) {
+                finalH = num;
+            } else {
+                tailNotes.push(cell);
+            }
+        }
+        if (explicitNote) tailNotes.push(cleanNoteSnippet(explicitNote));
+
+        return {
+            name: name || `M${fallbackIdx}`,
+            system: cls.system,
+            x: cls.system === 'vn2000' ? cls.x : null,
+            y: cls.system === 'vn2000' ? cls.y : null,
+            lat: cls.system === 'wgs84' ? cls.lat : null,
+            lng: cls.system === 'wgs84' ? cls.lng : null,
+            h: finalH,
+            note: tailNotes.filter(Boolean).join(' — '),
+            swapped: !!cls.swapped,
+            confidence: 0.95
+        };
+    }
+
     const api = {
         foldText,
         fnv1a,
@@ -472,6 +1145,7 @@
         resolveLabelToIntent,
         infer,
         getInfo,
+        extractCoordinates,
         KNOWLEDGE_BASE
     };
 

@@ -1,6 +1,19 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-15: HUẤN LUYỆN RIÊNG VN2000 MINI AI CHẠY NGOẠI TUYẾN HIỂU TOÀN BỘ ỨNG DỤNG (v2.8.69)
+## Phiên hiện tại — 2026-12-15: TRƯỜNG GHI CHÚ ĐIỂM/KHỐI, AI BÓC TÁCH TỌA ĐỘ & TÙY CHỈNH THỜI GIAN + CẢNH BÁO THIẾU ẢNH ESRI WAYBACK (v2.8.70)
+- **Yêu cầu**:
+  1. Bổ sung trường **"Ghi chú"** cho điểm/đỉnh/khối trên MiniCAD và Chuyển đổi tọa độ + AI tự bóc tách dữ liệu tọa độ tự do khi nhập chuyển đổi tọa độ.
+  2. Nâng cấp **Ảnh vệ tinh lịch sử Esri Wayback (2014–2026)**: thông báo rõ khi giai đoạn chưa có hình ảnh (hoặc đang hiển thị lại ảnh mốc cũ tại vị trí đang xem) tránh nhầm lẫn mốc thời gian, đồng thời cho phép tùy chỉnh bước thời gian (`1 tháng / 3 tháng / 6 tháng / 1 năm / 2 năm / 3 năm / tất cả mốc`).
+- **Đã làm**:
+  - `src/ai/vn2000_mini_ai.js`: thêm `Vn2000MiniAI.extractCoordinates(rawText, ctx)` chạy ngoại tuyến `< 5 ms` bóc tách văn bản Zalo/PDF/Word/Excel/DMS, dấu ngăn nghìn VN, tự đảo trục `Y↔X`/`Lng↔Lat`, cao độ `H/Z`, KTT/Múi, tự tách Tên mốc & Ghi chú.
+  - `index.html`, `app.js`: thêm nút `🧠 AI Bóc tách` cho Đơn điểm (`#boxSingleAiExtract`) và Đa điểm (`#btnMultiAiExtractToolbar`, `#btnMultiAiExtract`); thêm cột/ô **Ghi chú** chỉnh sửa trực tiếp ở Đơn điểm (`#resPtNoteRow`), Đa điểm (`#tblMultiInputPoints`, `#tblMultiTransResult`, `#modalMultiSavePoints`), Chấm bản đồ (`#sheetPanelMulti`), và MiniCAD (`#cadActiveShapeNote`, `updateShapeNote()`, `updateVertexNote()`, `#modalCadAreaTable`, `#cadBlocksStatsPanel`, popup sửa nhanh `#txtCadQuickNoteInput`, xuất KML/KMZ/GeoJSON/CSV).
+  - `src/core/earth_3d.js`, `index.html`, `src/ui/earth_glass.css`: thêm bộ chọn `#selEarthTimelineStep` (`1m/3m/6m/1y/2y/3y/all`), `buildWaybackTimelineSlots()`, `evaluateWaybackTilemapResponse()`, kiểm tra ảnh theo vị trí thực tế qua `tilemap` API & `tileerror`, thanh cảnh báo `#earthTimelineStatus` (`is-ok`/`is-warn`/`is-empty`) kèm nút nhảy nhanh `⏭ Mốc có ảnh gần nhất`.
+  - Đồng bộ `v2.8.70` trên `sw.js`, `index.html`, `package.json`, `feature_list.json` (`F-024`), thêm `tests/note_field_and_ai_coord_extract.test.js`.
+- **Kiểm thử**: **781/781 tests PASS (10 suites, 0 fail)** + Playwright E2E thật xác thực đầy đủ tính năng & Responsive Mobile `390×844` Dark/Light/Field (`0px` tràn ngang, `0` lỗi JS).
+
+---
+
+## Phiên trước — 2026-12-15: HUẤN LUYỆN RIÊNG VN2000 MINI AI CHẠY NGOẠI TUYẾN HIỂU TOÀN BỘ ỨNG DỤNG (v2.8.69)
 - **Yêu cầu**: Huấn luyện riêng 1 mô hình AI Mini chạy trực tiếp để hoạt động và hiểu được ứng dụng (thay thế tình trạng AI chưa chạy do máy chủ 503 / phải tải GGUF 400 MB).
 - **Đã làm**:
   - `tools/ai/train_mini_ai.js` (`npm run train:ai`): huấn luyện mạng nơ-ron `Sparse(2048) → DenseReLU(72) → Softmax(55)` (151,543 tham số, AdamW + Cosine LR + Dropout + Label Smoothing + Int8 Quantization) trên 1,202 mẫu tiếng Việt chuyên biệt (0 rò rỉ khỏi 3 bộ đánh giá), xuất trọng số Int8 `src/ai/vn2000_mini_ai_weights.js` (~200 KB) và báo cáo `docs/ai/mini_ai_training_report.json`.

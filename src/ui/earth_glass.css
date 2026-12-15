@@ -478,6 +478,16 @@ body[data-theme="light"] #btnMapFab3D:not(.active) .earth-fab-badge {
   font-size: 11.5px;
   font-weight: 700;
 }
+.earth-timeline-date.is-warn {
+  background: rgba(245, 158, 11, 0.22);
+  border-color: rgba(251, 191, 36, 0.65);
+  color: #fde68a;
+}
+.earth-timeline-date.is-empty {
+  background: rgba(239, 68, 68, 0.24);
+  border-color: rgba(248, 113, 113, 0.7);
+  color: #fecaca;
+}
 .earth-timeline-controls {
   display: flex;
   align-items: center;
@@ -520,15 +530,84 @@ body[data-theme="light"] #btnMapFab3D:not(.active) .earth-fab-badge {
   accent-color: #38bdf8;
   cursor: pointer;
 }
+.earth-timeline-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 9px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  line-height: 1.38;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  background: rgba(15, 23, 42, 0.72);
+  color: #e2e8f0;
+}
+.earth-timeline-status.is-ok {
+  border-color: rgba(52, 211, 153, 0.38);
+  background: rgba(6, 78, 59, 0.35);
+  color: #d1fae5;
+}
+.earth-timeline-status.is-warn {
+  border-color: rgba(251, 191, 36, 0.58);
+  background: rgba(120, 53, 15, 0.48);
+  color: #fef3c7;
+  font-weight: 600;
+}
+.earth-timeline-status.is-empty {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(127, 29, 29, 0.52);
+  color: #fee2e2;
+  font-weight: 600;
+}
+.earth-tl-status-txt {
+  flex: 1 1 220px;
+}
+.earth-tl-jump-btn {
+  flex: none;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.7);
+  background: rgba(245, 158, 11, 0.28);
+  color: #fef3c7;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.earth-tl-jump-btn:hover {
+  background: rgba(245, 158, 11, 0.45);
+}
 .earth-timeline-opacity-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: #cbd5e1;
 }
+.earth-timeline-step-wrap,
+.earth-timeline-op-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.earth-timeline-step-select {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
 .earth-timeline-opacity-row input {
-  width: 96px;
+  width: 88px;
   accent-color: #34d399;
 }
 
@@ -647,6 +726,46 @@ body[data-theme="light"] .earth-timeline-date {
   border-color: #7dd3fc;
   color: #0c4a6e;
 }
+body[data-theme="light"] .earth-timeline-date.is-warn {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+body[data-theme="light"] .earth-timeline-date.is-empty {
+  background: #fee2e2;
+  border-color: #ef4444;
+  color: #991b1b;
+}
+body[data-theme="light"] .earth-timeline-status {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+body[data-theme="light"] .earth-timeline-status.is-ok {
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #065f46;
+}
+body[data-theme="light"] .earth-timeline-status.is-warn {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+body[data-theme="light"] .earth-timeline-status.is-empty {
+  background: #fef2f2;
+  border-color: #f87171;
+  color: #991b1b;
+}
+body[data-theme="light"] .earth-tl-jump-btn {
+  background: #fef3c7;
+  border-color: #d97706;
+  color: #78350f;
+}
+body[data-theme="light"] .earth-timeline-step-select {
+  background: #ffffff;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
 body[data-theme="light"] .earth-timeline-opacity-row {
   color: #334155;
 }
@@ -682,11 +801,17 @@ body[data-theme="light"].field-mode .earth-telemetry-bar {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
-body.field-mode :is(.earth-search-input, .earth-search-item, .earth-ctrl-btn, .earth-tl-btn, .earth-basemap-3d-select),
-body[data-theme="light"].field-mode :is(.earth-search-input, .earth-search-item, .earth-ctrl-btn, .earth-tl-btn, .earth-basemap-3d-select) {
+body.field-mode :is(.earth-search-input, .earth-search-item, .earth-ctrl-btn, .earth-tl-btn, .earth-basemap-3d-select, .earth-timeline-step-select, .earth-timeline-status),
+body[data-theme="light"].field-mode :is(.earth-search-input, .earth-search-item, .earth-ctrl-btn, .earth-tl-btn, .earth-basemap-3d-select, .earth-timeline-step-select, .earth-timeline-status) {
   background: #141414 !important;
   border-color: #ffdf00 !important;
   color: #ffffff !important;
+}
+body.field-mode .earth-timeline-status.is-warn,
+body[data-theme="light"].field-mode .earth-timeline-status.is-warn,
+body.field-mode .earth-timeline-status.is-empty,
+body[data-theme="light"].field-mode .earth-timeline-status.is-empty {
+  color: #ffdf00 !important;
 }
 body.field-mode .earth-search-input,
 body[data-theme="light"].field-mode .earth-search-input {
@@ -697,8 +822,8 @@ body.field-mode :is(.earth-tel-lbl, .earth-tel-elev, .earth-tel-eye, .earth-time
 body[data-theme="light"].field-mode :is(.earth-tel-lbl, .earth-tel-elev, .earth-tel-eye, .earth-timeline-title, .earth-pitch-badge) {
   color: #ffdf00 !important;
 }
-body.field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.active, .earth-search-go),
-body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.active, .earth-search-go) {
+body.field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.active, .earth-search-go, .earth-tl-jump-btn),
+body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.active, .earth-search-go, .earth-tl-jump-btn) {
   background: #ffdf00 !important;
   border-color: #ffdf00 !important;
   color: #000000 !important;

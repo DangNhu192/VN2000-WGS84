@@ -3456,12 +3456,14 @@ const appTransform = {
 
             // Lưu trạng thái điểm vừa chuyển đổi
             const ptName = document.getElementById('txtSavePointName').value.trim() || 'Điểm Chuyển Đổi';
+            const ptNote = (document.getElementById('txtSavePointNote')?.value || '').trim();
             AppState.lastConvertedPoint = {
                 lat: lat,
                 lng: lng,
                 x: ptX,
                 y: ptY,
                 name: ptName,
+                note: ptNote,
                 ktt: AppState.kttVal,
                 k0: AppState.scaleFactor
             };
@@ -3523,12 +3525,14 @@ const appTransform = {
 
             // Lưu trạng thái điểm vừa chuyển đổi
             const ptName = document.getElementById('txtSavePointName').value.trim() || 'Điểm Chuyển Đổi';
+            const ptNote = (document.getElementById('txtSavePointNote')?.value || '').trim();
             AppState.lastConvertedPoint = {
                 lat: cLat,
                 lng: cLng,
                 x: x,
                 y: y,
                 name: ptName,
+                note: ptNote,
                 ktt: AppState.kttVal,
                 k0: AppState.scaleFactor
             };
@@ -3607,7 +3611,7 @@ const appTransform = {
 
     pasteCoords() {
         if (!navigator.clipboard || !navigator.clipboard.readText) {
-            const manual = prompt("Dán chuỗi tọa độ vào đây (VD: 10.345211, 106.113617 hoặc X, Y):");
+            const manual = prompt("Dán chuỗi tọa độ hoặc văn bản tự do vào đây (VD: M1: X=1191942.3 Y=603797.3 - Cọc bê tông):");
             if (manual) appTransform.parseAndFillString(manual);
             return;
         }
@@ -3619,7 +3623,114 @@ const appTransform = {
         });
     },
 
+    toggleSingleAiExtract(show) {
+        const box = document.getElementById('boxSingleAiExtract');
+        if (!box) return;
+        const nextOpen = (show === undefined) ? (box.style.display === 'none' || !box.style.display) : !!show;
+        box.style.display = nextOpen ? 'block' : 'none';
+        if (nextOpen) {
+            const ta = document.getElementById('txtSingleAiExtract');
+            if (ta) ta.focus();
+        }
+    },
+
+    _applyExtractedSinglePoint(pt, meta = {}) {
+        if (!pt) return false;
+        const nameEl = document.getElementById('txtSavePointName');
+        const noteEl = document.getElementById('txtSavePointNote');
+        if (nameEl && pt.name && !/^M\d+$/.test(pt.name)) {
+            nameEl.value = pt.name;
+        } else if (nameEl && pt.name && !nameEl.value.trim()) {
+            nameEl.value = pt.name;
+        }
+        if (noteEl && pt.note) {
+            noteEl.value = pt.note;
+        }
+        if (pt.system === 'vn2000' && pt.x !== null && pt.y !== null) {
+            document.getElementById('txtVn2kX').value = Number(pt.x).toFixed(3);
+            document.getElementById('txtVn2kY').value = Number(pt.y).toFixed(3);
+            this.vn2000ToWgs();
+            return true;
+        }
+        if (pt.system === 'wgs84' && pt.lat !== null && pt.lng !== null) {
+            document.getElementById('txtWgsLat').value = formatLatLong(Number(pt.lat), AppState.formatType);
+            document.getElementById('txtWgsLng').value = formatLatLong(Number(pt.lng), AppState.formatType);
+            this.wgsToVn2000();
+            return true;
+        }
+        return false;
+    },
+
+    runSingleAiExtract(rawOverride) {
+        const ta = document.getElementById('txtSingleAiExtract');
+        const statusEl = document.getElementById('singleAiExtractStatus');
+        const raw = (typeof rawOverride === 'string') ? rawOverride : (ta ? ta.value.trim() : '');
+        if (!raw) {
+            showToast("⚠️ Vui lòng dán văn bản tọa độ trước khi bấm AI Bóc tách!", true);
+            return null;
+        }
+        const ai = (typeof window !== 'undefined' && window.Vn2000MiniAI) || null;
+        if (!ai || typeof ai.extractCoordinates !== 'function') {
+            this.parseAndFillString(raw);
+            return null;
+        }
+        const provinces = (typeof PROVINCES !== 'undefined' && Array.isArray(PROVINCES)) ? PROVINCES : [];
+        const res = ai.extractCoordinates(raw, { provinces });
+        if (!res.ok || !res.points.length) {
+            if (statusEl) {
+                statusEl.style.display = 'block';
+                statusEl.innerHTML = `<span style="color:#fca5a5;">${escapeHtml(res.summary)}</span>`;
+            }
+            showToast("⚠️ AI chưa tìm thấy cặp tọa độ hợp lệ trong văn bản!", true);
+            return res;
+        }
+
+        this._lastSingleAiBatch = res;
+        const first = res.points[0];
+        this._applyExtractedSinglePoint(first, res);
+
+        if (statusEl) {
+            statusEl.style.display = 'block';
+            const warnHtml = res.warnings.length ? `<div style="color:#fde68a; margin-top:2px;">• ${res.warnings.map(escapeHtml).join('<br>• ')}</div>` : '';
+            const multiBtn = res.points.length > 1
+                ? `<div style="margin-top:5px;"><button type="button" class="btn-sm btn-blue" style="font-size:11px; padding:3px 8px;" onclick="appTransform.sendLastAiBatchToMulti()">📑 Nạp cả ${res.points.length} mốc sang Đa điểm ➔</button></div>`
+                : '';
+            statusEl.innerHTML = `<div><b>${escapeHtml(res.summary)}</b></div>${warnHtml}${multiBtn}`;
+        }
+        showToast(res.summary, true);
+        return res;
+    },
+
+    sendLastAiBatchToMulti() {
+        const batch = this._lastSingleAiBatch;
+        if (!batch || !Array.isArray(batch.points) || !batch.points.length) return;
+        this._ingestAiExtractedPoints(batch);
+        this.switchTransformSubTab('multi');
+    },
+
     parseAndFillString(text) {
+        const ai = (typeof window !== 'undefined' && window.Vn2000MiniAI) || null;
+        if (ai && typeof ai.extractCoordinates === 'function') {
+            const provinces = (typeof PROVINCES !== 'undefined' && Array.isArray(PROVINCES)) ? PROVINCES : [];
+            const res = ai.extractCoordinates(text, { provinces });
+            if (res && res.ok && res.points.length > 0) {
+                const pt = res.points[0];
+                const nameEl = document.getElementById('txtSavePointName');
+                const noteEl = document.getElementById('txtSavePointNote');
+                if (nameEl && pt.name && !/^M\d+$/.test(pt.name)) nameEl.value = pt.name;
+                if (noteEl && pt.note) noteEl.value = pt.note;
+                if (pt.system === 'vn2000') {
+                    document.getElementById('txtVn2kX').value = Number(pt.x).toFixed(3);
+                    document.getElementById('txtVn2kY').value = Number(pt.y).toFixed(3);
+                    showToast(`🧠 Đã bóc tách & dán tọa độ VN-2000 (${pt.name})${pt.note ? ' kèm ghi chú' : ''}!`);
+                } else {
+                    document.getElementById('txtWgsLat').value = formatLatLong(Number(pt.lat), AppState.formatType);
+                    document.getElementById('txtWgsLng').value = formatLatLong(Number(pt.lng), AppState.formatType);
+                    showToast(`🧠 Đã bóc tách & dán tọa độ WGS-84 (${pt.name})${pt.note ? ' kèm ghi chú' : ''}!`);
+                }
+                return;
+            }
+        }
         const clean = text.replace(/,/g, ' ').replace(/;/g, ' ').replace(/\t/g, ' ').replace(/\s+/g, ' ').trim();
         const parts = clean.split(' ');
         if (parts.length >= 2) {
@@ -3864,6 +3975,7 @@ const appTransform = {
                     y: p.y || null,
                     lat: p.lat || null,
                     lng: p.lng || null,
+                    note: p.note || '',
                     selected: true
                 });
                 added++;
@@ -3903,6 +4015,7 @@ const appTransform = {
                     y: hasX ? parseFloat(p.y).toFixed(3) : null,
                     lat: hasLat ? parseFloat(p.lat).toFixed(6) : null,
                     lng: hasLat ? parseFloat(p.lng).toFixed(6) : null,
+                    note: p.note || '',
                     selected: true
                 });
                 added++;
@@ -3926,13 +4039,92 @@ const appTransform = {
         }
     },
 
+    openMultiAiExtract() {
+        this.togglePasteMultiModal(true);
+        const banner = document.getElementById('multiAiExtractBanner');
+        if (banner) {
+            banner.style.display = 'block';
+            banner.innerHTML = '💡 <b>Chế độ AI Bóc tách:</b> Dán trực tiếp tin nhắn Zalo, bảng Word/PDF/Excel, tọa độ DMS hay văn bản lẫn mô tả rồi bấm <b>🧠 AI Bóc tách thông minh</b> — hệ thống sẽ tự nhận hệ VN-2000/WGS-84, tự đảo trục nếu ngược và điền sẵn <b>Tên mốc</b> + <b>Ghi chú</b>.';
+        }
+    },
+
+    _ingestAiExtractedPoints(res) {
+        if (!res || !res.ok || !Array.isArray(res.points) || !res.points.length) return 0;
+        const wasEmpty = this.multiPoints.length === 0;
+        if (wasEmpty && (res.dominantSystem === 'vn2000' || res.dominantSystem === 'wgs84')) {
+            this.multiDirection = (res.dominantSystem === 'vn2000') ? 'vn2k2wgs' : 'wgs2vn2k';
+            const btn = document.getElementById('btnToggleMultiDirection');
+            if (btn) {
+                btn.innerText = this.multiDirection === 'vn2k2wgs' ? '🔄 Nguồn: VN-2000 ➔ WGS-84' : '🔄 Nguồn: WGS-84 ➔ VN-2000';
+            }
+        }
+        let added = 0;
+        res.points.forEach(p => {
+            const isVn = p.system === 'vn2000';
+            const c1Str = isVn ? Number(p.x).toFixed(3) : Number(p.lat).toFixed(6);
+            const c2Str = isVn ? Number(p.y).toFixed(3) : Number(p.lng).toFixed(6);
+            this.multiPoints.push({
+                id: Date.now() + Math.random() + added,
+                name: p.name || `M${this.multiPoints.length + 1}`,
+                c1: c1Str,
+                c2: c2Str,
+                x: isVn ? c1Str : null,
+                y: isVn ? c2Str : null,
+                lat: !isVn ? c1Str : null,
+                lng: !isVn ? c2Str : null,
+                h: p.h !== null && p.h !== undefined ? p.h : null,
+                note: p.note || '',
+                selected: true
+            });
+            added++;
+        });
+        this.renderMultiTransPoints();
+        return added;
+    },
+
+    aiExtractMultiText(rawOverride) {
+        const ta = document.getElementById('txtMultiPasteArea');
+        const banner = document.getElementById('multiAiExtractBanner');
+        const raw = (typeof rawOverride === 'string') ? rawOverride : (ta ? ta.value.trim() : '');
+        if (!raw) {
+            showToast("⚠️ Vui lòng dán văn bản tọa độ trước khi chạy AI Bóc tách!", true);
+            return null;
+        }
+        const ai = (typeof window !== 'undefined' && window.Vn2000MiniAI) || null;
+        if (!ai || typeof ai.extractCoordinates !== 'function') {
+            this.parsePasteMultiText();
+            return null;
+        }
+        const provinces = (typeof PROVINCES !== 'undefined' && Array.isArray(PROVINCES)) ? PROVINCES : [];
+        const res = ai.extractCoordinates(raw, { provinces });
+        if (!res.ok || !res.points.length) {
+            if (banner) {
+                banner.style.display = 'block';
+                banner.innerHTML = `<span style="color:#fca5a5;">${escapeHtml(res.summary)}</span>`;
+            }
+            showToast("⚠️ AI không tìm thấy tọa độ hợp lệ nào trong văn bản dán!", true);
+            return res;
+        }
+        const added = this._ingestAiExtractedPoints(res);
+        if (ta && typeof rawOverride !== 'string') ta.value = '';
+        if (banner) {
+            banner.style.display = 'block';
+            const warnHtml = res.warnings.length ? `<div style="color:#fde68a; margin-top:2px;">• ${res.warnings.map(escapeHtml).join('<br>• ')}</div>` : '';
+            banner.innerHTML = `<div><b>${escapeHtml(res.summary)}</b></div>${warnHtml}`;
+        }
+        showToast(`🧠 AI đã bóc tách và nạp ${added} mốc vào bảng!`, true);
+        triggerHaptic('success');
+        return res;
+    },
+
     parsePasteMultiText() {
         const ta = document.getElementById('txtMultiPasteArea');
         if (!ta || !ta.value.trim()) {
             showToast("⚠️ Vui lòng dán văn bản tọa độ trước khi nạp!", true);
             return;
         }
-        const lines = ta.value.trim().split(/\r\n|\r|\n/);
+        const rawText = ta.value.trim();
+        const lines = rawText.split(/\r\n|\r|\n/);
         let added = 0;
 
         const cleanNumStr = (s) => {
@@ -3968,7 +4160,7 @@ const appTransform = {
                 tokens = clean.split(';').map(t => t.trim()).filter(Boolean);
             } else if (clean.includes(',') && !clean.includes('  ')) {
                 const commaParts = clean.split(',').map(t => t.trim()).filter(Boolean);
-                if (commaParts.length >= 2 && commaParts.every(p => !isNaN(parseFloat(cleanNumStr(p))))) {
+                if (commaParts.length >= 2 && commaParts.slice(0, 3).some(p => !isNaN(parseFloat(cleanNumStr(p))))) {
                     tokens = commaParts;
                 } else {
                     tokens = clean.split(/\s+/).map(t => t.trim()).filter(Boolean);
@@ -3979,27 +4171,31 @@ const appTransform = {
 
             if (tokens.length >= 2) {
                 let name = `P${this.multiPoints.length + 1}`;
-                let c1Str = '', c2Str = '';
+                let c1Str = '', c2Str = '', noteStr = '';
                 const num0 = parseFloat(cleanNumStr(tokens[0]));
 
                 if (tokens.length >= 4 && !isNaN(parseFloat(cleanNumStr(tokens[2]))) && !isNaN(parseFloat(cleanNumStr(tokens[3])))) {
-                    // STT Tên X Y
+                    // STT Tên X Y [Ghi chú...]
                     name = isNaN(parseFloat(cleanNumStr(tokens[1]))) ? tokens[1] : (isNaN(parseFloat(cleanNumStr(tokens[0]))) ? tokens[0] : `P${tokens[0]}`);
                     c1Str = cleanNumStr(tokens[2]);
                     c2Str = cleanNumStr(tokens[3]);
+                    if (tokens.length > 4) noteStr = tokens.slice(4).join(' ').trim();
                 } else if (tokens.length >= 3) {
                     if (isNaN(num0)) {
                         name = tokens[0];
                         c1Str = cleanNumStr(tokens[1]);
                         c2Str = cleanNumStr(tokens[2]);
+                        if (tokens.length > 3) noteStr = tokens.slice(3).join(' ').trim();
                     } else if (!isNaN(parseFloat(cleanNumStr(tokens[1]))) && !isNaN(parseFloat(cleanNumStr(tokens[2])))) {
                         name = `P${tokens[0]}`;
                         c1Str = cleanNumStr(tokens[1]);
                         c2Str = cleanNumStr(tokens[2]);
+                        if (tokens.length > 3) noteStr = tokens.slice(3).join(' ').trim();
                     } else {
                         name = tokens[0];
                         c1Str = cleanNumStr(tokens[1]);
                         c2Str = cleanNumStr(tokens[2]);
+                        if (tokens.length > 3) noteStr = tokens.slice(3).join(' ').trim();
                     }
                 } else {
                     c1Str = cleanNumStr(tokens[0]);
@@ -4018,6 +4214,7 @@ const appTransform = {
                         y: (n1 > 500000 || n2 > 500000) ? n2.toFixed(3) : null,
                         lat: (n1 <= 90 && n2 <= 180) ? n1.toFixed(6) : null,
                         lng: (n1 <= 90 && n2 <= 180) ? n2.toFixed(6) : null,
+                        note: noteStr,
                         selected: true
                     });
                     added++;
@@ -4030,6 +4227,9 @@ const appTransform = {
             this.togglePasteMultiModal(false);
             this.renderMultiTransPoints();
             showToast(`✓ Đã nạp thành công ${added} điểm vào danh sách!`, true);
+        } else if (typeof window !== 'undefined' && window.Vn2000MiniAI && typeof window.Vn2000MiniAI.extractCoordinates === 'function') {
+            // Tự động chuyển sang AI Bóc tách nếu dữ liệu dán là văn bản tự do không đúng dạng bảng
+            this.aiExtractMultiText(rawText);
         } else {
             showToast("⚠️ Không tìm thấy tọa độ hợp lệ nào trong văn bản dán!", true);
         }
@@ -4056,13 +4256,14 @@ const appTransform = {
         this.renderMultiTransPoints();
     },
 
-    addManualMultiPoint(name, c1, c2) {
+    addManualMultiPoint(name, c1, c2, note = '') {
         const nextIdx = this.multiPoints.length + 1;
         const newPt = {
             id: Date.now() + Math.random(),
             name: name || `M${nextIdx}`,
             c1: c1 !== undefined ? c1 : '',
             c2: c2 !== undefined ? c2 : '',
+            note: note || '',
             selected: true
         };
         this.multiPoints.push(newPt);
@@ -4078,12 +4279,18 @@ const appTransform = {
                 if (inputC1) inputC1.focus();
             }
         }, 60);
-        showToast(`➕ Đã thêm dòng mốc M${nextIdx}. Bạn có thể nhập trực tiếp số liệu.`);
+        showToast(`➕ Đã thêm dòng mốc ${newPt.name}. Bạn có thể nhập trực tiếp số liệu.`);
     },
 
     updatePointName(idx, val) {
         if (this.multiPoints[idx]) {
             this.multiPoints[idx].name = val;
+        }
+    },
+
+    updatePointNote(idx, val) {
+        if (this.multiPoints[idx]) {
+            this.multiPoints[idx].note = val;
         }
     },
 
@@ -4159,6 +4366,7 @@ const appTransform = {
         const resLat = document.getElementById('resWgsLat');
         const resLng = document.getElementById('resWgsLng');
         const ptName = (document.getElementById('txtSavePointName') && document.getElementById('txtSavePointName').value.trim()) || `M${this.multiPoints.length + 1}`;
+        const ptNote = (document.getElementById('txtSavePointNote')?.value || AppState.lastConvertedPoint?.note || '').trim();
 
         let c1 = '', c2 = '';
         if (resX && resX.innerText !== '--' && resY && resY.innerText !== '--') {
@@ -4181,7 +4389,7 @@ const appTransform = {
             return;
         }
 
-        this.addManualMultiPoint(ptName, c1, c2);
+        this.addManualMultiPoint(ptName, c1, c2, ptNote);
         this.switchTransformSubTab('multi');
         showToast(`✓ Đã đưa mốc "${ptName}" vào bảng Đa điểm!`, true);
     },
@@ -4205,7 +4413,7 @@ const appTransform = {
             }
         }
         if (lat && lng) {
-            appNav.openTransformMap({ mode: 'view', singlePoint: { lat: parseFloat(lat), lng: parseFloat(lng), name: pt.name } });
+            appNav.openTransformMap({ mode: 'view', singlePoint: { lat: parseFloat(lat), lng: parseFloat(lng), name: pt.name, note: pt.note || '' } });
         } else {
             showToast("⚠️ Vui lòng nhập đầy đủ tọa độ hợp lệ trước khi xem trên bản đồ!", true);
         }
@@ -4255,24 +4463,30 @@ const appTransform = {
             const p1Placeholder = isWgs ? 'VD: 10.345211' : 'VD: 1144058.623';
             const p2Placeholder = isWgs ? 'VD: 106.113617' : 'VD: 539624.574';
             const resHtml = pt.convertedStr ? `<span style="font-size: 11px; font-weight: 700; color: #4ade80;">${pt.convertedStr}</span>` : '<span style="color:#64748b; font-size: 11px;">(Chờ tính)</span>';
+            const safeName = escapeHtml(pt.name || '');
+            const safeNote = escapeHtml(pt.note || '');
 
             return `
                 <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); font-family: ui-monospace, monospace;">
                     <td style="text-align: center; padding: 4px;">
-                        <input type="checkbox" ${isChecked} onchange="appTransform.toggleSelectPoint(${idx}, this.checked)">
+                        <input type="checkbox" ${isChecked} onchange="appTransform.toggleSelectPoint(${idx}, this.checked)" aria-label="Chọn mốc ${idx + 1}">
                     </td>
                     <td style="text-align: center; color: #94a3b8; font-size: 11.5px;">${idx + 1}</td>
                     <td style="padding: 4px;">
-                        <input type="text" class="table-inline-input pt-name" value="${pt.name || ''}" placeholder="M${idx+1}" 
+                        <input type="text" class="table-inline-input pt-name" value="${safeName}" placeholder="M${idx+1}" aria-label="Tên mốc ${idx + 1}"
                           oninput="appTransform.updatePointName(${idx}, this.value)" style="width: 100%; min-width: 75px; height: 28px; padding: 2px 6px; font-size: 12px; font-weight: 700; color: #fbbf24; background: rgba(15,23,42,0.6); border: 1px solid rgba(251,191,36,0.3); border-radius: 4px;">
                     </td>
                     <td style="padding: 4px;">
-                        <input type="text" class="table-inline-input pt-coord1 font-mono" value="${c1Val === '---' ? '' : c1Val}" placeholder="${p1Placeholder}" 
+                        <input type="text" class="table-inline-input pt-coord1 font-mono" value="${c1Val === '---' ? '' : c1Val}" placeholder="${p1Placeholder}" aria-label="Tọa độ 1 mốc ${idx + 1}"
                           oninput="appTransform.updatePointCoord(${idx}, 'c1', this.value)" style="width: 100%; min-width: 115px; height: 28px; padding: 2px 6px; font-size: 12px; font-weight: 600; color: #4ade80; text-align: right; background: rgba(15,23,42,0.6); border: 1px solid rgba(74,222,128,0.3); border-radius: 4px;">
                     </td>
                     <td style="padding: 4px;">
-                        <input type="text" class="table-inline-input pt-coord2 font-mono" value="${c2Val === '---' ? '' : c2Val}" placeholder="${p2Placeholder}" 
+                        <input type="text" class="table-inline-input pt-coord2 font-mono" value="${c2Val === '---' ? '' : c2Val}" placeholder="${p2Placeholder}" aria-label="Tọa độ 2 mốc ${idx + 1}"
                           oninput="appTransform.updatePointCoord(${idx}, 'c2', this.value)" style="width: 100%; min-width: 115px; height: 28px; padding: 2px 6px; font-size: 12px; font-weight: 600; color: #38bdf8; text-align: right; background: rgba(15,23,42,0.6); border: 1px solid rgba(56,189,248,0.3); border-radius: 4px;">
+                    </td>
+                    <td style="padding: 4px;">
+                        <input type="text" class="table-inline-input pt-note" value="${safeNote}" placeholder="Ghi chú mô tả..." aria-label="Ghi chú mốc ${idx + 1}"
+                          oninput="appTransform.updatePointNote(${idx}, this.value)" style="width: 100%; min-width: 125px; height: 28px; padding: 2px 6px; font-size: 11.5px; color: #e2e8f0; background: rgba(15,23,42,0.6); border: 1px solid rgba(148,163,184,0.3); border-radius: 4px; font-family: inherit;">
                     </td>
                     <td style="padding: 4px; vertical-align: middle;">
                         <span id="resMultiCell_${idx}">${resHtml}</span>
@@ -4411,6 +4625,7 @@ const appTransform = {
                     y: 'Lỗi',
                     lat: 'Lỗi',
                     lng: 'Lỗi',
+                    note: pt.note || '',
                     ktt: `${AppState.provinceName} (Lỗi tọa độ)`
                 });
                 return;
@@ -4487,6 +4702,7 @@ const appTransform = {
                 y: String(y),
                 lat: String(lat),
                 lng: String(lng),
+                note: pt.note || '',
                 ktt: kttStr
             });
 
@@ -4531,12 +4747,13 @@ const appTransform = {
         tbody.innerHTML = this.multiConvertedResults.map(r => `
             <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); font-family: ui-monospace, monospace;">
                 <td style="padding: 6px; text-align: center; color: #94a3b8;">${r.stt}</td>
-                <td style="padding: 6px; font-weight: 700; color: #fbbf24;" class="selectable">${r.name}</td>
+                <td style="padding: 6px; font-weight: 700; color: #fbbf24;" class="selectable">${escapeHtml(r.name)}</td>
                 <td style="padding: 6px; text-align: right; color: #4ade80;" class="selectable">${r.x}</td>
                 <td style="padding: 6px; text-align: right; color: #4ade80;" class="selectable">${r.y}</td>
                 <td style="padding: 6px; text-align: right; color: #38bdf8;" class="selectable">${r.lat}</td>
                 <td style="padding: 6px; text-align: right; color: #38bdf8;" class="selectable">${r.lng}</td>
-                <td style="padding: 6px; color: #cbd5e1; font-size: 11px;">${r.ktt}</td>
+                <td style="padding: 6px; color: #e2e8f0; font-size: 11px; font-family: inherit;" class="selectable">${escapeHtml(r.note || '—')}</td>
+                <td style="padding: 6px; color: #cbd5e1; font-size: 11px;">${escapeHtml(r.ktt)}</td>
             </tr>
         `).join('');
 
@@ -4549,9 +4766,9 @@ const appTransform = {
             showToast("⚠️ Chưa có kết quả chuyển đổi để sao chép!", true);
             return;
         }
-        let lines = ["STT\tTên mốc\tVN-2000 X (Bắc)\tVN-2000 Y (Đông)\tWGS-84 Lat\tWGS-84 Lng\tKinh tuyến trục"];
+        let lines = ["STT\tTên mốc\tVN-2000 X (Bắc)\tVN-2000 Y (Đông)\tWGS-84 Lat\tWGS-84 Lng\tGhi chú\tKinh tuyến trục"];
         this.multiConvertedResults.forEach(r => {
-            lines.push(`${r.stt}\t${r.name}\t${r.x}\t${r.y}\t${r.lat}\t${r.lng}\t${r.ktt}`);
+            lines.push(`${r.stt}\t${r.name}\t${r.x}\t${r.y}\t${r.lat}\t${r.lng}\t${r.note || ''}\t${r.ktt}`);
         });
         const text = lines.join('\r\n');
         copyToClipboard(text);
@@ -4602,9 +4819,10 @@ const appTransform = {
             showToast("⚠️ Chưa có kết quả để xuất file!", true);
             return;
         }
-        let csv = "\uFEFFSTT,Ten_Moc,VN2000_X,VN2000_Y,WGS84_Lat,WGS84_Lng,Kinh_Tuyen_Truc\r\n";
+        const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        let csv = "\uFEFFSTT,Ten_Moc,VN2000_X,VN2000_Y,WGS84_Lat,WGS84_Lng,Ghi_Chu,Kinh_Tuyen_Truc\r\n";
         this.multiConvertedResults.forEach(r => {
-            csv += `${r.stt},"${r.name}",${r.x},${r.y},${r.lat},${r.lng},"${r.ktt}"\r\n`;
+            csv += `${r.stt},${escCsv(r.name)},${r.x},${r.y},${r.lat},${r.lng},${escCsv(r.note || '')},${escCsv(r.ktt)}\r\n`;
         });
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         const a = document.createElement('a');
@@ -4638,7 +4856,7 @@ const appTransform = {
             lng: r.lng !== 'Lỗi' ? r.lng : "0",
             mui: AppState.muiVal,
             ktt: `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`,
-            note: "Chuyển đổi đa điểm",
+            note: (r.note && r.note.trim()) ? r.note.trim() : "Chuyển đổi đa điểm",
             project: targetProj,
             time: new Date().toISOString()
         }));
@@ -4789,13 +5007,17 @@ const appTransform = {
             tr.innerHTML = `
                 <td style="text-align: center; padding: 6px;">
                     <input type="checkbox" class="multi-save-cb" value="${idx}" checked
-                        onchange="appTransform.updateMultiSaveSelectedCount()"
+                        onchange="appTransform.updateMultiSaveSelectedCount()" aria-label="Lưu mốc ${idx + 1}"
                         style="accent-color: #2dd4bf; width: 14px; height: 14px; cursor: pointer;">
                 </td>
                 <td style="text-align: center; color: #94a3b8; font-size: 11px;">${idx + 1}</td>
                 <td style="padding: 4px 6px;">
-                    <input type="text" class="app-input multi-save-name" data-idx="${idx}" value="${r.name || ('P' + (idx + 1))}"
+                    <input type="text" class="app-input multi-save-name" data-idx="${idx}" value="${escapeHtml(r.name || ('P' + (idx + 1)))}" aria-label="Tên mốc lưu ${idx + 1}"
                         style="height: 26px; width: 100%; font-size: 11.5px; font-weight: 700; color: #2dd4bf; padding: 0 6px;">
+                </td>
+                <td style="padding: 4px 6px;">
+                    <input type="text" class="app-input multi-save-note" data-idx="${idx}" value="${escapeHtml(r.note || '')}" placeholder="Ghi chú..." aria-label="Ghi chú mốc lưu ${idx + 1}"
+                        style="height: 26px; width: 100%; font-size: 11px; color: #e2e8f0; padding: 0 6px;">
                 </td>
                 <td style="text-align: right; font-family: ui-monospace, monospace; font-size: 11px; color: #f8fafc;">${parseFloat(r.x).toFixed(3)}</td>
                 <td style="text-align: right; font-family: ui-monospace, monospace; font-size: 11px; color: #f8fafc;">${parseFloat(r.y).toFixed(3)}</td>
@@ -4843,7 +5065,9 @@ const appTransform = {
             const r = valid[idx];
             if (!r) return;
             const nameInput = document.querySelector(`.multi-save-name[data-idx="${idx}"]`);
+            const noteInput = document.querySelector(`.multi-save-note[data-idx="${idx}"]`);
             const finalName = nameInput ? nameInput.value.trim() || r.name : r.name;
+            const finalNote = (noteInput ? noteInput.value.trim() : (r.note || '').trim()) || "Chuyển đổi đa điểm";
             ptsToSave.push({
                 id: Date.now() + idx,
                 name: finalName,
@@ -4854,7 +5078,7 @@ const appTransform = {
                 h: 0,
                 mui: AppState.muiVal || 3,
                 ktt: `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'`,
-                note: "Chuyển đổi đa điểm",
+                note: finalNote,
                 project: chosenProj,
                 time: new Date().toISOString()
             });
@@ -4987,6 +5211,8 @@ const appTransform = {
         if (!box || !pt) return;
         
         const elName = document.getElementById('resPtName');
+        const elNoteRow = document.getElementById('resPtNoteRow');
+        const elNote = document.getElementById('resPtNote');
         const elX = document.getElementById('resVn2kX');
         const elY = document.getElementById('resVn2kY');
         const elLat = document.getElementById('resWgsLat');
@@ -4994,6 +5220,15 @@ const appTransform = {
         const elKtt = document.getElementById('resKttInfo');
 
         if (elName) elName.innerText = pt.name;
+        const noteText = (pt.note || document.getElementById('txtSavePointNote')?.value || '').trim();
+        if (elNoteRow && elNote) {
+            if (noteText) {
+                elNote.innerText = noteText;
+                elNoteRow.style.display = '';
+            } else {
+                elNoteRow.style.display = 'none';
+            }
+        }
         if (elX) elX.innerText = parseFloat(pt.x).toFixed(3);
         if (elY) elY.innerText = parseFloat(pt.y).toFixed(3);
         if (elLat) elLat.innerText = formatLatLong(pt.lat, AppState.formatType);
@@ -5038,12 +5273,14 @@ const appTransform = {
             }
 
             const ptName = document.getElementById('txtSavePointName').value.trim() || 'Điểm Chuyển Đổi';
+            const ptNote = (document.getElementById('txtSavePointNote')?.value || '').trim();
             pt = {
                 lat: lat,
                 lng: lng,
                 x: x,
                 y: y,
                 name: ptName,
+                note: ptNote,
                 ktt: AppState.kttVal,
                 k0: AppState.scaleFactor
             };
@@ -5072,7 +5309,7 @@ const appTransform = {
                     const vn = convertWgsToVn2k(lat, lng, AppState.kttVal, AppState.scaleFactor);
                     x = vn.X || vn.x; y = vn.Y || vn.y;
                 }
-                pt = { lat, lng, x, y, name: 'Điểm Chuyển Đổi' };
+                pt = { lat, lng, x, y, name: 'Điểm Chuyển Đổi', note: (document.getElementById('txtSavePointNote')?.value || '').trim() };
                 AppState.lastConvertedPoint = pt;
             }
         }
@@ -5080,6 +5317,7 @@ const appTransform = {
             showToast("⚠️ Chưa có mốc chuyển đổi hợp lệ để xuất file!", true);
             return;
         }
+        const ptNote = (pt.note || document.getElementById('txtSavePointNote')?.value || '').trim();
         const ptObj = {
             id: 1,
             name: pt.name || 'M_CHUYENDO',
@@ -5090,7 +5328,7 @@ const appTransform = {
             h: parseFloat(pt.h) || 0,
             ktt: AppState.kttDeg ? `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2,'0')}'` : '105°45\'',
             mui: AppState.muiVal || 3,
-            note: `Chuyển đổi KTT ${currentKttLabel()}`
+            note: ptNote || `Chuyển đổi KTT ${currentKttLabel()}`
         };
         if (typeof appData !== 'undefined' && appData.openExportModal) {
             appData._customExportPoints = [ptObj];
@@ -5119,7 +5357,7 @@ const appTransform = {
                     const vn = convertWgsToVn2k(lat, lng, AppState.kttVal, AppState.scaleFactor);
                     x = vn.X || vn.x; y = vn.Y || vn.y;
                 }
-                pt = { lat, lng, x, y, name: 'Điểm Chuyển Đổi' };
+                pt = { lat, lng, x, y, name: 'Điểm Chuyển Đổi', note: (document.getElementById('txtSavePointNote')?.value || '').trim() };
                 AppState.lastConvertedPoint = pt;
             }
         }
@@ -5160,7 +5398,8 @@ const appTransform = {
         if (nameInput) nameInput.value = pt.name || 'M_CHUYENDO';
 
         const noteInput = document.getElementById('singleSavePointNote');
-        if (noteInput) noteInput.value = `Chuyển đổi KTT ${currentKttLabel()} (Múi ${AppState.muiVal || 3}°)`;
+        const existingNote = (pt.note || document.getElementById('txtSavePointNote')?.value || '').trim();
+        if (noteInput) noteInput.value = existingNote || `Chuyển đổi KTT ${currentKttLabel()} (Múi ${AppState.muiVal || 3}°)`;
 
         // Bảng xem trước thông số
         const tbody = document.getElementById('singleSavePreviewBody');
@@ -5294,6 +5533,7 @@ const appTransform = {
             return;
         }
 
+        const ptNote = ((pt && pt.note) || document.getElementById('txtSavePointNote')?.value || '').trim();
         const projName = AppState.currentProject || 'VN2000_SoLieu_DoDac.csv';
         if (typeof appData !== 'undefined' && appData.addPoint) {
             const pointObj = {
@@ -5303,7 +5543,7 @@ const appTransform = {
                 h: h,
                 lat: lat,
                 lng: lng,
-                note: `Chuyển đổi KTT ${currentKttLabel()}`
+                note: ptNote || `Chuyển đổi KTT ${currentKttLabel()}`
             };
             appData.addPoint(projName, pointObj);
             triggerHaptic('success');
@@ -5328,7 +5568,8 @@ const appTransform = {
             showToast("⚠️ Chưa có kết quả chuyển đổi!");
             return;
         }
-        const text = `Tên điểm: ${pt.name}\r\nVN-2000: X=${parseFloat(pt.x).toFixed(3)}, Y=${parseFloat(pt.y).toFixed(3)}\r\nWGS-84: Lat=${pt.lat.toFixed(7)}°, Lng=${pt.lng.toFixed(7)}°\r\nKTT: ${AppState.provinceName} (${currentKttLabel()}, Múi ${AppState.muiVal}°)`;
+        const noteLine = (pt.note && pt.note.trim()) ? `\r\nGhi chú: ${pt.note.trim()}` : '';
+        const text = `Tên điểm: ${pt.name}${noteLine}\r\nVN-2000: X=${parseFloat(pt.x).toFixed(3)}, Y=${parseFloat(pt.y).toFixed(3)}\r\nWGS-84: Lat=${pt.lat.toFixed(7)}°, Lng=${pt.lng.toFixed(7)}°\r\nKTT: ${AppState.provinceName} (${currentKttLabel()}, Múi ${AppState.muiVal}°)`;
         copyToClipboard(text);
     },
 
@@ -6889,7 +7130,7 @@ const appTransformMap = {
     addMultiPoint(lat, lng, vn) {
         if (!vn) vn = convertWgsToVn2k(lat, lng, AppState.kttVal, AppState.scaleFactor);
         const idx = this.pickedMultiPoints.length + 1;
-        const pt = { stt: idx, name: `P${idx}`, lat, lng, x: vn.X, y: vn.Y, selected: true };
+        const pt = { stt: idx, name: `P${idx}`, lat, lng, x: vn.X, y: vn.Y, note: '', selected: true };
         this.pickedMultiPoints.push(pt);
 
         this.updateActiveLayers();
@@ -6920,11 +7161,12 @@ const appTransformMap = {
             const xVal = (p.x !== undefined && p.x !== null) ? (typeof p.x === 'number' ? p.x.toFixed(3) : p.x) : '';
             const yVal = (p.y !== undefined && p.y !== null) ? (typeof p.y === 'number' ? p.y.toFixed(3) : p.y) : '';
             tr.innerHTML = `
-                <td><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="appTransformMap.toggleMultiPointSelect(${i}, this.checked)"></td>
+                <td><input type="checkbox" ${p.selected ? 'checked' : ''} onchange="appTransformMap.toggleMultiPointSelect(${i}, this.checked)" aria-label="Chọn điểm bản đồ ${i + 1}"></td>
                 <td>${p.stt}</td>
-                <td><input type="text" class="sheet-input" style="height: 24px; padding: 0 4px; font-size: 11px;" value="${p.name}" oninput="appTransformMap.updateMultiPointName(${i}, this.value)"></td>
-                <td><input type="text" class="sheet-input font-mono" style="height: 24px; padding: 0 4px; font-size: 11px; text-align: right;" value="${xVal}" oninput="appTransformMap.updateMultiPointCoord(${i}, 'x', this.value)"></td>
-                <td><input type="text" class="sheet-input font-mono" style="height: 24px; padding: 0 4px; font-size: 11px; text-align: right;" value="${yVal}" oninput="appTransformMap.updateMultiPointCoord(${i}, 'y', this.value)"></td>
+                <td><input type="text" class="sheet-input" style="height: 24px; padding: 0 4px; font-size: 11px;" value="${escapeHtml(p.name || '')}" oninput="appTransformMap.updateMultiPointName(${i}, this.value)" aria-label="Tên điểm bản đồ ${i + 1}"></td>
+                <td><input type="text" class="sheet-input font-mono" style="height: 24px; padding: 0 4px; font-size: 11px; text-align: right;" value="${xVal}" oninput="appTransformMap.updateMultiPointCoord(${i}, 'x', this.value)" aria-label="Tọa độ 1 điểm bản đồ ${i + 1}"></td>
+                <td><input type="text" class="sheet-input font-mono" style="height: 24px; padding: 0 4px; font-size: 11px; text-align: right;" value="${yVal}" oninput="appTransformMap.updateMultiPointCoord(${i}, 'y', this.value)" aria-label="Tọa độ 2 điểm bản đồ ${i + 1}"></td>
+                <td><input type="text" class="sheet-input" style="height: 24px; padding: 0 4px; font-size: 11px;" value="${escapeHtml(p.note || '')}" placeholder="Ghi chú..." oninput="appTransformMap.updateMultiPointNote(${i}, this.value)" aria-label="Ghi chú điểm bản đồ ${i + 1}"></td>
                 <td><button type="button" class="btn-card-mini" style="color: #f87171;" onclick="appTransformMap.deleteMultiPoint(${i})">✕</button></td>
             `;
             tbody.appendChild(tr);
@@ -6937,6 +7179,10 @@ const appTransformMap = {
 
     updateMultiPointName(i, name) {
         if (this.pickedMultiPoints[i]) this.pickedMultiPoints[i].name = name;
+    },
+
+    updateMultiPointNote(i, note) {
+        if (this.pickedMultiPoints[i]) this.pickedMultiPoints[i].note = note;
     },
 
     updateMultiPointCoord(i, field, val) {
@@ -7115,7 +7361,7 @@ const appTransformMap = {
                 });
                 L.marker([pLat, pLng], { icon })
                     .addTo(this.multiConvertedLayer)
-                    .bindPopup(`<b>${p.name || ('P' + (idx+1))}</b><br>VN-2000 X: <b>${pX.toFixed(3)}</b> m<br>VN-2000 Y: <b>${pY.toFixed(3)}</b> m<br>WGS-84: ${pLat.toFixed(6)}°, ${pLng.toFixed(6)}°`);
+                    .bindPopup(`<b>${escapeHtml(p.name || ('P' + (idx+1)))}</b>${p.note ? `<br><span style="color:#cbd5e1;">📝 ${escapeHtml(p.note)}</span>` : ''}<br>VN-2000 X: <b>${pX.toFixed(3)}</b> m<br>VN-2000 Y: <b>${pY.toFixed(3)}</b> m<br>WGS-84: ${pLat.toFixed(6)}°, ${pLng.toFixed(6)}°`);
             }
 
             results.push({
@@ -7124,7 +7370,8 @@ const appTransformMap = {
                 x: pX.toFixed(3),
                 y: pY.toFixed(3),
                 lat: pLat.toFixed(6),
-                lng: pLng.toFixed(6)
+                lng: pLng.toFixed(6),
+                note: p.note || ''
             });
         });
 
@@ -7160,11 +7407,12 @@ const appTransformMap = {
         tbody.innerHTML = results.map(r => `
             <tr style="border-bottom: 1px solid rgba(255,255,255,0.06); font-family: monospace;">
                 <td style="padding: 4px; text-align: center; color: #94a3b8;">${r.stt}</td>
-                <td style="padding: 4px; font-weight: 700; color: #fbbf24;" class="selectable">${r.name}</td>
+                <td style="padding: 4px; font-weight: 700; color: #fbbf24;" class="selectable">${escapeHtml(r.name)}</td>
                 <td style="padding: 4px; text-align: right; color: #4ade80;" class="selectable">${r.x}</td>
                 <td style="padding: 4px; text-align: right; color: #4ade80;" class="selectable">${r.y}</td>
                 <td style="padding: 4px; text-align: right; color: #38bdf8;" class="selectable">${r.lat}</td>
                 <td style="padding: 4px; text-align: right; color: #38bdf8;" class="selectable">${r.lng}</td>
+                <td style="padding: 4px; color: #e2e8f0; font-family: inherit;" class="selectable">${escapeHtml(r.note || '—')}</td>
             </tr>
         `).join('');
 
@@ -7176,9 +7424,9 @@ const appTransformMap = {
             showToast("⚠️ Chưa có kết quả đa điểm để sao chép!", true);
             return;
         }
-        const lines = ["STT\tTên mốc\tVN-2000 X (m)\tVN-2000 Y (m)\tWGS-84 Lat\tWGS-84 Lng"];
+        const lines = ["STT\tTên mốc\tVN-2000 X (m)\tVN-2000 Y (m)\tWGS-84 Lat\tWGS-84 Lng\tGhi chú"];
         this.multiConvertedResults.forEach(r => {
-            lines.push(`${r.stt}\t${r.name}\t${r.x}\t${r.y}\t${r.lat}\t${r.lng}`);
+            lines.push(`${r.stt}\t${r.name}\t${r.x}\t${r.y}\t${r.lat}\t${r.lng}\t${r.note || ''}`);
         });
         const text = lines.join('\r\n');
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -7243,7 +7491,7 @@ const appTransformMap = {
                 h: 0,
                 lat: parseFloat(r.lat) || 0,
                 lng: parseFloat(r.lng) || 0,
-                note: 'Chuyển đổi đa điểm'
+                note: (r.note && r.note.trim()) ? r.note.trim() : 'Chuyển đổi đa điểm'
             });
         });
 
@@ -11868,7 +12116,7 @@ function doGet(e) {
                 lng: r.lng !== 'Lỗi' ? r.lng : 0,
                 h: 0,
                 ktt: r.ktt,
-                note: r.ktt || 'Chuyển đổi'
+                note: (r.note && r.note.trim()) ? r.note.trim() : (r.ktt || 'Chuyển đổi')
             }));
         }
         return this.getPoints(AppState.currentProject) || [];
@@ -20164,11 +20412,12 @@ const appGis = {
             out.push({
                 kind: s.mode === 'polyline' ? 'line' : 'polygon',
                 name: s.name || 'Khoi',
-                note: '',
+                note: s.note || '',
                 crs: 'wgs84',
                 rings: [verts.map(v => ({ lng: Number(v.lng), lat: Number(v.lat), h: Number(v.h) || 0 }))],
                 properties: {
                     block: s.name || '',
+                    note: s.note || '',
                     cad_layer: s.layer || 'RANH_THUA',
                     vertices_count: verts.length,
                     area_m2: Number((Number((s.stats || {}).area) || 0).toFixed(2)),
@@ -23393,6 +23642,7 @@ const appCadTool = {
         const colInp = document.getElementById('cadQuickVColor');
         const szSel = document.getElementById('cadQuickVSize');
         const nameInp = document.getElementById('txtCadQuickRenameInput') || document.getElementById('quickRenameInput');
+        const noteInp = document.getElementById('txtCadQuickNoteInput');
 
         if (stSel && stSel.value) this.setVertexGlyph(sIdx, vIdx, 'style', stSel.value);
         if (colInp && colInp.value) this.setVertexGlyph(sIdx, vIdx, 'color', colInp.value);
@@ -23405,6 +23655,9 @@ const appCadTool = {
         if (lc && lc.dataset.touched === '1') this.setVertexGlyph(sIdx, vIdx, 'lColor', lc.value);
         if (nameInp && nameInp.value.trim() && nameInp.value.trim() !== v.name) {
             this.renameVertex(sIdx, vIdx, nameInp.value.trim());
+        }
+        if (noteInp && noteInp.value.trim() !== (v.note || '')) {
+            this.updateVertexNote(sIdx, vIdx, noteInp.value.trim());
         }
         if (AppState.leafletMap) AppState.leafletMap.closePopup();
         showToast(`💾 Đã lưu thay đổi cho đỉnh ${v.name}`);
@@ -25981,9 +26234,11 @@ const appCadTool = {
         const idx = this.savedShapes.length + 1;
         const isPoly = (this.mode === 'polygon' && this.vertices.length >= 3);
 
-        // Kiểm tra tên từ input trên toolbar (#cadActiveShapeName) hoặc prompt hỏi người dùng
+        // Kiểm tra tên & ghi chú từ input trên toolbar (#cadActiveShapeName, #cadActiveShapeNote)
         const nameInput = document.getElementById('cadActiveShapeName');
+        const noteInput = document.getElementById('cadActiveShapeNote');
         let chosenName = nameInput ? nameInput.value.trim() : '';
+        const chosenNote = noteInput ? noteInput.value.trim() : '';
         const defaultSuggestion = isPoly ? `Thửa ${idx}` : `Tuyến ${idx}`;
 
         if (!chosenName) {
@@ -26032,6 +26287,7 @@ const appCadTool = {
             id: 'shape_' + Date.now(),
             name: chosenName,
             shortName: chosenName,
+            note: chosenNote,
             mode: this.mode,
             vertices: [...this.vertices],
             stats: stats,
@@ -26046,9 +26302,12 @@ const appCadTool = {
 
         this.vertices = [];
 
-        // Tự động gợi ý tên tiếp theo trên toolbar
+        // Tự động gợi ý tên tiếp theo & xóa ghi chú cũ trên toolbar
         if (nameInput) {
             nameInput.value = isPoly ? `Thửa ${idx + 1}` : `Tuyến ${idx + 1}`;
+        }
+        if (noteInput) {
+            noteInput.value = '';
         }
 
         this.renderGeometry();
@@ -29101,12 +29360,18 @@ const appCadTool = {
                 }
             });
             marker.bindPopup(`
-                <div style="font-family: -apple-system, sans-serif; font-size: 12px; line-height: 1.5; min-width: 175px;">
-                    <b style="color: #0284c7; font-size: 13px;">📍 ${v.name}</b>
+                <div style="font-family: -apple-system, sans-serif; font-size: 12px; line-height: 1.5; min-width: 185px;">
+                    <b style="color: #0284c7; font-size: 13px;">📍 ${escapeHtml(v.name || '')}</b>
                     <div style="color: #334155; margin-top: 3px;">• <b>X:</b> ${v.x.toFixed(3)} m</div>
                     <div style="color: #334155;">• <b>Y:</b> ${v.y.toFixed(3)} m</div>
-                    ${v.isSnapped ? `<div style="color: #d97706; font-size: 11px;">🧲 ${v.snapSource || 'Hít mốc'}</div>` : ''}
-                    <div style="color: #0284c7; font-size: 11px; margin-top: 2px;">🖐️ <i>Kéo thả để nắn ranh đỉnh</i></div>
+                    ${v.isSnapped ? `<div style="color: #d97706; font-size: 11px;">🧲 ${escapeHtml(v.snapSource || 'Hít mốc')}</div>` : ''}
+                    <div style="margin-top: 5px;">
+                        <input type="text" value="${escapeHtml(v.note || '')}" placeholder="📝 Ghi chú đỉnh..."
+                            aria-label="Ghi chú đỉnh đang vẽ ${idx + 1}"
+                            style="width: 100%; height: 24px; font-size: 11px; padding: 0 6px; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; box-sizing: border-box;"
+                            onchange="appCadTool.updateVertexNote(-1, ${idx}, this.value)">
+                    </div>
+                    <div style="color: #0284c7; font-size: 11px; margin-top: 3px;">🖐️ <i>Kéo thả để nắn ranh đỉnh</i></div>
                     <button type="button" class="btn-sm" style="margin-top: 6px; width: 100%; height: 26px; background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.35); font-size: 11px; cursor: pointer; border-radius: 4px; font-weight: 700;" onclick="appCadTool.deleteVertex(-1, ${idx})">🗑️ Xóa đỉnh này</button>
                 </div>
             `);
@@ -31234,7 +31499,7 @@ const appCadTool = {
                                         onchange="appCadTool.toggleBlockSelect(${shapeIdx}, this.checked)"
                                         onclick="event.stopPropagation();"
                                         style="accent-color: #38bdf8; width: 16px; height: 16px; cursor: pointer; flex: none;">
-                                    <span style="color: ${isSelected ? shape.color : '#94a3b8'}; font-weight: 800; font-size: 12px;">📁 ${shape.name} [${isPoly ? 'Đa giác' : (shape.mode === 'point' ? 'Điểm' : 'Tuyến')}] • ${shape.mode === 'point' ? (`Tổng số ${shape.vertices.length} điểm`) : (`S = ${shape.stats?.areaFormatted || 0} m² (${shape.stats?.haFormatted || 0} ha) • P = ${shape.stats?.perimeterFormatted || 0} m`)}</span>
+                                    <span style="color: ${isSelected ? shape.color : '#94a3b8'}; font-weight: 800; font-size: 12px;">📁 ${escapeHtml(shape.name || '')} [${isPoly ? 'Đa giác' : (shape.mode === 'point' ? 'Điểm' : 'Tuyến')}] • ${shape.mode === 'point' ? (`Tổng số ${shape.vertices.length} điểm`) : (`S = ${shape.stats?.areaFormatted || 0} m² (${shape.stats?.haFormatted || 0} ha) • P = ${shape.stats?.perimeterFormatted || 0} m`)}${shape.note ? ` <span style="color:#cbd5e1; font-weight:500;">— 📝 ${escapeHtml(shape.note)}</span>` : ''}</span>
                                 </label>
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     ${sIdx >= 0 || isShapeActive ? `<button type="button" class="btn-sm" style="height: 24px; padding: 0 8px; font-size: 11px; background: rgba(56,189,248,0.15); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35); border-radius: 4px;" onclick="event.stopPropagation(); appCadTool.focusTableShape(${shapeIdx})" title="Thu phóng bản đồ tới khối này">🔍 Xem</button>` : ''}
@@ -31271,7 +31536,19 @@ const appCadTool = {
                     shape.vertices.forEach((v, idx) => {
                         const edge = shape.stats?.edges ? shape.stats.edges[idx] : null;
                         const azStr = edge ? edge.azFormatted : '--';
-                        const noteStr = v.isSnapped ? `<span style="color:#fbbf24;">🧲 ${v.snapSource || 'Hít mốc'}</span>` : '<span style="color:#94a3b8;">Vẽ tự do</span>';
+                        const snapBadge = v.isSnapped ? `<span style="color:#fbbf24; margin-right:3px;" title="${escapeHtml(v.snapSource || 'Hít mốc')}">🧲</span>` : '';
+                        const targetShapeIdx = isShapeActive ? -1 : sIdx;
+                        const notePlaceholder = v.isSnapped ? (v.snapSource || 'Hít mốc') : 'Ghi chú đỉnh...';
+                        const noteCell = `
+                            <div style="display:inline-flex; align-items:center; width:100%; min-width:110px;">
+                                ${snapBadge}
+                                <input type="text" class="cad-vertex-note-input" value="${escapeHtml(v.note || '')}" placeholder="${escapeHtml(notePlaceholder)}"
+                                    aria-label="Ghi chú đỉnh ${escapeHtml(String(v.name || idx + 1))}"
+                                    style="width:100%; height:22px; font-size:11px; color:#e2e8f0; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.3); border-radius:4px; padding:0 5px;"
+                                    onclick="event.stopPropagation();"
+                                    onchange="appCadTool.updateVertexNote(${targetShapeIdx}, ${idx}, this.value)">
+                            </div>
+                        `;
 
                         let edgeCell = '<span style="color:#64748b;">--</span>';
                         if (edge) {
@@ -31297,7 +31574,7 @@ const appCadTool = {
                                 <td style="text-align: right; padding-right: 12px; font-family: ui-monospace, monospace; font-variant-numeric: tabular-nums;">${(v.y || 0).toFixed(3)}</td>
                                 <td style="text-align: right; padding-right: 8px;">${edgeCell}</td>
                                 <td style="text-align: right; padding-right: 12px; color: #cbd5e1; font-family: ui-monospace, monospace;">${azStr}</td>
-                                <td style="text-align: center; font-size: 11px;">${noteStr}</td>
+                                <td style="text-align: left; font-size: 11px;">${noteCell}</td>
                             </tr>
                         `;
                     });
@@ -31773,10 +32050,16 @@ const appCadTool = {
                     style="width:36px; height:24px; text-align:center; font-size:11px; font-weight:800; color:#38bdf8; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.35); border-radius:4px; padding:0 2px; flex:none;"
                     onchange="appCadTool.setBlockSymbol(${idx}, this.value)"
                     title="Ký hiệu khối / STT hiển thị trên bản vẽ">
-                <input type="text" value="${s.name || ''}" 
+                <input type="text" value="${escapeHtml(s.name || '')}" 
                     style="flex:1; min-width:80px; height:24px; font-size:11.5px; font-weight:600; color:#f8fafc; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.3); border-radius:4px; padding:0 6px;"
                     onchange="appCadTool.renameBlock(${idx}, this.value)"
+                    aria-label="Tên khối ${idx + 1}"
                     title="Click để đổi tên khối">
+                <input type="text" class="cad-block-note-input" value="${escapeHtml(s.note || '')}" placeholder="Ghi chú khối..."
+                    style="flex:1.1; min-width:105px; height:24px; font-size:11px; color:#e2e8f0; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.3); border-radius:4px; padding:0 6px;"
+                    onchange="appCadTool.updateShapeNote(${idx}, this.value)"
+                    aria-label="Ghi chú khối ${idx + 1}"
+                    title="Ghi chú mô tả khối (loại đất, chủ hộ, hiện trạng...)">
                 
                 
                 ${isPoly ? `
@@ -31972,7 +32255,9 @@ const appCadTool = {
 
             sVerts.forEach((v, vIdx) => {
                 const vName = v.name || `Đ${vIdx + 1}`;
-                if (q && !vName.toLowerCase().includes(q) && !shapeName.toLowerCase().includes(q)) {
+                const vNote = v.note || '';
+                const sNote = shape.note || '';
+                if (q && !vName.toLowerCase().includes(q) && !shapeName.toLowerCase().includes(q) && !vNote.toLowerCase().includes(q) && !sNote.toLowerCase().includes(q)) {
                     return;
                 }
 
@@ -31995,6 +32280,8 @@ const appCadTool = {
                 const sizeOpts = this.pointSizes.map(sz =>
                     `<option value="${sz.id}" ${sz.id === vSize ? 'selected' : ''}>${sz.label}</option>`).join('');
                 const hasOverride = !!(v.style || v.color || v.size);
+                const isDraftShape = sIdx >= (this.savedShapes || []).length;
+                const targetSIdx = isDraftShape ? -1 : sIdx;
 
                 rowsHtml += `
                     <tr>
@@ -32027,6 +32314,12 @@ const appCadTool = {
                         </td>
                         <td style="text-align: center;">
                             <input type="checkbox" ${isShapeVisible ? 'checked' : ''} onchange="appCadTool.toggleShapeVerticesVisibility(${sIdx}, this.checked)" title="Bật/Tắt hiển thị đỉnh cho khối này" style="accent-color: #facc15; cursor: pointer; width: 14px; height: 14px;">
+                        </td>
+                        <td style="text-align: left;">
+                            <input type="text" class="cad-vertex-note-input" value="${escapeHtml(vNote)}" placeholder="Ghi chú..."
+                                aria-label="Ghi chú đỉnh ${escapeHtml(vName)}"
+                                style="width: 100%; min-width: 105px; height: 22px; font-size: 11px; color: #e2e8f0; background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.3); border-radius: 4px; padding: 0 5px;"
+                                onchange="appCadTool.updateVertexNote(${targetSIdx}, ${vIdx}, this.value)">
                         </td>
                         <td style="text-align: center; white-space: nowrap;">
                             <button type="button" class="btn-sm" style="height: 22px; padding: 0 5px; font-size: 11px; background: rgba(56,189,248,0.2); color: #38bdf8; border: 1px solid rgba(56,189,248,0.3);" onclick="appCadTool.zoomToVertex(${v.lat}, ${v.lng}, '${vName}')" title="Thu phóng đến đỉnh này trên bản đồ">🎯 Zoom</button>
@@ -32653,6 +32946,11 @@ const appCadTool = {
 
             metaInfo = `
                 <div style="font-size:11px; color:#94a3b8; margin-top:3px;">X: <b style="color:#f8fafc;">${(v.x || 0).toFixed(3)}</b> | Y: <b style="color:#f8fafc;">${(v.y || 0).toFixed(3)}</b></div>
+                <div style="margin-top:5px;">
+                    <input type="text" id="txtCadQuickNoteInput" value="${escapeHtml(v.note || '')}" placeholder="📝 Ghi chú mô tả đỉnh..."
+                        aria-label="Ghi chú mô tả đỉnh"
+                        style="width:100%; height:24px; font-size:11px; color:#e2e8f0; background:rgba(15,23,42,0.85); border:1px solid rgba(148,163,184,0.35); border-radius:4px; padding:0 6px; box-sizing:border-box;">
+                </div>
                 <div style="display:grid; grid-template-columns: 1fr auto 1fr; gap:4px; align-items:center; margin-top:6px; padding:4px 6px; background:rgba(15,23,42,0.7); border:1px solid rgba(56,189,248,0.25); border-radius:5px;">
                     <select id="cadQuickVStyle" class="cad-inline-select" style="height:22px; font-size:11px; padding:0 2px;" title="Kiểu dáng icon đỉnh">${styleOpts}</select>
                     <input type="color" id="cadQuickVColor" value="${vColor}" style="width:24px; height:22px; padding:0; border:1px solid #334155; border-radius:3px; background:#0f172a; cursor:pointer;" title="Màu sắc đỉnh">
@@ -32676,6 +32974,11 @@ const appCadTool = {
                 <div style="font-size:11px; color:#94a3b8; margin-top:2px; display:flex; justify-content:space-between;">
                     <span>Diện tích: <b style="color:#4ade80;">${s.stats?.areaFormatted || 0} m²</b></span>
                     <span>Ký hiệu: <b style="color:#38bdf8;">${s.symbol || String(targetData.shapeIndex + 1)}</b></span>
+                </div>
+                <div style="margin-top:5px;">
+                    <input type="text" id="txtCadQuickNoteInput" value="${escapeHtml(s.note || '')}" placeholder="📝 Ghi chú mô tả khối..."
+                        aria-label="Ghi chú mô tả khối"
+                        style="width:100%; height:24px; font-size:11px; color:#e2e8f0; background:rgba(15,23,42,0.85); border:1px solid rgba(148,163,184,0.35); border-radius:4px; padding:0 6px; box-sizing:border-box;">
                 </div>
                 ${this.renderUnifiedRotationControl(rot, 'shape', targetData.shapeIndex)}
             `;
@@ -32803,6 +33106,8 @@ const appCadTool = {
 
         const t = this.currentQuickTarget;
         const rotVal = parseInt(document.getElementById('rngQuickRot')?.value || document.getElementById('rngQuickShapeRot')?.value || document.getElementById('rngQuickRectRot')?.value, 10);
+        const quickNoteEl = document.getElementById('txtCadQuickNoteInput');
+        const quickNoteVal = quickNoteEl ? quickNoteEl.value.trim() : null;
 
         if (t.type === 'vertex') {
             if (document.getElementById('cadQuickVStyle') && typeof this.submitQuickVertexSave === 'function' && Number.isInteger(t.shapeIndex) && Number.isInteger(t.vertexIndex)) {
@@ -32811,6 +33116,7 @@ const appCadTool = {
             }
             this.pushHistoryState(`Đổi tên đỉnh ${t.vertex.name} -> ${newVal}`);
             t.vertex.name = newVal;
+            if (quickNoteVal !== null) t.vertex.note = quickNoteVal;
             this.saveShapesForProject(AppState.currentProject);
             this.persistSession();
             this.renderGeometry();
@@ -32820,11 +33126,13 @@ const appCadTool = {
         } else if (t.type === 'shape') {
             this.pushHistoryState(`Đổi tên khối ${t.shape.name} -> ${newVal}`);
             t.shape.name = newVal;
+            if (quickNoteVal !== null) t.shape.note = quickNoteVal;
             if (!isNaN(rotVal)) t.shape.labelRotationDeg = rotVal;
             this.saveShapesForProject(AppState.currentProject);
             this.persistSession();
             this.renderGeometry();
             this.renderBlocksPanel();
+            if (typeof this.refreshAreaTableIfOpen === 'function') this.refreshAreaTableIfOpen();
             if (this.modalTableActiveTab === 'polygons') this.renderModalPolygonsTable();
             showToast(`✓ Đã cập nhật khối: ${newVal}`);
         } else if (t.type === 'arrow') {
@@ -34452,17 +34760,18 @@ const appCadTool = {
                     }
 
                     content += `
-                    <div style="display:flex; align-items:center; gap:4px; background:${isSelected ? 'rgba(30,41,59,0.85)' : 'rgba(30,41,59,0.35)'}; border:1px solid ${isSelected ? 'rgba(56,189,248,0.25)' : 'rgba(100,116,139,0.2)'}; border-radius:6px; padding:3px 5px; opacity:${isSelected ? '1' : '0.65'};">
+                    <div style="display:flex; flex-direction:column; gap:3px; background:${isSelected ? 'rgba(30,41,59,0.85)' : 'rgba(30,41,59,0.35)'}; border:1px solid ${isSelected ? 'rgba(56,189,248,0.25)' : 'rgba(100,116,139,0.2)'}; border-radius:6px; padding:4px 5px; opacity:${isSelected ? '1' : '0.65'};">
+                      <div style="display:flex; align-items:center; gap:4px;">
                         <input type="checkbox" ${isSelected ? 'checked' : ''} 
                             onchange="appCadTool.toggleBlockSelect(${idx}, this.checked)" 
                             title="Tích chọn khối này để xuất bản đồ/bản vẽ"
                             style="accent-color:#38bdf8; width:13px; height:13px; cursor:pointer; flex:none;">
                         <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${s.color || '#38bdf8'}; flex:none;"></span>
-                        <input type="text" value="${s.symbol || (idx + 1)}" 
+                        <input type="text" value="${escapeHtml(String(s.symbol || (idx + 1)))}" 
                             style="width:28px; height:20px; font-size:11px; font-weight:800; color:#38bdf8; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.25); border-radius:3px; padding:0 2px; text-align:center; flex:none;"
                             onchange="appCadTool.setBlockSymbol(${idx}, this.value)"
                             title="Ký hiệu khối / STT trên bản vẽ">
-                        <input type="text" value="${s.name || ''}" 
+                        <input type="text" value="${escapeHtml(s.name || '')}" 
                             style="flex:2; min-width:110px; max-width:240px; height:20px; font-size:11px; font-weight:600; color:#f8fafc; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.25); border-radius:3px; padding:0 5px;"
                             onchange="appCadTool.renameBlock(${idx}, this.value)"
                             title="Đổi tên khối / thửa đất (Hiển thị đầy đủ)">
@@ -34484,6 +34793,14 @@ const appCadTool = {
                         <button onclick="appCadTool.zoomToShape(${idx})" style="background:none; border:none; color:#38bdf8; cursor:pointer; font-size:11px; padding:1px; flex:none;" title="Thu phóng đến khối này">🔍</button>
                         <button onclick="appCadTool.continueShape(${idx})" style="background:none; border:none; color:#38bdf8; cursor:pointer; font-size:11px; padding:1px; flex:none;" title="Tiếp tục vẽ / bổ sung đỉnh cho khối này">✏️</button>
                         <button onclick="appCadTool.deleteShape(${idx})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:11px; padding:1px; flex:none;" title="Xóa khối này">🗑️</button>
+                      </div>
+                      <div style="display:flex; align-items:center; gap:4px; padding-left:20px;">
+                        <span style="font-size:11px; color:#94a3b8; flex:none;">📝</span>
+                        <input type="text" class="cad-block-note-input" value="${escapeHtml(s.note || '')}" placeholder="Thêm ghi chú mô tả khối..."
+                            aria-label="Ghi chú khối ${idx + 1}"
+                            style="flex:1; height:20px; font-size:11px; color:#cbd5e1; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.22); border-radius:3px; padding:0 5px;"
+                            onchange="appCadTool.updateShapeNote(${idx}, this.value)">
+                      </div>
                     </div>`;
                 });
                 content += `</div>`;
@@ -34508,25 +34825,31 @@ const appCadTool = {
                         <input type="checkbox" ${isAllVertsVisible ? 'checked' : ''} onchange="appCadTool.toggleAllVerticesVisible(this.checked)" style="accent-color:#38bdf8; width:13px; height:13px;">
                         <span>Hiện tất cả đỉnh trên map</span>
                     </label>
-                    <span style="font-size:11px; color:#64748b;">Click tên để sửa</span>
+                    <span style="font-size:11px; color:#64748b;">Sửa tên / ghi chú</span>
                 </div>
                 <div style="display:flex; flex-direction:column; gap:4px; max-height:260px; overflow-y:auto;">`;
 
                 shapes.forEach((s, sIdx) => {
                     (s.vertices || []).forEach((v, vIdx) => {
                         content += `
-                        <div style="display:flex; align-items:center; gap:4px; background:rgba(30,41,59,0.7); border:1px solid rgba(56,189,248,0.2); border-radius:5px; padding:3px 5px;">
-                            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${s.color || '#38bdf8'}; flex:none;" title="${s.shortName || s.name}"></span>
-                            <span style="font-size:11px; color:#94a3b8; font-weight:700; width:22px; flex:none;">[${s.symbol || (sIdx + 1)}]</span>
-                            <input type="text" value="${v.name}" 
+                        <div style="display:flex; flex-direction:column; gap:2px; background:rgba(30,41,59,0.7); border:1px solid rgba(56,189,248,0.2); border-radius:5px; padding:3px 5px;">
+                          <div style="display:flex; align-items:center; gap:4px;">
+                            <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:${s.color || '#38bdf8'}; flex:none;" title="${escapeHtml(s.shortName || s.name || '')}"></span>
+                            <span style="font-size:11px; color:#94a3b8; font-weight:700; width:22px; flex:none;">[${escapeHtml(String(s.symbol || (sIdx + 1)))}]</span>
+                            <input type="text" value="${escapeHtml(v.name || '')}" 
                                 style="width:48px; height:20px; font-size:11px; font-weight:700; color:#38bdf8; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.25); border-radius:3px; padding:0 4px; text-align:center; flex:none;"
                                 onchange="appCadTool.promptRenameVertex(${sIdx}, ${vIdx}, this.value)"
                                 title="Đổi tên đỉnh trực tiếp">
                             <span style="flex:1; font-size:11px; color:#cbd5e1; font-family:monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                                 X:${(v.x || 0).toFixed(1)} Y:${(v.y || 0).toFixed(1)}
                             </span>
-                            <button onclick="appCadTool.zoomToVertex(${v.lat}, ${v.lng}, '${v.name}')" style="background:none; border:none; color:#38bdf8; cursor:pointer; font-size:11px; padding:1px; flex:none;" title="Thu phóng đến đỉnh này">🔍</button>
+                            <button onclick="appCadTool.zoomToVertex(${v.lat}, ${v.lng}, '${escapeHtml(v.name || '')}')" style="background:none; border:none; color:#38bdf8; cursor:pointer; font-size:11px; padding:1px; flex:none;" title="Thu phóng đến đỉnh này">🔍</button>
                             <button onclick="appCadTool.deleteVertexFromTable(${sIdx}, ${vIdx})" style="background:none; border:none; color:#f87171; cursor:pointer; font-size:11px; padding:1px; flex:none;" title="Xóa đỉnh này">🗑️</button>
+                          </div>
+                          <input type="text" class="cad-vertex-note-input" value="${escapeHtml(v.note || '')}" placeholder="📝 Ghi chú đỉnh..."
+                              aria-label="Ghi chú đỉnh ${escapeHtml(v.name || String(vIdx + 1))}"
+                              style="height:19px; font-size:11px; color:#cbd5e1; background:rgba(15,23,42,0.55); border:1px solid rgba(148,163,184,0.2); border-radius:3px; padding:0 5px;"
+                              onchange="appCadTool.updateVertexNote(${sIdx}, ${vIdx}, this.value)">
                         </div>`;
                     });
                 });
@@ -34682,6 +35005,10 @@ const appCadTool = {
         if (nameInput) {
             nameInput.value = s.name || '';
         }
+        const noteInput = document.getElementById('cadActiveShapeNote');
+        if (noteInput) {
+            noteInput.value = s.note || '';
+        }
         this.renderGeometry();
         if (typeof this.bringCadToFront === 'function') this.bringCadToFront();
         this.updateUi();
@@ -34816,6 +35143,44 @@ const appCadTool = {
             }
         }
         // Nếu là active draft (idx >= saved.length) thì không rename
+    },
+
+    updateShapeNote(idx, newNote) {
+        const cleanNote = String(newNote ?? '').trim();
+        const saved = this.savedShapes || [];
+        if (idx >= 0 && idx < saved.length) {
+            if (typeof this.pushHistoryState === 'function') this.pushHistoryState('Cập nhật ghi chú khối');
+            saved[idx].note = cleanNote;
+            if (typeof this.saveShapesForProject === 'function') this.saveShapesForProject(AppState.currentProject);
+            if (typeof this.persistSession === 'function') this.persistSession();
+            if (typeof this.renderGeometry === 'function') this.renderGeometry();
+            if (typeof this.renderBlocksPanel === 'function') this.renderBlocksPanel();
+            if (typeof this.refreshAreaTableIfOpen === 'function') this.refreshAreaTableIfOpen();
+            showToast(cleanNote ? `📝 Đã cập nhật ghi chú cho "${saved[idx].name}"` : `📝 Đã xóa ghi chú của "${saved[idx].name}"`);
+        } else {
+            const noteInput = document.getElementById('cadActiveShapeNote');
+            if (noteInput) noteInput.value = cleanNote;
+        }
+    },
+
+    updateVertexNote(shapeIdx, vertexIdx, newNote) {
+        const cleanNote = String(newNote ?? '').trim();
+        let targetVert = null;
+        if (shapeIdx === -1 || shapeIdx >= (this.savedShapes || []).length) {
+            if (Array.isArray(this.vertices) && this.vertices[vertexIdx]) {
+                targetVert = this.vertices[vertexIdx];
+            }
+        } else if (shapeIdx >= 0 && this.savedShapes && this.savedShapes[shapeIdx] && Array.isArray(this.savedShapes[shapeIdx].vertices)) {
+            targetVert = this.savedShapes[shapeIdx].vertices[vertexIdx] || null;
+        }
+        if (!targetVert) return;
+        if (typeof this.pushHistoryState === 'function') this.pushHistoryState('Cập nhật ghi chú đỉnh');
+        targetVert.note = cleanNote;
+        if (typeof this.saveShapesForProject === 'function') this.saveShapesForProject(AppState.currentProject);
+        if (typeof this.persistSession === 'function') this.persistSession();
+        if (typeof this.renderGeometry === 'function') this.renderGeometry();
+        if (typeof this.renderBlocksPanel === 'function') this.renderBlocksPanel();
+        showToast(cleanNote ? `📝 Đã lưu ghi chú cho đỉnh "${targetVert.name || ('Đ' + (vertexIdx + 1))}"` : `📝 Đã xóa ghi chú đỉnh "${targetVert.name || ('Đ' + (vertexIdx + 1))}"`);
     },
 
     closeAreaTableModal() {
@@ -38992,11 +39357,13 @@ const appCadTool = {
         if (!selectedShapes) return;
         if (typeof GisIO === 'undefined' || !GisIO.toKmlText) return showToast('❌ Chưa nạp động cơ GIS (src/core/gis_io.js)!', true);
         const projName = this._cadBaseName();
-        const feats = appGis.featuresFromShapes(selectedShapes).map(f => Object.assign({}, f, {
-            description: f.kind === 'polygon'
-                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
-                : (f.kind === 'line' ? `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m` : (f.note || (f.properties || {}).block || ''))
-        }));
+        const feats = appGis.featuresFromShapes(selectedShapes).map(f => {
+            const noteSuffix = f.note ? ` · Ghi chú: ${f.note}` : '';
+            const desc = f.kind === 'polygon'
+                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m${noteSuffix}`
+                : (f.kind === 'line' ? `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m${noteSuffix}` : (f.note || (f.properties || {}).block || ''));
+            return Object.assign({}, f, { description: desc });
+        });
         this._downloadText(GisIO.toKmlText(feats, { name: `${projName} - Bản đồ ranh thửa VN-2000` }), `${projName}_GoogleEarth.kml`, 'application/vnd.google-earth.kml+xml;charset=utf-8');
         showToast(`✓ Đã xuất tệp Google Earth (.kml): ${feats.length} đối tượng`);
     },
@@ -39017,7 +39384,8 @@ const appCadTool = {
         selectedShapes.forEach((s, idx) => {
             const coordsKml = (s.vertices || []).map(v => `${(v.lng || 0).toFixed(7)},${(v.lat || 0).toFixed(7)},0`).join(' ');
             const first = (s.vertices && s.vertices[0]) ? `${(s.vertices[0].lng || 0).toFixed(7)},${(s.vertices[0].lat || 0).toFixed(7)},0` : '';
-            kml += `\n    <Placemark><name>${escapeXml(s.name || ('Khối ' + (idx + 1)))}</name><description><![CDATA[Diện tích: ${(s.stats?.area || 0).toFixed(2)} m²<br>Chu vi: ${(s.stats?.perimeter || 0).toFixed(2)} m]]></description><styleUrl>#polyStyle</styleUrl><Polygon><extrude>1</extrude><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${coordsKml} ${first}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
+            const noteLine = s.note ? `<br>Ghi chú: ${escapeXml(s.note)}` : '';
+            kml += `\n    <Placemark><name>${escapeXml(s.name || ('Khối ' + (idx + 1)))}</name><description><![CDATA[Diện tích: ${(s.stats?.area || 0).toFixed(2)} m²<br>Chu vi: ${(s.stats?.perimeter || 0).toFixed(2)} m${noteLine}]]></description><styleUrl>#polyStyle</styleUrl><Polygon><extrude>1</extrude><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${coordsKml} ${first}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
         });
         kml += `\n  </Document>\n</kml>`;
         const bytes = GisIO.writeKmz(kml, { entryName: 'doc.kml' });
