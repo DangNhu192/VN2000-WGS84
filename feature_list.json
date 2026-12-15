@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.8.68",
-  "active_feature": "F-022",
+  "version": "2.8.69",
+  "active_feature": "F-023",
   "features": [
     {
       "id": "F-001",
@@ -200,6 +200,14 @@
       "name": "Tổng duyệt Toàn diện App v2.8.67 (A11y 100%, English i18n, CSS Safe-Area, AI Assistant 3D/Wayback/Layout)",
       "description": "Bổ sung aria-label 100% cho 28 điều khiển biểu mẫu, thay raw 52vh bằng --ui-avail-h & nâng font sidebar >=11px, nâng cấp Trợ lý AI hỗ trợ điều khiển Địa cầu 3D / Bay xoay 360° / Ảnh vệ tinh lịch sử Wayback / Trình bày bản đồ GIS và bổ sung đầy đủ bản dịch tiếng Anh cho toàn bộ phân hệ mới.",
       "category": "Kiểm định & Trải nghiệm",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-023",
+      "name": "Huấn luyện riêng VN2000 Mini AI (Mạng nơ-ron Int8 151K tham số chạy ngoại tuyến < 2ms)",
+      "description": "Huấn luyện mô hình mạng nơ-ron gọn nhẹ (Sparse Subword/Word MLP 2048→72→55 lượng tử hóa Int8 ~200 KB) chạy trực tiếp 100% ngoại tuyến không cần khóa API hay tải 400 MB; hiểu câu nói tiếng Việt tự nhiên cho toàn bộ tính năng app + 10 chuyên đề hỏi đáp hướng dẫn sử dụng kèm nút mở nhanh 1 chạm + bộ từ chối OOD 0 dương tính giả.",
+      "category": "Trí tuệ nhân tạo & Trợ lý",
       "status": "done",
       "phase": "PHASE_5"
     }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vn2000-pro-v2.8.68';
+const CACHE_NAME = 'vn2000-pro-v2.8.69';
 // Dữ liệu địa giới lớn (~4 MB): cache riêng, KHÔNG xóa khi nâng phiên bản ứng dụng; đổi tên khi dữ liệu đổi.
 const DATA_CACHE = 'vn2000-data-admin-2025-07-01';
 // Bộ nhớ đệm gạch bản đồ thực địa: Lưu trữ bền vững phục vụ khảo sát ngoại tuyến không sóng mạng
@@ -18,6 +18,8 @@ const ASSETS_TO_CACHE = [
   './src/core/nav_engine.js',
   './src/core/map_layout.js',
   './src/core/earth_3d.js',
+  './src/ai/vn2000_mini_ai_weights.js',
+  './src/ai/vn2000_mini_ai.js',
   './src/ui/contrast_guard.js',
   './src/ui/map_layout.css',
   './src/ui/earth_glass.css',

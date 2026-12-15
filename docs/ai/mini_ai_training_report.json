@@ -1,0 +1,146 @@
+{
+  "trainSamples": 1084,
+  "valSamples": 118,
+  "valAcc": 0.9492,
+  "blindMiniAcc": 0.9223,
+  "blindMiniOk": 95,
+  "blindMiniTotal": 103,
+  "oodFalsePositives": 0,
+  "oodTotal": 25,
+  "evalSetAAcc": 1,
+  "evalSetBAcc": 1,
+  "trainDurationMs": 8296,
+  "modelId": "vn2000-mini-ai-v1",
+  "trainedAt": "2026-12-15T07:30:23.805Z",
+  "architecture": "Sparse(2048) -> DenseReLU(72) -> Softmax(55) [Int8]",
+  "params": 151543,
+  "weightsFileBytes": 204966,
+  "byGroup": {
+    "earth3d": [
+      8,
+      10
+    ],
+    "layout": [
+      2,
+      3
+    ],
+    "cad": [
+      5,
+      5
+    ],
+    "export": [
+      3,
+      3
+    ],
+    "planning": [
+      3,
+      3
+    ],
+    "routing": [
+      2,
+      2
+    ],
+    "qc": [
+      2,
+      2
+    ],
+    "gps": [
+      1,
+      1
+    ],
+    "ktt": [
+      1,
+      1
+    ],
+    "project": [
+      1,
+      1
+    ],
+    "mode": [
+      5,
+      7
+    ],
+    "open": [
+      16,
+      16
+    ],
+    "guide": [
+      21,
+      24
+    ],
+    "ood": [
+      25,
+      25
+    ]
+  },
+  "evalSetA": {
+    "ok": 158,
+    "total": 158,
+    "acc": 1,
+    "falseAction": 0
+  },
+  "evalSetB": {
+    "ok": 88,
+    "total": 88,
+    "acc": 1,
+    "falseAction": 0
+  },
+  "miniFails": [
+    {
+      "text": "quay lại bản đồ phẳng 2 chiều như cũ",
+      "want": "action:earth_2d",
+      "got": "none",
+      "prob": 0.773,
+      "top1": "none"
+    },
+    {
+      "text": "so sánh ảnh vệ tinh những năm trước đây",
+      "want": "action:earth_wayback_on",
+      "got": "none",
+      "prob": 0.457,
+      "top1": "action:earth_wayback_on"
+    },
+    {
+      "text": "tôi muốn chỉnh lưới tọa độ và thước tỷ lệ trước khi xuất ảnh",
+      "want": "action:cad_layout",
+      "got": "none",
+      "prob": 0.428,
+      "top1": "action:export_drawing"
+    },
+    {
+      "text": "đổi màn hình sang màu sáng dễ đọc",
+      "want": "action:theme_light",
+      "got": "none",
+      "prob": 0.314,
+      "top1": "action:theme_light"
+    },
+    {
+      "text": "vô phần thiết lập cấu hình hệ thống",
+      "want": "action:settings",
+      "got": "none",
+      "prob": 0.451,
+      "top1": "action:settings"
+    },
+    {
+      "text": "hướng dẫn mình so sánh ảnh vệ tinh lịch sử 2014 đến 2026",
+      "want": "guide:earth_3d",
+      "got": "none",
+      "prob": 0.402,
+      "top1": "guide:earth_3d"
+    },
+    {
+      "text": "cách bật lưới tọa độ 4 cạnh và thước tỷ lệ trên bản đồ?",
+      "want": "guide:map_layout",
+      "got": "none",
+      "prob": 0.395,
+      "top1": "guide:map_layout"
+    },
+    {
+      "text": "cách xác định tọa độ dưới tán cây không có sóng gps bằng giao hội?",
+      "want": "guide:profile_geodesy",
+      "got": "open:drawerItem_settings_resection",
+      "prob": 0,
+      "top1": ""
+    }
+  ]
+}

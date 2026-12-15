@@ -1,12 +1,16 @@
-# Trợ lý AI "kết hợp" của VN2000 Pro
+# Trợ lý AI Mini & "Kết hợp" của VN2000 Pro
 
 Thứ tự xử lý một câu nói:
 
-1. **Quy tắc trên máy** (`assistant-core.js`): luôn chạy, không cần mạng và không cần mô hình. Bắt được khoảng 97% bộ câu mẫu.
-2. **AI máy chủ** khi có mạng và người dùng bật trong ⚙. Cách làm giống Xiaozhi: máy chủ hiểu câu và trả về **một lời gọi công cụ**, sau đó app tự thực hiện.
-3. **AI cục bộ** (wllama + tệp `.gguf`) khi ngoại tuyến. Đầu ra bị khóa bằng ngữ pháp JSON theo danh mục công cụ.
+1. **Quy tắc trên máy** (`assistant-core.js`): luôn chạy, không cần mạng; xử lý tức thì các phép tính tọa độ, khoảng cách, diện tích, đổi KTT và lệnh trực tiếp.
+2. **🧠 AI Mini VN2000 — Huấn luyện riêng cho ứng dụng** (`src/ai/vn2000_mini_ai.js` + `src/ai/vn2000_mini_ai_weights.js`):
+   - Mạng nơ-ron 2 lớp `Sparse(2048) → DenseReLU(72) → Softmax(55)` (**151,543 tham số**, lượng tử hóa Int8 **~200 KB**), chạy trực tiếp 100% ngoại tuyến trong **< 2 ms**, không cần khóa API và không cần tải 400 MB.
+   - Hiểu câu nói tiếng Việt tự nhiên (44 ý định mở màn hình/hành động đi qua `validateCall`), giải đáp **10 chuyên đề hướng dẫn sử dụng toàn ứng dụng** kèm nút bấm mở nhanh 1 chạm, và từ chối câu ngoài phạm vi (`none`, 0 dương tính giả).
+   - Huấn luyện lại bất cứ lúc nào bằng một lệnh: `npm run train:ai` (hoặc `node tools/ai/train_mini_ai.js`), báo cáo lưu tại `docs/ai/mini_ai_training_report.json`.
+3. **AI máy chủ** (tùy chọn nâng cao khi có mạng và cấu hình khóa API).
+4. **AI cục bộ lớn GGUF** (tùy chọn nâng cao: wllama + tệp `.gguf`).
 
-Ở cả ba tầng, AI không tự tính số và không tự xuất tệp. Mọi lời gọi đều qua `validateCall` trước khi chạy: công cụ lạ, tham số sai và tọa độ ngoài Việt Nam đều bị loại.
+Ở mọi tầng, AI không tự tính số và không tự xóa dữ liệu. Mọi lời gọi hành động đều qua `validateCall` trước khi chạy.
 
 ## AI máy chủ dùng chung, miễn phí (`api/ai.js`)
 

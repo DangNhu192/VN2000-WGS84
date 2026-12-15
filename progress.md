@@ -2214,3 +2214,22 @@
   - **Hợp nhất sạch với `origin/main` (#24/#25) & Đồng bộ `v2.8.68`**: Bảo toàn 100% tính năng `v2.8.66`–`v2.8.67` từ GitHub (`dxf_writer.js` R2000, UTM 48/49/50 múi 6°, Hoàng Sa/Trường Sa, Góc định hướng, TT 26/2024) và nâng đồng bộ `sw.js` (`vn2000-pro-v2.8.68`), `index.html`, `package.json`, `feature_list.json` (`F-020`–`F-022`).
 - **Kiểm thử**: `tests/full_app_audit_v2867.test.js` (6/6 PASS), toàn bộ bộ kiểm thử hợp nhất **771/771 PASS (10 suites, 0 fail)**, Playwright full-app audit 65/65 ma trận (11 màn hình + 2 modal × 5 chế độ Desktop/Mobile/Landscape/Dark/Light/Field + kiểm tra English i18n: `0` pageerror, `0` console error, `0` local 404, `0px` tràn ngang).
 
+
+## 2026-12-15 — HUẤN LUYỆN RIÊNG MÔ HÌNH VN2000 MINI AI CHẠY NGOẠI TUYẾN HIỂU TOÀN BỘ ỨNG DỤNG (v2.8.69)
+- **Yêu cầu**: Huấn luyện riêng 1 mô hình AI Mini chạy trực tiếp để hoạt động và hiểu được toàn bộ ứng dụng (khắc phục tình trạng AI cũ báo chưa cấu hình khóa máy chủ 503 / phải tải mô hình 400 MB mới chạy).
+- **Kiến trúc & Triển khai**:
+  - **Bộ huấn luyện mạng nơ-ron thuần Node.js (`tools/ai/train_mini_ai.js`, `npm run train:ai`)**:
+    - Kiến trúc mạng nơ-ron 2 lớp `Sparse(2048) → DenseReLU(72) → Softmax(55)` (**151,543 tham số huấn luyện**), trích xuất đặc trưng đồng bộ 100% giữa train & serve (Word 1-2-3-gram + Char 3-4-gram tiếng Việt có/không dấu + cờ cấu trúc câu hỏi hướng dẫn vs mệnh lệnh).
+    - Huấn luyện trên **1,202 mẫu chuyên biệt VN2000-WGS84** (55 lớp: 44 hành động/mở màn hình + 10 chuyên đề hỏi đáp hướng dẫn sử dụng app + lớp từ chối `none` cho câu ngoài phạm vi & lệnh nguy hiểm xóa dữ liệu), tối ưu **AdamW + Cosine LR + Dropout 0.25 + Label Smoothing + Early Stopping + Lượng tử hóa Int8 đối xứng** trong ~8.3 giây; lọc loại 100% câu thuộc 3 bộ đánh giá giữ riêng (0 rò rỉ dữ liệu).
+    - Xuất tệp trọng số lượng tử hóa Int8 **`src/ai/vn2000_mini_ai_weights.js`** (~200 KB) và báo cáo đánh giá **`docs/ai/mini_ai_training_report.json`**.
+  - **Động cơ suy luận & Tri thức Ứng dụng (`src/ai/vn2000_mini_ai.js`)**:
+    - Chạy tức thì **< 2 ms/câu**, **100% ngoại tuyến**, không cần API key hay tải 400 MB; áp cổng tin cậy kép (`prob >= 0.48`, `margin >= 0.16`, `noneProb < 0.22`) + trích xuất tham số tất định & `C.validateCall()`.
+    - Tích hợp 10 chuyên đề tri thức hướng dẫn toàn app (`guide:earth_3d`, `guide:map_layout`, `guide:export_gis`, `guide:convert_ktt`, `guide:minicad`, `guide:stakeout_gps`, `guide:camera_shots`, `guide:routing_field`, `guide:profile_geodesy`, `guide:overview_offline`) kèm nút bấm mở nhanh 1 chạm.
+  - **Tích hợp Trợ lý & PWA (`assistant.js`, `ui-assistant.css`, `index.html`, `sw.js`, `package.json`, `feature_list.json`)**:
+    - Nối `miniAi.infer(part)` ngay sau `C.understand()` (trước `cloud.usable()` và `llm.state === 'ready'`, bảo toàn 100% hợp đồng `tests/assistant_hybrid.test.js`); thêm thẻ cấu hình **🧠 AI Mini VN2000** kèm nút `⚡ Thử AI Mini`, nhãn nguồn `.ai-badge.is-mini` (Dark/Light/Field), ẩn thông báo lỗi 503 gây nhiễu khi máy chủ chung chưa cài khóa; precache `sw.js` `vn2000-pro-v2.8.69`.
+- **Kết quả Đánh giá Mù & Kiểm thử**:
+  - Bộ đánh giá MÙ Mini AI mới (`tools/ai/eval_mini_ai.json`, 103 câu): **92.2% (95/103)** · **0/25 OOD FP**.
+  - Bộ đánh giá A (`eval_vi.json`, 158 câu): **100.0% (158/158)** · **0 OOD FP**.
+  - Bộ đánh giá MÙ B (`eval_vi_b.json`, 88 câu): **100.0% (88/88)** · **0 OOD FP**.
+  - Bộ kiểm thử mới `tests/vn2000_mini_ai.test.js` (5/5 PASS) + toàn bộ test suite + Playwright E2E thật trên trình duyệt.
+

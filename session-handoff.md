@@ -1,6 +1,16 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-15: TỔNG DUYỆT TOÀN DIỆN APP & NÂNG CẤP HOÀN THIỆN + ĐẨY GITHUB MAIN (v2.8.68)
+## Phiên hiện tại — 2026-12-15: HUẤN LUYỆN RIÊNG VN2000 MINI AI CHẠY NGOẠI TUYẾN HIỂU TOÀN BỘ ỨNG DỤNG (v2.8.69)
+- **Yêu cầu**: Huấn luyện riêng 1 mô hình AI Mini chạy trực tiếp để hoạt động và hiểu được ứng dụng (thay thế tình trạng AI chưa chạy do máy chủ 503 / phải tải GGUF 400 MB).
+- **Đã làm**:
+  - `tools/ai/train_mini_ai.js` (`npm run train:ai`): huấn luyện mạng nơ-ron `Sparse(2048) → DenseReLU(72) → Softmax(55)` (151,543 tham số, AdamW + Cosine LR + Dropout + Label Smoothing + Int8 Quantization) trên 1,202 mẫu tiếng Việt chuyên biệt (0 rò rỉ khỏi 3 bộ đánh giá), xuất trọng số Int8 `src/ai/vn2000_mini_ai_weights.js` (~200 KB) và báo cáo `docs/ai/mini_ai_training_report.json`.
+  - `src/ai/vn2000_mini_ai.js`: suy luận < 2 ms hoàn toàn ngoại tuyến, hiểu cả lệnh tự nhiên (44 ý định hành động/màn hình qua `validateCall`) lẫn 10 chuyên đề hỏi đáp hướng dẫn sử dụng app (`guide:*`) kèm nút bấm mở nhanh 1 chạm + từ chối OOD 0 dương tính giả.
+  - `assistant.js`, `ui-assistant.css`, `index.html`, `sw.js`, `package.json`, `feature_list.json`: tích hợp `miniAi` mặc định bật sẵn, thẻ cấu hình + nút `⚡ Thử AI Mini`, đồng bộ `v2.8.69`.
+- **Đánh giá & Kiểm thử**: Bộ mù Mini AI **92.2% (95/103, 0/25 OOD FP)**, Set A **100% (158/158, 0 FP)**, Set B **100% (88/88, 0 FP)**, `tests/vn2000_mini_ai.test.js` (5/5 PASS), Playwright E2E thật xác thực 0 lỗi JS/404/overflow.
+
+---
+
+## Phiên trước — 2026-12-15: TỔNG DUYỆT TOÀN DIỆN APP & NÂNG CẤP HOÀN THIỆN + ĐẨY GITHUB MAIN (v2.8.68)
 - **Yêu cầu**: Tổng duyệt lại toàn bộ ứng dụng, xử lý triệt để lỗi & nâng cấp hoàn thiện, đẩy toàn bộ bản nâng cấp (`v2.8.65`–`v2.8.68`) lên GitHub `main`.
 - **Đã làm**:
   - **A11y 100% (`index.html`)**: Bổ sung `aria-label` cho toàn bộ 29 điều khiển biểu mẫu còn thiếu (`321/321` form controls đạt chuẩn, `0` unlabelled, `0` duplicate IDs).

@@ -772,12 +772,33 @@
         // 9. Giọng nói
         add(voice.canListen() || voice.canSpeak(), 'Giọng nói', `nghe: ${voice.canListen() ? 'có' : 'không hỗ trợ'}; đọc tiếng Việt: ${voice.viVoice() ? 'có' : (voice.canSpeak() ? 'không có giọng Việt' : 'không hỗ trợ')}`);
         // 10. Não AI
-        add(true, 'Não AI cục bộ (tùy chọn)', llm.describe());
+        add(miniAi.ready(), 'AI Mini VN2000 (huấn luyện riêng)', miniAi.describe());
+        add(true, 'Não AI cục bộ GGUF (tùy chọn)', llm.describe());
         add(true, 'AI máy chủ (tùy chọn)', cloud.describe());
         const pass = rows.filter(r => r.ok).length;
         const text = `Kết quả tự kiểm thử: ${pass}/${rows.length} đạt\n` + rows.map(r => `${r.ok ? '✅' : '⚠️'} ${r.name}: ${r.detail}`).join('\n');
         return { text, source: 'test', speak: `Tự kiểm thử xong, ${pass} trên ${rows.length} mục đạt.`, copy: text };
     }
+
+    // ---------------- VN2000 Mini AI (Mạng nơ-ron huấn luyện riêng cho app, chạy tức thì < 2ms, 100% ngoại tuyến) ----------------
+    const miniAi = {
+        enabled() { return store.get('vn2k_mini_ai_on', '1') !== '0'; },
+        setEnabled(on) { store.set('vn2k_mini_ai_on', on ? '1' : '0'); },
+        ready() { return typeof window.Vn2000MiniAI !== 'undefined' && window.Vn2000MiniAI.ensureLoaded(); },
+        getInfo() { return (typeof window.Vn2000MiniAI !== 'undefined') ? window.Vn2000MiniAI.getInfo() : { ready: false }; },
+        describe() {
+            if (!this.ready()) return 'chưa nạp trọng số AI Mini';
+            if (!this.enabled()) return 'đang tắt (bật lại ở ô tích bên trên)';
+            const info = this.getInfo();
+            const m = info.metrics || {};
+            const accTxt = m.blindMiniAcc ? `, độ chính xác ${(m.blindMiniAcc * 100).toFixed(1)}%` : '';
+            return `đang hoạt động (${info.classes} ý định · ${(info.params / 1000).toFixed(0)}K tham số Int8 · ~${info.sizeKB} KB${accTxt} · ngoại tuyến)`;
+        },
+        infer(text) {
+            if (!this.enabled() || !this.ready()) return { ok: false, reason: 'disabled' };
+            return window.Vn2000MiniAI.infer(text, { provinces: provinces() }, { core: C });
+        }
+    };
 
     // ---------------- Giọng nói ----------------
     const voice = {
@@ -921,10 +942,10 @@
         describe() {
             const c = this.cfg();
             if (!c.enabled) return 'tắt';
-            if (navigator.onLine === false) return 'đang ngoại tuyến — dùng AI cục bộ / quy tắc';
+            if (navigator.onLine === false) return 'đang ngoại tuyến — dùng AI Mini trên máy';
             if (this.state === 'error') return 'lỗi: ' + this.error;
             if (c.url) return `bật — địa chỉ riêng ${c.url.replace(/^https?:\/\//, '').split('/')[0]}${c.model ? ' · ' + c.model : ''}`;
-            if (this.server && this.server.ready === false) return 'máy chủ chung chưa được cấu hình khóa AI';
+            if (this.server && this.server.ready === false) return 'chưa cấu hình khóa (đã có AI Mini chạy sẵn trên máy)';
             if (this.server && this.server.ready) return `bật — máy chủ chung của app (${(this.server.providers || []).join(', ') || 'AI miễn phí'}), chỉ cho chức năng của app`;
             return 'bật — máy chủ chung của app';
         },
@@ -937,7 +958,7 @@
                 if (!c.url) {
                     const r = await fetch(this.appEndpoint(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: String(text || '').slice(0, 300) }), signal: ctrl.signal });
                     const j = await r.json().catch(() => ({}));
-                    if (r.status === 503) { this.server = { ready: false }; throw new Error('máy chủ chung chưa được cấu hình khóa AI'); }
+                    if (r.status === 503) { this.server = { ready: false }; throw new Error('not_configured'); }
                     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
                     raw = j.call ? { tool: j.call.intent, args: j.call.args } : null;
                     if (raw && (raw.tool === 'kttOf' || raw.tool === 'setProvince' || raw.tool === 'rezone')) { this.state = 'ok'; return { call: j.call }; }
@@ -979,7 +1000,21 @@
         let lastPoint = session.lastPoint;
         for (const part of parts) {
             const fp = C.fold(part);
-            let r = C.route(part, { provinces: provinces() });
+            let viaAi = '', cloudSaidNone = false, understoodAs = '', miniGuide = null, miniConf = 0;
+            // Nếu người dùng hỏi "làm sao / cách / hướng dẫn ..." về tính năng app, ưu tiên để AI Mini trả lời hướng dẫn + nút mở nhanh (tránh bị quy tắc hiểu nhầm là lệnh thực thi ngay)
+            const looksLikeAppHowTo = /\b(lam sao|nhu the nao|the nao|cach|bi an|su khac nhau|co ho tro)\b/.test(fp)
+                || (/^huong dan\b/.test(fp) && !/^huong dan (su dung( app)?|dung tro ly|tro ly)$/.test(fp));
+            let r;
+            if (looksLikeAppHowTo && miniAi.enabled() && miniAi.ready()) {
+                const mg = miniAi.infer(part);
+                if (mg && mg.ok && mg.kind === 'guide' && mg.guide) {
+                    miniGuide = mg.guide;
+                    miniConf = Math.round((mg.prob || 0) * 100);
+                    r = { intent: 'miniGuide', args: {} };
+                    viaAi = 'mini_guide';
+                }
+            }
+            if (!r) r = C.route(part, { provinces: provinces() });
             // Hội thoại nối tiếp: "xem điểm đó trên bản đồ" hoặc "… rồi xem trên bản đồ"
             // Giữ nguyên nguyên tắc tách biệt giao diện (AGENTS.md §2): điểm chuyển đổi → Bản đồ Chuyển đổi; điểm mốc dự án → Bản đồ Dự án.
             const asksViewLastOnMap = lastPoint && (
@@ -996,20 +1031,38 @@
                 }
                 continue;
             }
-            let viaAi = '', cloudSaidNone = false, understoodAs = '';
-            // Trên máy, không cần mạng: sửa lỗi gõ ("mo minicat") rồi khớp câu mẫu an toàn ("tôi đang đứng chỗ nào")
+            // Tầng 1: Quy tắc trên máy + sửa lỗi gõ + khớp câu mẫu an toàn
             if (r.intent === 'unknown' && !(r.args && r.args.blocked) && typeof C.understand === 'function') {
                 const u = C.understand(part, { provinces: provinces() }, window.AssistantDataset || []);
                 if (u.by === 'typo' || u.by === 'local') { r = u.r; understoodAs = u.by === 'typo' ? u.fixed : u.example; }
             }
             const blocked = r.intent === 'unknown' && r.args && r.args.blocked;
-            // Kết hợp: quy tắc trên máy trước → AI máy chủ khi có mạng → AI cục bộ khi ngoại tuyến
+            // Tầng 2: 🧠 AI Mini VN2000 (huấn luyện riêng cho ứng dụng — chạy tức thì < 2ms, 100% ngoại tuyến)
+            if (!blocked && r.intent === 'unknown' && miniAi.enabled() && miniAi.ready()) {
+                const m = miniAi.infer(part);
+                if (m && m.ok) {
+                    miniConf = Math.round((m.prob || 0) * 100);
+                    if (m.kind === 'guide' && m.guide) {
+                        miniGuide = m.guide;
+                        r = { intent: 'miniGuide', args: {} };
+                        viaAi = 'mini_guide';
+                    } else if (m.kind === 'call' && m.r) {
+                        r = m.r;
+                        viaAi = 'mini';
+                    }
+                }
+            }
+            // Tầng 3: AI máy chủ (tùy chọn khi có mạng & đã cấu hình) → Tầng 4: AI cục bộ GGUF (tùy chọn)
             if (!blocked && r.intent === 'unknown' && cloud.usable()) {
                 ui.thinking(true, 'AI máy chủ đang đọc câu…');
                 try {
                     const a = await cloud.ask(part);
                     if (a && a.call) { r = a.call; viaAi = 'cloud'; } else cloudSaidNone = true;
-                } catch (e) { ui.note('AI máy chủ không trả lời (' + e.message + ')' + (llm.state === 'ready' ? ' — chuyển sang AI cục bộ.' : '.')); }
+                } catch (e) {
+                    if (e.message !== 'not_configured') {
+                        ui.note('AI máy chủ không trả lời (' + e.message + ')' + (llm.state === 'ready' ? ' — chuyển sang AI cục bộ.' : '.'));
+                    }
+                }
                 ui.thinking(false);
             }
             if (!blocked && r.intent === 'unknown' && llm.state === 'ready') {
@@ -1029,20 +1082,33 @@
                     source: DEVICE,
                     speak: 'Việc này trợ lý không làm.'
                 };
+            } else if (miniGuide) {
+                res = {
+                    text: `${miniGuide.title}\n\n${miniGuide.body}`,
+                    source: 'mini_guide',
+                    meta: miniConf ? `Độ tin cậy ${miniConf}%` : '',
+                    actions: (miniGuide.actions || []).map(a => ({ label: a.label, run: () => send(a.cmd) })),
+                    speak: miniGuide.title.replace(/^[^\p{L}\p{N}]+/u, '')
+                };
             } else if (r.intent === 'unknown' || r.intent === 'empty' || !tools[r.intent]) {
                 // Gợi ý thông minh khi gõ sai chính tả / nói chưa chuẩn — KHÔNG tự chạy bừa
                 const suggs = (typeof C.suggestCommands === 'function') ? C.suggestCommands(part, window.AssistantDataset || [], 3) : [];
                 const sugActs = suggs.map(sg => ({ label: '↳ ' + sg.text, run: () => send(sg.text) }));
                 res = {
-                    text: (cloudSaidNone ? 'Câu này không khớp chức năng nào của app — trợ lý chỉ làm các việc của app (chuyển tọa độ, tìm/cắm mốc, MiniCAD, bản đồ quy hoạch, xuất bản vẽ, kiểm tra số liệu…).' : 'Xin lỗi, tôi chưa hiểu chắc yêu cầu này nên không đoán bừa.') +
-                        (suggs.length ? '\nÝ bạn muốn chạy một trong các lệnh sau?' : (llm.state === 'ready' || cloud.usable() ? '' : (cloud.cfg().enabled ? ' (Đang ngoại tuyến nên AI máy chủ tạm nghỉ; có thể tải AI cục bộ ở nút ⚙ để dùng khi mất mạng.)' : ' (Có thể bật AI ở nút ⚙ để hiểu câu tự do hơn.)')) + '\nThử: "mở bản đồ", "10.7769 106.7009", "tìm mốc M1", "bật quy hoạch", "thống kê MiniCAD", "giúp".'),
+                    text: (cloudSaidNone ? 'Câu này không khớp chức năng nào của app — trợ lý chỉ làm các việc của app (chuyển tọa độ, tìm/cắm mốc, Địa cầu 3D, MiniCAD, bản đồ quy hoạch, xuất bản vẽ, kiểm tra số liệu…).' : 'Xin lỗi, yêu cầu này nằm ngoài chức năng của ứng dụng VN2000 Pro hoặc tôi chưa đủ chắc để thực hiện.') +
+                        (suggs.length ? '\nÝ bạn muốn chạy một trong các lệnh sau?' : '\nThử: "bật địa cầu 3D", "mở ảnh vệ tinh lịch sử", "mở trình bày bản đồ", "làm sao xuất file autocad?", "10.7769 106.7009", "giúp".'),
                     source: DEVICE,
                     actions: sugActs,
-                    speak: 'Xin lỗi, tôi chưa hiểu. Bạn thử chọn gợi ý hoặc nói cách khác nhé.'
+                    speak: 'Xin lỗi, tôi chưa hiểu chắc. Bạn thử chọn gợi ý hoặc hỏi về chức năng trong ứng dụng nhé.'
                 };
             } else {
                 try { res = await tools[r.intent](r.args || {}); } catch (e) { res = fail('Lỗi khi thực hiện: ' + e.message); }
-                if (viaAi) res.source = viaAi === 'cloud' ? 'cloud' : 'ai';
+                if (viaAi === 'mini') {
+                    res.source = 'mini';
+                    if (miniConf) res.meta = `Độ tin cậy ${miniConf}%`;
+                } else if (viaAi) {
+                    res.source = viaAi === 'cloud' ? 'cloud' : 'ai';
+                }
                 if (understoodAs && res && typeof res.text === 'string') res.text = `(Hiểu là: "${understoodAs}")\n` + res.text;
                 session.lastIntent = r.intent;
             }
@@ -1081,7 +1147,7 @@
         if (scr === 'datamgmt') {
             return ['Kiểm tra số liệu', 'Xuất PDF A3', 'Tối ưu lộ trình', 'Danh sách dự án', 'Kiểm thử'];
         }
-        return ['Kiểm tra số liệu', 'Xuất PDF A3', 'Vị trí của tôi', 'KTT hiện tại', `Tìm mốc ${firstPt}`, 'Bật quy hoạch', 'Kiểm thử', 'Giúp'];
+        return ['Bật địa cầu 3D', 'Làm sao xuất file AutoCAD?', 'Kiểm tra số liệu', 'Vị trí của tôi', 'Mở trình bày bản đồ', 'Bật quy hoạch', 'Kiểm thử', 'Giúp'];
     }
 
     /** Gợi ý trực tiếp khi đang gõ (kết hợp tên mốc dự án thực tế + mẫu lệnh). */
@@ -1127,26 +1193,34 @@
             if (this.el) return this.el;
             const d = document.createElement('section');
             d.id = 'aiPanel'; d.className = 'ai-panel'; d.hidden = true;
-            d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Trợ lý cục bộ');
+            d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Trợ lý AI Mini VN2000');
             d.innerHTML = `
               <header class="ai-head">
-                <div class="ai-title"><span class="ai-dot" aria-hidden="true"></span><b>Trợ lý thông minh</b><span class="ai-sub" id="aiSub">chạy trên máy này · không cần mạng</span></div>
+                <div class="ai-title"><span class="ai-dot" aria-hidden="true"></span><b>Trợ lý AI Mini</b><span class="ai-sub" id="aiSub">AI Mini VN2000 sẵn sàng · ngoại tuyến</span></div>
                 <button type="button" class="ai-icon" id="aiClearBtn" title="Xóa lịch sử hội thoại">🧹</button>
                 <button type="button" class="ai-icon" id="aiSpeakBtn" title="Đọc câu trả lời thành tiếng" aria-pressed="false">🔈</button>
-                <button type="button" class="ai-icon" id="aiCfgBtn" title="Não AI cục bộ & AI máy chủ (tùy chọn)">⚙</button>
+                <button type="button" class="ai-icon" id="aiCfgBtn" title="Cấu hình AI Mini VN2000 & Tùy chọn nâng cao">⚙</button>
                 <button type="button" class="ai-icon" id="aiCloseBtn" title="Đóng">✕</button>
               </header>
               <div class="ai-cfg" id="aiCfg" hidden>
-                <p><b>Não AI cục bộ (tùy chọn).</b> Không bật vẫn dùng đủ mọi lệnh. Bật lên, mô hình chỉ giúp <i>hiểu câu nói tự do</i> rồi đổi thành một lệnh có sẵn — không bao giờ tự tính tọa độ. Chạy hoàn toàn trên máy (llama.cpp WebAssembly), tự gỡ khỏi bộ nhớ sau 3 phút không dùng.</p>
+                <div class="ai-mini-card">
+                  <p><b>🧠 AI Mini VN2000 (Huấn luyện riêng cho ứng dụng — Mặc định).</b> Mô hình mạng nơ-ron Int8 (~151K tham số) chạy ngay trên thiết bị trong &lt; 2 ms, không cần mạng, không cần khóa API. Hiểu câu nói tự nhiên, điều khiển toàn bộ tính năng app và giải đáp hướng dẫn sử dụng.</p>
+                  <label class="ai-cfg-check"><input type="checkbox" id="aiMiniOn" checked> Bật AI Mini VN2000 (chạy ngoại tuyến)</label>
+                  <div class="ai-cfg-row">
+                    <button type="button" class="btn-sm" id="aiMiniTest">⚡ Thử AI Mini</button>
+                  </div>
+                  <p class="ai-cfg-status" id="aiMiniStatus"></p>
+                </div>
+                <hr class="ai-cfg-sep">
+                <p><b>Não AI cục bộ lớn GGUF (tùy chọn nâng cao).</b> Không cần tải vẫn dùng đủ AI Mini. Chỉ tải nếu muốn dùng thêm mô hình ngôn ngữ lớn chạy WebAssembly (~400 MB).</p>
                 <div class="ai-cfg-row">
                   <button type="button" class="btn-sm" id="aiLlmUrl">Tải ${esc(LLM_SUGGESTED.name)}</button>
                   <label class="btn-sm ai-file">Chọn tệp .gguf trên máy<input type="file" id="aiLlmFile" accept=".gguf" hidden></label>
                   <button type="button" class="btn-sm" id="aiLlmOff">Gỡ mô hình</button>
                 </div>
                 <p class="ai-cfg-status" id="aiLlmStatus"></p>
-                <p class="ai-cfg-note">Tải một lần (cần mạng, nên dùng Wi-Fi), sau đó chạy ngoại tuyến. Máy yếu có thể mất 10–30 giây cho mỗi câu khó; các lệnh thường vẫn trả lời tức thì không qua AI.</p>
                 <hr class="ai-cfg-sep">
-                <p><b>AI máy chủ khi có mạng (miễn phí, dùng chung).</b> Câu khó được gửi lên máy chủ chung của app để hiểu thành <i>một lệnh của app</i>, rồi app tự thực hiện. Chỉ dùng cho chức năng của app — không trò chuyện hay làm việc khác. Chỉ gửi câu bạn nói/gõ, không gửi dữ liệu dự án; mất mạng thì tự quay về AI cục bộ / quy tắc.</p>
+                <p><b>AI máy chủ (tùy chọn nâng cao khi có mạng).</b> Có thể nối máy chủ riêng (Ollama / Groq / Gemini) nếu muốn mở rộng thêm cho câu rất dài.</p>
                 <label class="ai-cfg-check"><input type="checkbox" id="aiCloudOn"> Dùng AI máy chủ khi có mạng</label>
                 <div class="ai-cfg-grid">
                   <input id="aiCloudUrl" class="ai-cfg-in" type="url" placeholder="Địa chỉ riêng (để trống = máy chủ chung của app)" autocomplete="off">
@@ -1161,7 +1235,7 @@
               <div class="ai-quick" id="aiQuick"></div>
               <form class="ai-input" id="aiForm" autocomplete="off">
                 <button type="button" class="ai-icon ai-mic" id="aiMic" title="Nói (tiếng Việt)">🎤</button>
-                <input id="aiText" type="text" inputmode="text" enterkeyhint="send" placeholder="Gõ hoặc nói: tìm mốc M1, bật quy hoạch, 10.7769 106.7009…" aria-label="Câu lệnh cho trợ lý">
+                <input id="aiText" type="text" inputmode="text" enterkeyhint="send" placeholder="Hỏi cách dùng app hoặc ra lệnh: bật địa cầu 3D, tìm mốc M1…" aria-label="Câu lệnh cho trợ lý">
                 <button type="submit" class="ai-icon ai-send" title="Gửi">➤</button>
               </form>`;
             document.body.appendChild(d);
@@ -1239,6 +1313,25 @@
                 });
                 if (!ok) { mic.classList.remove('is-on'); this.note('Trình duyệt không hỗ trợ nhận giọng nói.'); }
             };
+            // Cấu hình AI Mini VN2000
+            const miniChk = $('aiMiniOn');
+            if (miniChk) {
+                miniChk.checked = miniAi.enabled();
+                miniChk.onchange = () => { miniAi.setEnabled(miniChk.checked); this.refreshLlm(); };
+            }
+            const miniTestBtn = $('aiMiniTest');
+            if (miniTestBtn) {
+                miniTestBtn.onclick = () => {
+                    const st = $('aiMiniStatus');
+                    const sample = 'cho mình xem địa cầu 3 chiều đi';
+                    const res = miniAi.infer(sample);
+                    if (res && res.ok) {
+                        st.textContent = `✓ AI Mini hoạt động tốt (${res.latencyMs} ms) — hiểu "${sample}" → ${res.label} (${Math.round(res.prob * 100)}%).`;
+                    } else {
+                        st.textContent = '⚠️ AI Mini đang tắt hoặc chưa nạp trọng số.';
+                    }
+                };
+            }
             // Mô hình tải từ mạng lần trước nằm trong bộ nhớ đệm của trình duyệt → nạp lại được khi ngoại tuyến.
             let last = null;
             try { last = JSON.parse(store.get('vn2k_ai_llm', 'null')); } catch (e) { last = null; }
@@ -1258,14 +1351,22 @@
                 cloud.server = null; await cloud.probe();
                 const st = $('aiCloudStatus'); st.textContent = 'Đang thử…';
                 try { const a = await cloud.ask('mở bản đồ dự án'); st.textContent = a && a.call ? `✓ Kết nối được — máy chủ hiểu câu thử thành lệnh "${a.call.intent}".` : '⚠️ Kết nối được nhưng máy chủ không trả về lệnh của app (mô hình có hỗ trợ tool calling không?).'; }
-                catch (e) { st.textContent = '⚠️ ' + e.message; }
+                catch (e) { st.textContent = '⚠️ ' + (e.message === 'not_configured' ? 'Máy chủ chung chưa cấu hình khóa AI (AI Mini trên máy vẫn đang hoạt động bình thường).' : e.message); }
             };
             document.addEventListener('keydown', e => { if (e.key === 'Escape' && !d.hidden) this.close(); });
             this.welcome();
+            this.refreshLlm();
             return d;
         },
         welcome() {
-            this.bot({ text: 'Xin chào! Tôi chạy ngay trên máy này, không cần mạng. Thử gõ hoặc nói:\n• "10.7769 106.7009" → rồi "lưu điểm đó tên M5"\n• "tìm mốc M1", "khoảng cách từ M1 đến M3", "cắm mốc M2"\n• "thống kê MiniCAD", "bật quy hoạch Đồng Tháp", "tối ưu lộ trình xe máy"', source: DEVICE });
+            const ready = miniAi.ready() && miniAi.enabled();
+            const intro = ready
+                ? 'Xin chào! Tôi là **Trợ lý AI Mini VN2000** (đã huấn luyện riêng cho app, chạy trực tiếp trên máy không cần mạng). Bạn có thể ra lệnh tự nhiên hoặc hỏi cách dùng bất kỳ tính năng nào:'
+                : 'Xin chào! Tôi chạy ngay trên máy này, không cần mạng. Thử gõ hoặc nói:';
+            this.bot({
+                text: intro + '\n• "cho mình xem địa cầu 3 chiều", "so sánh ảnh vệ tinh những năm trước"\n• "làm sao trình bày khung tên bản đồ xuất PDF 300 DPI?", "cách xuất file AutoCAD & KMZ?"\n• "10.7769 106.7009" → "lưu điểm đó tên M5", "tìm mốc M1", "cắm mốc M2"',
+                source: ready ? 'mini_guide' : DEVICE
+            });
         },
         clearChat() {
             const log = $('aiLog');
@@ -1293,7 +1394,7 @@
             this.sugIdx = -1;
             if (box) { box.hidden = true; box.innerHTML = ''; }
         },
-        open() { this.build(); this.refreshQuick(); cloud.probe().then(() => this.refreshLlm()); this.el.hidden = false; document.body.classList.add('ai-open'); this.el.classList.remove('is-min'); setTimeout(() => { const i = $('aiText'); if (i && matchMedia('(pointer: fine)').matches) i.focus(); }, 50); syncBtn(); },
+        open() { this.build(); this.refreshQuick(); this.refreshLlm(); cloud.probe().then(() => this.refreshLlm()); this.el.hidden = false; document.body.classList.add('ai-open'); this.el.classList.remove('is-min'); setTimeout(() => { const i = $('aiText'); if (i && matchMedia('(pointer: fine)').matches) i.focus(); }, 50); syncBtn(); },
         close() { if (!this.el) return; this.hideSuggest(); this.el.hidden = true; document.body.classList.remove('ai-open'); voice.stopAll(); syncBtn(); },
         toggle() { if (!this.el || this.el.hidden) this.open(); else this.close(); },
         minimize() { if (this.el && matchMedia('(max-width: 767px)').matches) this.close(); },
@@ -1308,7 +1409,10 @@
         },
         user(t) { this.push(`<div class="ai-bubble">${esc(t)}</div>`, 'is-user'); },
         bot(r) {
-            const badge = r.source === 'ai' ? '<span class="ai-badge is-ai">AI cục bộ hiểu câu → máy tự thực hiện</span>'
+            const metaTxt = r.meta ? ` · ${esc(r.meta)}` : '';
+            const badge = r.source === 'mini' ? `<span class="ai-badge is-mini">🧠 AI Mini VN2000 hiểu câu → máy tự thực hiện${metaTxt}</span>`
+                : r.source === 'mini_guide' ? `<span class="ai-badge is-mini">🧠 AI Mini VN2000 · Trợ giúp ứng dụng${metaTxt}</span>`
+                : r.source === 'ai' ? '<span class="ai-badge is-ai">AI cục bộ hiểu câu → máy tự thực hiện</span>'
                 : r.source === 'cloud' ? '<span class="ai-badge is-ai">AI máy chủ hiểu câu → máy tự thực hiện</span>'
                 : r.source === 'test' ? '<span class="ai-badge is-test">Tự kiểm thử</span>'
                     : '<span class="ai-badge is-dev">✓ Máy tự tính — không dùng AI</span>';
@@ -1329,12 +1433,20 @@
             if (on) this.push(`<div class="ai-note">${esc(label || 'AI cục bộ đang đọc câu…')}</div>`, 'is-note is-thinking');
         },
         refreshLlm() {
+            const ms = $('aiMiniStatus');
+            if (ms && !/^(✓|⚠️)/.test(ms.textContent)) ms.textContent = 'Trạng thái: ' + miniAi.describe();
             const s = $('aiLlmStatus');
             if (s) s.textContent = 'Trạng thái: ' + llm.describe();
             const cs = $('aiCloudStatus');
             if (cs && !/^(Đang thử|✓|⚠️)/.test(cs.textContent)) cs.textContent = 'AI máy chủ: ' + cloud.describe();
             const sub = $('aiSub');
-            if (sub) sub.textContent = llm.state === 'loading' ? `đang nạp AI ${llm.progress}%` : [llm.state === 'ready' ? 'AI cục bộ sẵn sàng' : 'quy tắc thông minh trên máy', cloud.usable() ? 'AI máy chủ khi có mạng' : 'không cần mạng'].join(' · ');
+            if (sub) {
+                const mainBrain = llm.state === 'loading' ? `đang nạp AI ${llm.progress}%`
+                    : (miniAi.ready() && miniAi.enabled() ? 'AI Mini VN2000 sẵn sàng'
+                        : (llm.state === 'ready' ? 'AI cục bộ sẵn sàng' : 'quy tắc thông minh trên máy'));
+                const extra = (cloud.usable() && cloud.server && cloud.server.ready) ? 'AI máy chủ khi có mạng' : 'chạy ngoại tuyến';
+                sub.textContent = llm.state === 'loading' ? mainBrain : [mainBrain, extra].join(' · ');
+            }
         }
     };
 
@@ -1343,7 +1455,7 @@
         if (b) b.setAttribute('aria-expanded', String(!!(ui.el && !ui.el.hidden)));
     }
 
-    window.appAssistant = { open: () => ui.open(), close: () => ui.close(), toggle: () => ui.toggle(), send, selfTest, llm, voice, cloud, tools, session, getContextChips };
+    window.appAssistant = { open: () => ui.open(), close: () => ui.close(), toggle: () => ui.toggle(), send, selfTest, miniAi, llm, voice, cloud, tools, session, getContextChips };
     // Trình duyệt nạp danh sách giọng đọc không đồng bộ.
     if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { /* chỉ để kích nạp */ });
 })();

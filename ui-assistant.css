@@ -88,8 +88,12 @@
 .ai-text { white-space: pre-wrap; word-break: break-word; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .ai-badge { display: inline-block; margin-bottom: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 .ai-badge.is-dev { background: rgba(var(--sy-accent-rgb, 147, 204, 156), 0.16); color: var(--sy-accent, #93cc9c); }
+.ai-badge.is-mini { background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.32); }
 .ai-badge.is-ai { background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
 .ai-badge.is-test { background: rgba(96, 165, 250, 0.16); color: #60a5fa; }
+.ai-mini-card { padding: 10px 12px; border-radius: 12px; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.28); margin-bottom: 8px; }
+[data-theme="light"] .ai-badge.is-mini { background: rgba(2, 132, 199, 0.12); color: #0369a1; border-color: rgba(2, 132, 199, 0.3); }
+[data-theme="light"] .ai-mini-card { background: rgba(2, 132, 199, 0.06); border-color: rgba(2, 132, 199, 0.26); }
 [data-theme="light"] .ai-badge.is-ai { color: #92400e; }
 [data-theme="light"] .ai-badge.is-test { color: #1d4ed8; }
 .ai-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
@@ -135,6 +139,8 @@ body.field-mode .ai-note { color: #e5e5e5 !important; }
 body.field-mode .ai-msg.is-bot .ai-bubble { background: #121212 !important; border-color: #888 !important; color: #fff !important; }
 body.field-mode .ai-msg.is-user .ai-bubble { background: #ffdf00 !important; color: #000 !important; font-weight: 700; }
 body.field-mode .ai-badge.is-dev { color: #ffdf00 !important; background: transparent !important; border: 1px solid #ffdf00 !important; }
+body.field-mode .ai-badge.is-mini { color: #38bdf8 !important; background: #001a26 !important; border: 1px solid #38bdf8 !important; }
+body.field-mode .ai-mini-card { background: #0a141a !important; border-color: #38bdf8 !important; color: #fff !important; }
 body.field-mode .ai-badge.is-ai { color: #fde047 !important; background: #262000 !important; border: 1px solid #facc15 !important; }
 body.field-mode .ai-chip,
 body.field-mode .ai-act { background: #141414 !important; border-color: #ccc !important; color: #fff !important; }
