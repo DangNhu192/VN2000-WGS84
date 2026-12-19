@@ -1746,6 +1746,33 @@ const appNav = window.appNav = {
         }
     },
 
+    _getNavSvgIcon(featId, size = 19) {
+        const paths = {
+            menu: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-5h4v5',
+            transform: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
+            map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+            stakeout: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+            datamgmt: 'M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM4 17a3 3 0 0 1 3-3h11M8 8h6',
+            camera: 'M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+            cad_tool: 'M12 19l7-7 3 3-7 7zM18 13l-1.5-7.5L2 2l3.5 14.5L13 18zM2 2l7.6 7.6',
+            routing: 'M6 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM18 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 15V9a4 4 0 0 1 4-4h6M18 9v6a4 4 0 0 1-4 4H8',
+            profile: 'M3 20h18M3 16l5-6 4 3 5-7 4 4',
+            resection: 'M12 4 3 19h18zM12 11.5a1 1 0 1 0 0.01 0',
+            rtk: 'M7 7l10 10-5 5V2l5 5L7 17',
+            batch: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14',
+            rezone: 'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
+            transform_map: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+            geodesy: 'M4 20h16M4 20 18 6M10 20a6 6 0 0 0-1.8-4.2',
+            settings_ktt: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18',
+            about: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16v-5M12 8h.01',
+            search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
+            settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z'
+        };
+        const d = paths[featId];
+        if (!d) return '';
+        return `<svg class="vn-nav-svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"></path></svg>`;
+    },
+
     renderTaskbarDock() {
         const nav = document.getElementById('mobileBottomNav');
         if (!nav) return;
@@ -1759,7 +1786,7 @@ const appNav = window.appNav = {
           <button type="button" class="bottom-nav-item" id="bnavMenu" onclick="appNav.goToMenu()"
             title="${isEn ? 'Home Features Hub' : 'Trang chủ tính năng'}" data-feature-id="menu">
             <span class="nav-indicator"></span>
-            <span class="bottom-nav-icon">🏠</span>
+            <span class="bottom-nav-icon nav-ico-home">${this._getNavSvgIcon('menu', 19)}</span>
             <span class="bottom-nav-text" data-i18n="bnav.menu">${homeLabel}</span>
             <span class="dock-active-dot"></span>
           </button>
@@ -1776,7 +1803,8 @@ const appNav = window.appNav = {
             else if (featId === 'map') btnId = 'bnavMap';
             else if (featId === 'stakeout') btnId = 'bnavStakeout';
 
-            const icon = f ? f.icon : (featId === 'transform' ? '🔄' : (featId === 'map' ? '🗺️' : '🎯'));
+            const svgIco = this._getNavSvgIcon(featId, 19);
+            const icon = svgIco || (f ? f.icon : (featId === 'transform' ? '🔄' : (featId === 'map' ? '🗺️' : '🎯')));
             let shortName = f ? (f.dock || f.short || f.name) : featId;
             if (isEn && typeof appI18n !== 'undefined') {
                 shortName = appI18n.t('bnav.' + featId) || appI18n.translateString(shortName);
@@ -1788,7 +1816,7 @@ const appNav = window.appNav = {
               <button type="button" class="bottom-nav-item" id="${btnId}" onclick="appDashboard.launchFeature('${featId}')"
                 title="${f ? (isEn ? 'Open ' + shortName : f.name) : shortName}" data-feature-id="${featId}">
                 <span class="nav-indicator"></span>
-                <span class="bottom-nav-icon">${icon}</span>
+                <span class="bottom-nav-icon nav-ico-${featId}">${icon}</span>
                 <span class="bottom-nav-text" ${i18nAttr}>${shortName}</span>
                 <span class="dock-active-dot"></span>
               </button>
@@ -1801,10 +1829,41 @@ const appNav = window.appNav = {
           <button type="button" class="bottom-nav-item" id="bnavDataMgmt" onclick="appNav.showScreen('datamgmt')"
             title="${isEn ? 'Field Book & Project Management' : 'Sổ đo & Quản lý dự án mốc'}" data-feature-id="datamgmt">
             <span class="nav-indicator"></span>
-            <span class="bottom-nav-icon">📁</span>
+            <span class="bottom-nav-icon nav-ico-datamgmt">${this._getNavSvgIcon('datamgmt', 19)}</span>
             <span class="bottom-nav-text" data-i18n="bnav.datamgmt">${dataMgmtLabel}</span>
             <span class="dock-active-dot"></span>
           </button>
+          <!-- Cụm lối tắt chuyên sâu chỉ hiện trên Thanh bên Máy tính (ẩn trên di động để giữ 5 tab gọn ngón tay) -->
+          <div id="sidebarDesktopExtras" class="sidebar-desktop-extras" role="group" aria-label="${isEn ? 'Workspace quick tools' : 'Công cụ mở nhanh'}">
+            <div class="sidebar-group-lbl">${isEn ? 'TOOLS & WORKSPACE' : 'CÔNG CỤ NHANH'}</div>
+            <button type="button" class="sidebar-extra-btn" onclick="appNav.openCadMap()" title="${isEn ? 'Open MiniCAD' : 'Mở bản vẽ MiniCAD'}">
+              <span class="sidebar-extra-ico">${this._getNavSvgIcon('cad_tool', 16)}</span>
+              <span>MiniCAD</span>
+            </button>
+            <button type="button" class="sidebar-extra-btn" onclick="appNav.showScreen('routing')" title="${isEn ? 'Route Optimization' : 'Tối ưu lộ trình & Chỉ đường'}">
+              <span class="sidebar-extra-ico">${this._getNavSvgIcon('routing', 16)}</span>
+              <span>${isEn ? 'Routing' : 'Lộ trình'}</span>
+            </button>
+            <button type="button" class="sidebar-extra-btn" onclick="appNav.showScreen('profile')" title="${isEn ? 'Elevation Profile & Earthwork' : 'Trắc dọc & Đào đắp'}">
+              <span class="sidebar-extra-ico">${this._getNavSvgIcon('profile', 16)}</span>
+              <span>${isEn ? 'Profile' : 'Trắc dọc'}</span>
+            </button>
+            <button type="button" class="sidebar-extra-btn" onclick="appNav.showScreen('camera')" title="GPS live shots">
+              <span class="sidebar-extra-ico">${this._getNavSvgIcon('camera', 16)}</span>
+              <span>GPS live shots</span>
+            </button>
+            <div class="sidebar-footer-actions">
+              <button type="button" class="sidebar-extra-btn sidebar-cmd-btn" onclick="(window.AppShell && AppShell.openQuickCommandPalette) ? AppShell.openQuickCommandPalette() : appNav.openTreeMenu()" title="${isEn ? 'Quick Search (Ctrl+K)' : 'Tìm nhanh chức năng (Ctrl+K)'}">
+                <span class="sidebar-extra-ico">${this._getNavSvgIcon('search', 15)}</span>
+                <span>${isEn ? 'Quick Find' : 'Tìm nhanh'}</span>
+                <kbd class="sidebar-kbd">⌘K</kbd>
+              </button>
+              <button type="button" class="sidebar-extra-btn" onclick="appModal.openUnifiedSettings()" title="${isEn ? 'System Settings' : 'Cài đặt hệ thống'}">
+                <span class="sidebar-extra-ico">${this._getNavSvgIcon('settings', 15)}</span>
+                <span>${isEn ? 'Settings' : 'Cài đặt'}</span>
+              </button>
+            </div>
+          </div>
           <button type="button" class="dock-collapse-btn" id="btnDockCollapse" onclick="appNav.toggleTaskbarDock()" title="${isEn ? 'Collapse Dock' : 'Thu nhỏ thanh tác vụ'}">▾</button>
           <div id="dockExpandHandle" class="dock-expand-handle" onclick="appNav.toggleTaskbarDock()" title="${isEn ? 'Expand Dock' : 'Mở thanh tác vụ'}"><span class="dock-expand-icon">▲</span><span class="dock-expand-text">${isEn ? 'Shortcuts' : 'Phím tắt'}</span></div>
         `;
@@ -2853,15 +2912,17 @@ const appDashboard = {
         // 1. Ô chức năng: số ô quyết định bố cục (một khối lớn / hai khối / lưới / ô gọn)
         grid.innerHTML = pinnedFeatures.map(f => {
             let metricVal = typeof f.metric === 'function' ? f.metric() : null;
-            if (isEn && typeof metricVal === 'string') {
-                metricVal = appI18n.translateString(metricVal);
+            if (typeof metricVal === 'string') {
+                metricVal = isEn ? appI18n.translateString(metricVal) : metricVal.replace(' Điểm Mốc', ' mốc');
             }
             const tileTitle = appDashboard.featureTitle(f, isEn, layout);
             const sub = isEn ? appI18n.translateString(f.sub) : f.sub;
+            const tileSvg = (typeof appNav !== 'undefined' && appNav._getNavSvgIcon) ? appNav._getNavSvgIcon(f.id, 19) : '';
+            const tileIconHtml = tileSvg || f.icon;
             return `
               <button type="button" class="big-action-tile tile-${f.color}" data-feature="${f.id}" onclick="triggerHaptic('light'); appDashboard.launchFeature('${f.id}')" title="${isEn ? ('Open ' + tileTitle) : ('Mở ' + f.short)}">
                 <span class="big-tile-top">
-                  <span class="big-tile-icon-box icon-box-${f.color}" aria-hidden="true">${f.icon}</span>
+                  <span class="big-tile-icon-box icon-box-${f.color}" aria-hidden="true">${tileIconHtml}</span>
                   ${metricVal ? `<span class="tile-metric-pill metric-${f.color}">${metricVal}</span>` : ''}
                 </span>
                 <span class="big-tile-bottom">
@@ -11652,7 +11713,16 @@ function doGet(e) {
             const chkAll = document.getElementById('chkSelectAllPoints');
             if (chkAll) { chkAll.checked = false; chkAll.indeterminate = false; }
             this.updateBatchActionsBar();
-            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center; padding:16px; color:#94a3b8;">Chưa có mốc đo nào trong dự án này.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="9" class="dm-empty-cell">
+              <div class="dm-empty-state">
+                <div class="dm-empty-title">Chưa có mốc đo nào trong dự án này.</div>
+                <div class="dm-empty-sub">Chuyển đổi tọa độ, nhập file CSV/Excel/KML hoặc chấm trực tiếp trên bản đồ để bắt đầu lưu mốc.</div>
+                <div class="dm-empty-actions">
+                  <button type="button" class="btn-sm btn-green" onclick="appNav.showScreen('transform')">🔄 Chuyển đổi tọa độ</button>
+                  <button type="button" class="btn-sm btn-blue" onclick="appNav.openProjectMap()">🗺️ Mở Bản đồ</button>
+                </div>
+              </div>
+            </td></tr>`;
             if (typeof this.updateSyncUI === 'function') this.updateSyncUI();
             return;
         }

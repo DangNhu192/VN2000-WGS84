@@ -249,12 +249,51 @@
             if (scopeName === 'drawer' && typeof AppState !== 'undefined' && AppState.isTreeDrawerOpen && rowEl.dataset.fiTarget !== 'drawerItem_gps_toggle') appNav.closeTreeMenu();
         });
         const search = byId(sc.search);
-        if (search) search.addEventListener('input', () => render(scopeName));
+        if (search) {
+            search.addEventListener('input', () => render(scopeName));
+            search.addEventListener('keydown', e => {
+                if (e.key === 'Enter') {
+                    const firstRow = host.querySelector('.fi-row[data-fi-target]');
+                    if (firstRow) {
+                        e.preventDefault();
+                        firstRow.click();
+                    }
+                } else if (e.key === 'Escape' && scopeName === 'drawer' && typeof appNav !== 'undefined' && appNav.closeTreeMenu) {
+                    e.preventDefault();
+                    appNav.closeTreeMenu();
+                }
+            });
+        }
     }
+
+    function openQuickCommandPalette() {
+        if (typeof appNav !== 'undefined' && appNav.openTreeMenu) {
+            appNav.openTreeMenu();
+            setTimeout(() => {
+                const inp = byId(scopes.drawer.search);
+                if (inp) { inp.focus(); inp.select(); }
+            }, 60);
+        }
+    }
+    api.svgIcon = (name, size = 20) => svg(ICON[name] || ICON.chevron, size);
+    api.openQuickCommandPalette = openQuickCommandPalette;
 
     function init() {
         bindScope('hub');
         bindScope('drawer');
+        // Phím tắt toàn cục Ctrl+K / ⌘K chuẩn Linear & Raycast: mở nhanh Mục lục tìm kiếm chức năng
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+                e.preventDefault();
+                if (typeof AppState !== 'undefined' && AppState.isTreeDrawerOpen && typeof appNav !== 'undefined' && appNav.closeTreeMenu) {
+                    appNav.closeTreeMenu();
+                } else {
+                    openQuickCommandPalette();
+                }
+            } else if (e.key === 'Escape' && typeof AppState !== 'undefined' && AppState.isTreeDrawerOpen && typeof appNav !== 'undefined' && appNav.closeTreeMenu) {
+                appNav.closeTreeMenu();
+            }
+        });
         // Mở menu ☰ / đổi màn hình / đổi chức năng trên Trang chủ → vẽ lại (đúng mục đang mở và ★).
         document.addEventListener('vn2000:draweropen', () => {
             // Mỗi lần mở menu: bắt đầu lại từ "Tất cả", ô tìm trống.

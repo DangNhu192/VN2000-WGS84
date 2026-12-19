@@ -3,11 +3,31 @@
 ## Thông tin dự án
 - **Dự án**: VN2000-PWA (WGS84 - VN2000 Pro Geodetic Survey App)
 - **Kiến trúc Harness**: Harness-Kit + Antigravity-Harness (L3 Architecture Factory)
-- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 788/788 bài test đạt 100%.
+- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 793/793 bài test đạt 100%.
 
 ---
 
 ## Nhật ký tiến độ gần nhất
+
+### [2026-12-19] WP-UI-OVERHAUL-2026: Khảo Sát Ứng Dụng Web Được Ưa Chuộng 2025–2026 & Nâng Cấp Tổng Thể Giao Diện (v2.8.73 — F-026)
+- **Yêu cầu từ người dùng**:
+  - `/goal tiếp tục khảo sát các ứng dụng Web được ưa chuộng để chỉnh sửa tổng thể giao diệm`
+- **Chuẩn tham khảo khảo sát**: **Linear** (thanh bên công cụ gọn + phím tắt `⌘K`), **Raycast** (Command Palette tìm nhanh & điều hướng Enter/Esc), **Felt / Mapbox Studio / Google Earth Web** (segmented tabs, không gian bản đồ thoáng, telemetry rõ ràng), **Apple HIG Liquid Glass** (kính mờ Sáng/Tối nổi khối, control center capsule thống nhất) và **Impeccable Craft Floor** (`tabular-nums`, `text-wrap: balance/pretty`, `:focus-visible`, `prefers-reduced-motion`).
+- **Các thay đổi chính**:
+  1. **Command Palette toàn cục `Ctrl+K` / `⌘K` (`app-shell.js`)**: thêm `AppShell.openQuickCommandPalette()`, `AppShell.svgIcon()`, mở nhanh `#navTreeDrawer` và auto-focus `#txtDrawerSearch`, nhấn `Enter` mở ngay kết quả đầu tiên, nhấn `Escape` đóng drawer.
+  2. **Bộ icon SVG Lucide đồng nhất & Thanh bên Máy tính (`app.js`, `ui-sylva.css`)**: thêm `appNav._getNavSvgIcon()` thay toàn bộ icon emoji mờ trên 5 mục điều hướng chính và các ô Trang chủ; bổ sung cụm `#sidebarDesktopExtras` (`CÔNG CỤ NHANH`: `MiniCAD`, `Lộ trình`, `Trắc dọc`, `GPS live shots`, `Tìm nhanh ⌘K`, `Cài đặt`) **chỉ hiển thị trên Thanh bên Máy tính** (ẩn tuyệt đối trên Mobile/Tablet/Dock gập và trong `body.field-mode` tại `ui-polish.css`).
+  3. **Trang chủ & Header Capsule (`app.js`, `ui-sylva.css`)**: tinh gọn nhãn badge `" Điểm Mốc"` → `" mốc"` để `"Sổ Đo & Dự Án"` luôn gọn 1 dòng; nâng độ nổi khối kính cho `.big-action-tile` ở cả bản Sáng & Tối; làm gọn `.mac-control-center-capsule`, làm rõ độ tương phản `#btnHeaderGpsToggle` (`opacity: 1`); nâng `#btnDockCollapse` di động lên đúng `28×28px` đạt chuẩn chạm.
+  4. **Chuyển đổi tọa độ (`index.html`, `ui-sylva.css`)**: rút gọn nhãn sub-tab (`📍 Đơn điểm`, `📑 Nhiều điểm`, `🔁 Đổi KTT/Múi`, `🗺️ Bản đồ lớn`), chuẩn hóa Segmented Control `.transform-subtabs .btn-subtab` (đổi đúng class thay cho `.tf-subtab` cũ), sắp xếp 2 nút chuyển đổi thành lưới 2 cột Chính/Phụ (`WGS-84 ➔ VN-2000` xanh rừng phẳng vs `VN-2000 ➔ WGS-84` viền xanh sage dịu).
+  5. **Sổ đo & Dự án (`index.html`, `app.js`, `ui-sylva.css`)**: làm gọn thẻ đồng bộ Google Sheets (`.dm-sync-card`, `.dm-sync-actions-grid` 2 cột, chuyển nút `Mã Script`/`Cấu hình` lên góc header); nâng cấp trạng thái bảng mốc rỗng thành `.dm-empty-state` thân thiện kèm 2 nút mở nhanh (`Chuyển đổi tọa độ`, `Mở Bản đồ`).
+  6. **Trắc dọc & Đào đắp (`index.html`, `ui-sylva.css`)**: rút gọn nút nguồn cọc (`.prof-src-btn-row`) chống cắt chữ trên di động; căn đáy 2 cột thông số thiết kế (`align-items: end`, chênh lệch `0px`); thay nút tím bị chìm bằng `.btn-prof-calc` xanh rừng nổi bật + hàng 3 nút xuất đối xứng `.prof-export-row` (`CSV`, `PNG`, `DXF`); bổ sung tương phản bản Sáng đầy đủ cho `#screen-profile`.
+  7. **Impeccable Craft Floor & Field Mode Isolation (`ui-sylva.css`, `ui-polish.css`)**: `font-variant-numeric: tabular-nums` cho toàn bộ tọa độ/số liệu, `text-wrap: balance/pretty`, thanh cuộn mảnh, vòng focus `:focus-visible`, `@media (prefers-reduced-motion: reduce)`, giữ nguyên 100% quy tắc `:not(.field-mode)` và chế độ Thực địa tương phản cao.
+- **Đồng bộ `v2.8.73`**: `sw.js`, `index.html`, `package.json`, `feature_list.json` (`F-026`), `tests/full_app_audit_v2867.test.js`, thêm `tests/ui_overhaul_2026.test.js`.
+- **Kiểm thử & Xác thực trực quan**:
+  - `node --test tests/*.test.js`: **793/793 tests PASS (10 suites, 0 fail, 0 skip)**.
+  - Playwright `ux_deep_audit.py` (18 kịch bản Desktop `1366×820` & Mobile `390×844`): **0 lỗi JS, 0 đè lấn HUD, 0 tràn ngang, 0 `TINY_BTN`**.
+  - Playwright `after_verify.py`: xác nhận `Ctrl+K` mở drawer & focus `#txtDrawerSearch`, gõ `trắc dọc` + `Enter` mở thẳng `#screen-profile`, `Esc` đóng drawer, `#sidebarDesktopExtras` hiện trên Desktop (`flex`) và ẩn trên Mobile/Field Mode (`none`), chênh lệch căn lề `Z₀`–`i (%)` = `0px`, kiểm tra ảnh trực quan Dark/Light/Field trên cả Desktop & Mobile.
+
+---
 
 ### [2026-12-19] WP-UX-AUDIT-POLISH: Kiểm Định Thực Tế Toàn App (Playwright 18 Kịch Bản) & Tinh Chỉnh Giao Diện Thân Thiện, 0 Chồng Lấn (v2.8.72)
 - **Yêu cầu từ người dùng**:

@@ -42,15 +42,15 @@
   <link rel="preconnect" href="https://mt1.google.com" crossorigin>
 
   <!-- APPLICATION MASTER STYLESHEET (LOVABLE PRO 2026 & GOOGLE EARTH GLASS) -->
-  <link rel="stylesheet" href="style.css?v=2.8.72">
-  <link rel="stylesheet" href="field-workspace.css?v=2.8.72">
-  <link rel="stylesheet" href="ui-polish.css?v=2.8.72">
-  <link rel="stylesheet" href="ui-unified.css?v=2.8.72">
-  <link rel="stylesheet" href="ui-sylva.css?v=2.8.72">
-  <link rel="stylesheet" href="ui-assistant.css?v=2.8.72">
-  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.72">
-  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.72">
-  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.72">
+  <link rel="stylesheet" href="style.css?v=2.8.73">
+  <link rel="stylesheet" href="field-workspace.css?v=2.8.73">
+  <link rel="stylesheet" href="ui-polish.css?v=2.8.73">
+  <link rel="stylesheet" href="ui-unified.css?v=2.8.73">
+  <link rel="stylesheet" href="ui-sylva.css?v=2.8.73">
+  <link rel="stylesheet" href="ui-assistant.css?v=2.8.73">
+  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.73">
+  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.73">
+  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.73">
 </head>
 
 <body>
@@ -992,7 +992,7 @@
         <div class="transform-split-layout" id="transformSplitLayout">
           <!-- CỘT TRÁI: FORM ĐIỀU KHIỂN & CHUYỂN ĐỔI (ĐƠN ĐIỂM & ĐA ĐIỂM) -->
           <div class="transform-content-column" id="transformContentColumn">
-            <!-- Sub-tabs: Chuyển đổi Đơn điểm vs Đa điểm vs Bản đồ lớn trực quan -->
+            <!-- Sub-tabs: Chuyển đổi Đơn điểm vs Đa điểm vs Đổi KTT/Múi vs Bản đồ lớn -->
             <div class="transform-subtabs" style="align-items: center;">
               <button id="tabTransSingle" class="btn-subtab active"
                 onclick="appTransform.switchTransformSubTab('single')">
@@ -1003,11 +1003,11 @@
               </button>
               <button id="tabTransRezone" class="btn-subtab" onclick="appTransform.switchTransformSubTab('rezone')"
                 title="Đổi tọa độ VN-2000 từ KTT / múi chiếu này sang KTT / múi chiếu khác">
-                🔁 Đổi KTT / Múi
+                🔁 Đổi KTT/Múi
               </button>
               <button id="tabTransLiveMap" class="btn-subtab" onclick="appTransform.switchTransformSubTab('livemap')"
                 title="Xem bản đồ lớn trực quan chiếm đa số màn hình">
-                🗺️ Bản Đồ Lớn Trực Quan
+                🗺️ Bản đồ lớn
               </button>
               <button id="btnTransformHelpGuide" type="button" class="btn-help-circle-sm" onclick="appGuide.openGuide('transform')" title="Hướng dẫn chuyển đổi tọa độ" style="margin-left: auto;">?</button>
             </div>
@@ -3965,47 +3965,38 @@
         </div>
 
         <!-- Card Nơi Lưu & Đồng Bộ Google Sheets -->
-        <div class="app-card"
-          style="border: 1.5px solid #3f8a5a; background: linear-gradient(180deg, rgba(63, 138, 90, 0.12) 0%, rgba(28, 26, 24, 0.7) 100%);">
-          <div class="card-header">
-            <span class="card-title" style="color: #93cc9c;">☁️ Nơi Lưu & Đồng Bộ Google Sheets</span>
-            <button class="btn-sm btn-blue" onclick="appModal.openGoogleConfig()"
-              style="flex:none; height: 28px; padding: 2px 10px; font-size: 11px;">
-              ⚙️ Cấu hình
-            </button>
-          </div>
-          <div style="font-size: 12px; line-height: 1.6; color: #d6d3d1; margin-bottom: 10px;">
-            <div>• Chế độ hiện tại: <b id="syncModeStatusBadge" style="color: #4ade80;">📱 Ngoại tuyến (Trên thiết
-                bị)</b></div>
-            <div>• Trạng thái liên kết: <span id="syncLinkedBadge" style="color: #a8a29e;">Chưa cấu hình Google Apps
-                Script</span></div>
-            <div>• Quy cách lưu: <span style="color: #fbbf24; font-weight: 700;">1 Sheet duy nhất ("Sổ Đo Tọa
-                Độ")</span> phân loại theo cột <b>Dự Án</b></div>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <!-- Nút 1: Đồng bộ Dự án Hiện Tại -->
-            <button id="btnSyncCurrentProject" class="btn-convert"
-              style="background: linear-gradient(135deg, #3f8a5a 0%, #2f6e47 100%); border: 1px solid #93cc9c; min-height: 44px; padding: 10px 12px; font-size: 13px;"
-              onclick="appData.syncCurrentProjectToGoogle()">
-              ☁️ ĐỒNG BỘ DỰ ÁN HIỆN TẠI LÊN GOOGLE SHEETS
-            </button>
-
-            <!-- Nút 2: Đồng bộ Toàn Bộ Các Dự Án -->
-            <button id="btnSyncAllProjects" class="btn-convert"
-              style="background: linear-gradient(135deg, #059669 0%, #047857 100%); border: 1px solid #34d399; min-height: 44px; padding: 10px 12px; font-size: 12.5px;"
-              onclick="appData.syncAllProjectsToGoogle()">
-              🌐 Đồng bộ tất cả dự án lên một Sheet
-            </button>
-
-            <div class="btn-group-row" style="margin-top: 6px;">
-              <button id="btnOpenGoogleSheet" class="btn-sm btn-green" style="display: none;"
+        <div class="app-card dm-sync-card">
+          <div class="card-header" style="flex-wrap: wrap; gap: 6px;">
+            <span class="card-title">☁️ Nơi Lưu & Đồng Bộ Google Sheets</span>
+            <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+              <button id="btnOpenGoogleSheet" class="btn-sm btn-green" style="display: none; height: 30px; padding: 0 10px; font-size: 11.5px;"
                 onclick="appData.openConnectedGoogleSheet()">
                 📊 Mở Sheet
               </button>
-              <button class="btn-sm btn-amber" onclick="appData.copyAppsScriptTemplate()">
-                📋 Lấy Mã Script
+              <button class="btn-sm btn-amber" onclick="appData.copyAppsScriptTemplate()"
+                style="flex: none; height: 30px; padding: 0 10px; font-size: 11.5px;" title="Sao chép mã Google Apps Script để gắn vào bảng tính">
+                📋 Mã Script
+              </button>
+              <button class="btn-sm btn-blue" onclick="appModal.openGoogleConfig()"
+                style="flex: none; height: 30px; padding: 0 10px; font-size: 11.5px;">
+                ⚙️ Cấu hình
               </button>
             </div>
+          </div>
+          <div class="dm-sync-meta">
+            <div>• Chế độ hiện tại: <b id="syncModeStatusBadge" style="color: #4ade80;">📱 Ngoại tuyến (Trên thiết bị)</b></div>
+            <div>• Trạng thái liên kết: <span id="syncLinkedBadge" style="color: #a8a29e;">Chưa cấu hình Google Apps Script</span></div>
+            <div>• Quy cách lưu: <span style="color: #fbbf24; font-weight: 700;">1 Sheet duy nhất ("Sổ Đo Tọa Độ")</span> phân loại theo cột <b>Dự Án</b></div>
+          </div>
+          <div class="dm-sync-actions-grid">
+            <button id="btnSyncCurrentProject" class="btn-convert dm-sync-primary"
+              onclick="appData.syncCurrentProjectToGoogle()">
+              ☁️ Đồng bộ dự án hiện tại
+            </button>
+            <button id="btnSyncAllProjects" class="btn-sm dm-sync-secondary"
+              onclick="appData.syncAllProjectsToGoogle()">
+              🌐 Đồng bộ tất cả dự án
+            </button>
           </div>
         </div>
 
@@ -4164,7 +4155,7 @@
             style="width: 90px; height: 90px; border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); border: 2px solid rgba(147,204,156,0.35);">
           <div style="font-weight: 900; font-size: 17px; margin-top: 8px; color: #93cc9c; letter-spacing: 0.5px;">
             VN-2000 PRO PWA</div>
-          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.72 Pro</div>
+          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.73 Pro</div>
           <div
             style="display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px; background: rgba(147,204,156,0.12); border: 1px solid rgba(147,204,156,0.25); border-radius: 20px; font-size: 11px; color: #b9dfb6;">
             <span>👤 Tác giả: <b>Đặng Như</b></span>
@@ -4196,7 +4187,7 @@
           <div class="app-card">
             <div class="card-header">
               <span class="card-title">📱 Thông Tin Ứng Dụng & Nền Tảng</span>
-              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.72
+              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.73
                 Pro</span>
             </div>
             <div style="font-size: 12.5px; line-height: 1.6; color: #d6d3d1;">
@@ -4638,29 +4629,29 @@
                       style="font-size: 11.5px; font-weight: 700; background: rgba(147, 204, 156, 0.2); color: #93cc9c; padding: 2px 7px; border-radius: 6px;">0
                       cọc</span>
                   </div>
-                  <div style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn-sm btn-blue" style="flex: 1; height: 34px; font-weight: 700;"
+                  <div class="prof-src-btn-row" style="display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn-sm btn-blue" style="flex: 1 1 130px; min-height: 36px; padding: 4px 10px; font-weight: 700;"
                       onclick="appElevationProfile.loadFromProject()" title="Chọn mốc từ Sổ đo / Dự án đang mở">
                       📁 Chọn mốc Dự án
                     </button>
                     <button type="button" class="btn-sm btn-tone-purple"
-                      style="flex: 1; height: 34px; font-weight: 700;"
+                      style="flex: 1 1 130px; min-height: 36px; padding: 4px 10px; font-weight: 700;"
                       onclick="appElevationProfile.openCadForProfile('align')" title="Mở phân hệ 3.5 MiniCAD để vẽ tuyến đường / tim cọc">
-                      📐 Vẽ Tuyến trên MiniCAD
+                      📐 Vẽ trên MiniCAD
                     </button>
                   </div>
-                  <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <div class="prof-src-btn-row" style="display: flex; gap: 6px; flex-wrap: wrap;">
                     <button type="button" class="btn-sm btn-tone-green"
-                      style="flex: 1 1 110px; min-height: 34px; font-weight: 700;"
+                      style="flex: 1 1 112px; min-height: 36px; padding: 4px 8px; font-weight: 700;"
                       onclick="appElevationProfile.loadAlignmentFromCad()" title="Nạp nhanh tim tuyến đã vẽ trên MiniCAD">
-                      📂 Nạp từ MiniCAD
+                      📂 Nạp MiniCAD
                     </button>
                     <button type="button" class="btn-sm btn-tone-purple"
-                      style="flex: 1 1 120px; min-height: 34px; font-size: 11px; font-weight: 600;"
+                      style="flex: 1 1 112px; min-height: 36px; padding: 4px 8px; font-size: 11.5px; font-weight: 600;"
                       onclick="appElevationProfile.loadSampleAlignment()" title="Nạp nhanh 5 cọc mẫu thử nghiệm">
-                      🛣️ Tuyến Mẫu (5 Cọc)
+                      🛣️ Mẫu (5 cọc)
                     </button>
-                    <button type="button" class="btn-sm btn-red" style="min-height: 34px; padding: 0 10px; font-size: 11px;"
+                    <button type="button" class="btn-sm btn-red" style="flex: 0 0 auto; min-height: 36px; padding: 0 11px; font-size: 11.5px;"
                       onclick="appElevationProfile.clearAlignmentPoints()" title="Xóa danh sách cọc hiện tại">
                       ✕ Xóa
                     </button>
@@ -4737,27 +4728,22 @@
                         step="0.1" style="height: 34px; font-size: 12px;" aria-label="Profile taluy m">
                     </div>
                   </div>
-                  <button class="btn-sm btn-purple"
-                    style="width: 100%; height: 38px; margin-top: 10px; font-size: 12.5px; background: #9333ea; font-weight: 700; border-radius: 8px;"
+                  <button type="button" class="btn-convert btn-prof-calc"
                     onclick="appElevationProfile.calculateAndRender()">
-                    ⚡ TÍNH TOÁN & CẬP NHẬT TRẮC DỌC
+                    ⚡ Tính toán &amp; Cập nhật trắc dọc
                   </button>
                 </div>
 
                 <!-- Nút xuất file tuyến -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px;">
-                  <button class="btn-sm btn-green" style="height: 38px; font-size: 11px; font-weight: 700;"
-                    onclick="appElevationProfile.exportCsv()">
-                    📊 Xuất CSV
+                <div class="prof-export-row">
+                  <button type="button" class="btn-sm btn-green" onclick="appElevationProfile.exportCsv()" title="Xuất bảng trắc dọc ra file CSV">
+                    📊 CSV
                   </button>
-                  <button class="btn-sm btn-blue" style="height: 38px; font-size: 11px; font-weight: 700;"
-                    onclick="appElevationProfile.exportImage()">
-                    🖼️ Tải PNG
+                  <button type="button" class="btn-sm btn-blue" onclick="appElevationProfile.exportImage()" title="Tải bản vẽ trắc dọc dạng ảnh PNG">
+                    🖼️ PNG
                   </button>
-                  <button class="btn-sm"
-                    style="height: 38px; font-size: 11px; font-weight: 700; background: linear-gradient(135deg, #d97706 0%, #b45309 100%); color: #ffffff; border: 1px solid #f59e0b;"
-                    onclick="appElevationProfile.exportDwgProfile()">
-                    💻 Xuất DXF (AutoCAD)
+                  <button type="button" class="btn-sm btn-amber" onclick="appElevationProfile.exportDwgProfile()" title="Xuất bản vẽ trắc dọc DXF cho AutoCAD">
+                    💻 DXF
                   </button>
                 </div>
               </div>
@@ -5403,7 +5389,7 @@
               <div class="stg-hero-top">
                 <div class="settings-welcome-logo-wrap">
                   <img src="icon-128.webp" alt="VN2000 Pro" class="settings-welcome-logo" loading="lazy" decoding="async">
-                  <span class="settings-welcome-badge">PRO v2.8.72</span>
+                  <span class="settings-welcome-badge">PRO v2.8.73</span>
                 </div>
                 <div class="stg-hero-copy">
                   <div class="settings-welcome-title" data-i18n="settings.welcome.title">HỆ THỐNG CÀI ĐẶT VN-2000 PRO</div>
@@ -9140,29 +9126,29 @@
        được nạp khi cần (loadLib trong mã nguồn chính); service worker đã lưu sẵn nên vẫn chạy ngoại tuyến. -->
   <script src="leaflet.js"></script>
   <script src="offline_regions.js"></script>
-  <script src="geodesy.js?v=2.8.72"></script>
+  <script src="geodesy.js?v=2.8.73"></script>
   <script src="pixoptimizer.js"></script>
-  <script src="src/core/cad_geometry.js?v=2.8.72"></script>
-  <script src="src/core/gis_io.js?v=2.8.72"></script>
-  <script src="src/core/dxf_writer.js?v=2.8.72"></script>
-  <script src="src/core/georef.js?v=2.8.72"></script>
-  <script src="src/core/parcel_links.js?v=2.8.72"></script>
-  <script src="src/core/nav_engine.js?v=2.8.72"></script>
-  <script src="src/ui/contrast_guard.js?v=2.8.72"></script>
-    <script src="src/core/planning_map.js?v=2.8.72"></script>
-<script src="app.js?v=2.8.72"></script>
-  <script src="src/core/map_layout.js?v=2.8.72"></script>
-  <script src="src/core/earth_3d.js?v=2.8.72"></script>
-  <script src="field-workspace.js?v=2.8.72"></script>
-  <script src="vn2000-rezone.js?v=2.8.72"></script>
-  <script src="vn-admin-2025.js?v=2.8.72"></script>
-  <script src="import-preview.js?v=2.8.72"></script>
-  <script src="app-shell.js?v=2.8.72"></script>
-  <script src="assistant-core.js?v=2.8.72"></script>
-  <script src="assistant-dataset.js?v=2.8.72"></script>
-  <script src="src/ai/vn2000_mini_ai_weights.js?v=2.8.72"></script>
-  <script src="src/ai/vn2000_mini_ai.js?v=2.8.72"></script>
-  <script src="assistant.js?v=2.8.72"></script>
+  <script src="src/core/cad_geometry.js?v=2.8.73"></script>
+  <script src="src/core/gis_io.js?v=2.8.73"></script>
+  <script src="src/core/dxf_writer.js?v=2.8.73"></script>
+  <script src="src/core/georef.js?v=2.8.73"></script>
+  <script src="src/core/parcel_links.js?v=2.8.73"></script>
+  <script src="src/core/nav_engine.js?v=2.8.73"></script>
+  <script src="src/ui/contrast_guard.js?v=2.8.73"></script>
+    <script src="src/core/planning_map.js?v=2.8.73"></script>
+<script src="app.js?v=2.8.73"></script>
+  <script src="src/core/map_layout.js?v=2.8.73"></script>
+  <script src="src/core/earth_3d.js?v=2.8.73"></script>
+  <script src="field-workspace.js?v=2.8.73"></script>
+  <script src="vn2000-rezone.js?v=2.8.73"></script>
+  <script src="vn-admin-2025.js?v=2.8.73"></script>
+  <script src="import-preview.js?v=2.8.73"></script>
+  <script src="app-shell.js?v=2.8.73"></script>
+  <script src="assistant-core.js?v=2.8.73"></script>
+  <script src="assistant-dataset.js?v=2.8.73"></script>
+  <script src="src/ai/vn2000_mini_ai_weights.js?v=2.8.73"></script>
+  <script src="src/ai/vn2000_mini_ai.js?v=2.8.73"></script>
+  <script src="assistant.js?v=2.8.73"></script>
 
   <!-- PWA SERVICE WORKER REGISTRATION -->
   <!-- Có bản mới: hiện thanh "Cập nhật" — chỉ tải lại khi người dùng bấm (không cắt ngang lúc đang đo, vẽ, nhập liệu). -->

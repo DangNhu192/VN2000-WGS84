@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.8.72",
-  "active_feature": "F-025",
+  "version": "2.8.73",
+  "active_feature": "F-026",
   "features": [
     {
       "id": "F-001",
@@ -224,6 +224,14 @@
       "name": "Tích hợp đồng bộ VN2000 Earth Studio (Google Earth 3D, Wayback, Tìm kiếm) trên toàn bộ phân hệ Bản đồ",
       "description": "Kiến trúc Multi-Host cho VN2000 Earth Studio: hiển thị Địa cầu & Địa hình 3D (MapLibre + DEM + Bay xoay 360°), Ảnh vệ tinh lịch sử Esri Wayback (2014–2026 + tùy chỉnh bước thời gian + cảnh báo thiếu ảnh) và Thanh tìm kiếm Omnibox trên đầy đủ các phân hệ bản đồ (Bản đồ Dự án, MiniCAD, Bản đồ GPS Thực địa, Bản đồ Chuyển đổi tọa độ độc lập, Live Map Chuyển đổi, Bản đồ Lộ trình & Chỉ đường, Bản đồ Cắm mốc thực địa) đồng thời giữ tuyệt đối nguyên tắc tách biệt giao diện AGENTS.md §2.",
       "category": "GIS & Địa cầu 3D Đa phân hệ",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-026",
+      "name": "Nâng cấp tổng thể giao diện chuẩn ứng dụng Web hiện đại 2026 (Linear, Felt, Apple Liquid Glass, Raycast)",
+      "description": "Khảo sát các ứng dụng Web được ưa chuộng 2025–2026 và đại tu tổng thể trải nghiệm: lối tắt bàn phím Ctrl+K / ⌘K mở nhanh Command Palette, bộ icon SVG Lucide đồng nhất sắc nét cho Thanh điều hướng & Ô Trang chủ, cụm Công cụ mở nhanh trên Thanh bên máy tính, hợp nhất Header Control Center Capsule & tương phản GPS, thẻ Trang chủ Sáng/Tối nổi khối rõ nét, Segmented Control & nút 2 cột Chính/Phụ trên Chuyển đổi tọa độ, thẻ Đồng bộ Google Sheets tinh gọn & trạng thái trống hành động nhanh trong Sổ đo, căn chỉnh 2 cột + bản Sáng Trắc dọc và chuẩn Craft-Floor (tabular-nums, focus-visible, prefers-reduced-motion).",
+      "category": "Giao diện & Trải nghiệm tổng thể (UI/UX 2026)",
       "status": "done",
       "phase": "PHASE_5"
     }

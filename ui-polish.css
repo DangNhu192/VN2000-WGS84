@@ -5755,6 +5755,11 @@ body[data-theme="light"].field-mode .cad-btn:is(.btn-tone-green, .btn-tone-blue,
   }
 }
 
+/* Ẩn cụm công cụ phụ thanh bên máy tính khi bật Chế độ Thực địa (tương phản cao tối giản) */
+body.field-mode #sidebarDesktopExtras {
+  display: none !important;
+}
+
 
 
 

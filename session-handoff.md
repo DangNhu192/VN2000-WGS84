@@ -1,6 +1,18 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-19: KIỂM ĐỊNH THỰC TẾ TOÀN APP & NÂNG CẤP GIAO DIỆN THÂN THIỆN, 0 CHỒNG LẤN (v2.8.72)
+## Phiên hiện tại — 2026-12-19: KHẢO SÁT ỨNG DỤNG WEB 2025–2026 & NÂNG CẤP TỔNG THỂ GIAO DIỆN (v2.8.73 — F-026)
+- **Yêu cầu**: `/goal tiếp tục khảo sát các ứng dụng Web được ưa chuộng để chỉnh sửa tổng thể giao diệm`.
+- **Đã làm**:
+  - `app-shell.js`: bổ sung lối tắt toàn cục **`Ctrl+K` / `⌘K`** (`AppShell.openQuickCommandPalette()`) mở nhanh mục lục tìm kiếm, phím **`Enter`** mở kết quả đầu tiên, **`Esc`** đóng drawer; xuất `AppShell.svgIcon()`.
+  - `app.js`: bổ sung `appNav._getNavSvgIcon()` (bộ icon Lucide SVG nét `1.9px` sắc nét cho dock/sidebar/tile Trang chủ); thêm cụm `#sidebarDesktopExtras` (`CÔNG CỤ NHANH`: MiniCAD, Lộ trình, Trắc dọc, GPS live shots, Tìm nhanh `⌘K`, Cài đặt) chỉ hiển thị trên Thanh bên Máy tính; rút gọn badge Trang chủ `" Điểm Mốc"` → `" mốc"`; nâng cấp bảng mốc trống Sổ đo thành `.dm-empty-state` kèm 2 nút mở nhanh.
+  - `index.html`: rút gọn sub-tab Chuyển đổi (`🔁 Đổi KTT/Múi`, `🗺️ Bản đồ lớn`), tái cấu trúc thẻ Đồng bộ Google Sheets (`.dm-sync-card` + `.dm-sync-actions-grid`), làm gọn cụm nút nguồn cọc Trắc dọc (`.prof-src-btn-row`), thay nút tính toán chính `.btn-prof-calc` + hàng 3 nút xuất `.prof-export-row` (`CSV`, `PNG`, `DXF`).
+  - `ui-sylva.css`, `ui-polish.css`: áp dụng chuẩn Linear · Felt · Apple Liquid Glass · Raycast · Craft-Floor (`tabular-nums`, `text-wrap: balance/pretty`, `:focus-visible`, `prefers-reduced-motion`, segmented tabs `.transform-subtabs .btn-subtab`, cặp nút chuyển đổi 2 cột Chính/Phụ, nổi khối Sáng/Tối Trang chủ, độ tương phản `#btnHeaderGpsToggle`, `#btnDockCollapse` di động `28×28px`, đồng bộ bản Sáng Trắc dọc). Bảo toàn 100% chế độ Thực địa (`body.field-mode` ẩn `#sidebarDesktopExtras` tại `ui-polish.css`, giữ nguyên `:not(.field-mode)` trên toàn bộ `ui-sylva.css`).
+  - Đồng bộ `v2.8.73` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-026`, `tests/full_app_audit_v2867.test.js`), thêm `tests/ui_overhaul_2026.test.js`.
+- **Kiểm thử**: **793/793 tests PASS (10 suites, 0 fail)** + Playwright `ux_deep_audit.py` 18/18 kịch bản (**0 lỗi JS, 0 đè lấn, 0 tràn ngang, 0 `TINY_BTN`**) + `after_verify.py` xác nhận trực tiếp `Ctrl+K`/Enter/Esc, Desktop/Mobile/Field Mode, căn dòng `Z₀`–`i (%)` = `0px` và kiểm tra trực quan bộ ảnh Sáng/Tối/Thực địa.
+
+---
+
+## Phiên trước — 2026-12-19: KIỂM ĐỊNH THỰC TẾ TOÀN APP & NÂNG CẤP GIAO DIỆN THÂN THIỆN, 0 CHỒNG LẤN (v2.8.72)
 - **Yêu cầu**: Test lại app thực tế để phát hiện điểm chưa thân thiện và nâng cấp giao diện mượt mà, dễ dùng hơn trên cả Desktop & Mobile.
 - **Đã làm**:
   - `app.js`: sửa lỗi `appGuide.checkFirstTimeGuide()` tự mở nhầm modal Cài đặt chung trên Trang chủ (`menu`) / màn chưa có hướng dẫn riêng; bảo vệ sự kiện click/cuộn cho cột nút nổi Google Earth `#tfMapEarthTools` trên Bản đồ Chuyển đổi.
