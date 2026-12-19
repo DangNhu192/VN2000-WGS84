@@ -3,11 +3,30 @@
 ## Thông tin dự án
 - **Dự án**: VN2000-PWA (WGS84 - VN2000 Pro Geodetic Survey App)
 - **Kiến trúc Harness**: Harness-Kit + Antigravity-Harness (L3 Architecture Factory)
-- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 787/787 bài test đạt 100%.
+- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 788/788 bài test đạt 100%.
 
 ---
 
 ## Nhật ký tiến độ gần nhất
+
+### [2026-12-19] WP-UX-AUDIT-POLISH: Kiểm Định Thực Tế Toàn App (Playwright 18 Kịch Bản) & Tinh Chỉnh Giao Diện Thân Thiện, 0 Chồng Lấn (v2.8.72)
+- **Yêu cầu từ người dùng**:
+  - `Test lại app để nâng cấp tốt hơn và giao diện thân thiện với người dùng hơn`
+- **Các lỗi thực tế phát hiện qua quét Playwright Desktop (`1366×820`) & Mobile (`390×844`) và đã khắc phục triệt để**:
+  1. **Sửa lỗi Popup Hướng dẫn nhảy sai trên Trang chủ / Lộ trình (`app.js`)**: `appGuide.checkFirstTimeGuide(featureKey)` trước đây không kiểm tra tồn tại key trong `this.guides`, khiến mở Trang chủ (`menu`) lần đầu bị bật nhầm modal *"Cài Đặt Chung & Tính Năng Ẩn"* che màn hình. Đã chặn an toàn (`menu` đã có thẻ 3 bước trực quan) và thu gọn ô checkbox `#chkGuideDontShowAgain` tinh tế hơn trên mobile (`ui-polish.css`).
+  2. **Đưa thông báo Toast (`#toast-msg`) lên đỉnh giữa (`style.css`)**: Không còn đè lên Bottom Dock, nút Modal hay thanh Ảnh vệ tinh lịch sử trên điện thoại.
+  3. **Đồng nhất cột nút nổi Google Earth (`#tfMapEarthTools`) góc phải trên Bản đồ Chuyển đổi (`index.html`, `app.js`, `src/core/earth_3d.js`, `src/ui/earth_glass.css`)**: Nút `3D`, `🕒`, `🔎` hiển thị ngay lập tức ở góc trên bên phải cả Desktop & Mobile (không còn bị cuộn khuất trên thanh toolbar điện thoại), chống lan click xuống Leaflet.
+  4. **Triệt tiêu 100% chồng lấn trên toàn bộ 6 phân hệ bản đồ (`src/ui/earth_glass.css`, `ui-mapfirst.css`)**:
+     - Thu gọn bộ chọn `#selEarthTimelineStep` (`28px`) và hàng điều khiển Wayback để chiều cao thanh timeline gọn hơn ~40% trên điện thoại.
+     - **Desktop Transform Map**: căn phải `#earthSearchBox`, `#earthCompassHud`, `#earthTimelineBar` và đẩy `#transformMapCoordHud` sang phải `468px` né hoàn toàn `#transformBottomSheet`.
+     - **Desktop & Mobile MiniCAD**: né hoàn toàn `#mapCadToolbar`, `#cadStatusHud`, `#mapRightControls` và Bottom Dock (`0` pixel chồng lấn).
+     - **Mobile Project Map & Routing Map**: căn trái gọn né cột nút FAB bên phải và thanh HUD bên dưới.
+     - **Cắm mốc Thực địa (`#screen-stakeout`)**: tự động mở rộng khung bản đồ khi bật `3D`/`🕒 Lịch sử`, cho phép bọc hàng gọn (`flex-wrap: wrap`) toàn bộ 5 nút trên thanh công cụ bản đồ (`0` nút bị cắt mép) và đặt thanh Wayback ở góc trên trái né zoom & dock.
+  5. **Nâng kích thước vùng chạm thân thiện cho điện thoại**: `#earthSearchPill`, `#btnEarthSearchGo`, `#btnSheetPickToggle`, `#btnSheetToggleCollapse`, `#btnResizerQuickToggle` (`0` tiny button).
+  - **Đồng bộ `v2.8.72`**: `sw.js`, `index.html`, `package.json`, `feature_list.json`, `tests/full_app_audit_v2867.test.js`, `tests/earth_multi_map_integration.test.js`.
+- **Kiểm thử**: **788/788 tests PASS (10 suites, 0 fail)** + Playwright Deep UX Audit 18/18 kịch bản Desktop & Mobile: **0 lỗi JS, 0 tràn ngang, 0 chồng lấn HUD, 0 tiny button**.
+
+---
 
 ### [2026-12-19] WP-EARTH-MULTI-MAP: Tích Hợp Đồng Bộ VN2000 Earth Studio (Google Earth 3D, Wayback, Tìm Kiếm) Trên Toàn Bộ Phân Hệ Bản Đồ (v2.8.71 — F-025)
 - **Yêu cầu từ người dùng**:

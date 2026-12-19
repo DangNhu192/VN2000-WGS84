@@ -1,6 +1,17 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-19: TÍCH HỢP ĐỒNG BỘ VN2000 EARTH STUDIO (GOOGLE EARTH 3D, WAYBACK, TÌM KIẾM) TRÊN TOÀN BỘ PHÂN HỆ BẢN ĐỒ (v2.8.71)
+## Phiên hiện tại — 2026-12-19: KIỂM ĐỊNH THỰC TẾ TOÀN APP & NÂNG CẤP GIAO DIỆN THÂN THIỆN, 0 CHỒNG LẤN (v2.8.72)
+- **Yêu cầu**: Test lại app thực tế để phát hiện điểm chưa thân thiện và nâng cấp giao diện mượt mà, dễ dùng hơn trên cả Desktop & Mobile.
+- **Đã làm**:
+  - `app.js`: sửa lỗi `appGuide.checkFirstTimeGuide()` tự mở nhầm modal Cài đặt chung trên Trang chủ (`menu`) / màn chưa có hướng dẫn riêng; bảo vệ sự kiện click/cuộn cho cột nút nổi Google Earth `#tfMapEarthTools` trên Bản đồ Chuyển đổi.
+  - `style.css`, `ui-polish.css`: đưa `#toast-msg` lên đỉnh giữa (không bao giờ che Bottom Dock, nút Modal hay Wayback); tinh gọn `#chkGuideDontShowAgain`.
+  - `index.html`, `src/core/earth_3d.js`, `src/ui/earth_glass.css`, `ui-mapfirst.css`: đặt cột nút nổi `#tfMapEarthTools` (`3D`, `🕒`, `🔎`) góc trên phải trên Bản đồ Chuyển đổi (hiển thị ngay không cần cuộn ngang trên mobile); thu gọn thanh Wayback `#selEarthTimelineStep` (`28px`); căn chỉnh 0 chồng lấn cho toàn bộ 6 phân hệ bản đồ (Project, MiniCAD, Transform Map, Routing, Live Map, Stakeout) trên cả Desktop `1366×820` và Mobile `390×844`; tự mở rộng bản đồ Cắm mốc khi bật 3D/Wayback & bọc hàng gọn 5 nút thanh Cắm mốc; nâng kích thước chạm cho các nút nhỏ trên điện thoại.
+  - Đồng bộ `v2.8.72` (`sw.js`, `index.html`, `package.json`, `feature_list.json`), bổ sung test hồi quy UX trong `tests/earth_multi_map_integration.test.js`.
+- **Kiểm thử**: **788/788 tests PASS (10 suites, 0 fail)** + Playwright Deep UX Audit 18/18 kịch bản Desktop & Mobile: **0 lỗi JS, 0 tràn ngang, 0 chồng lấn HUD, 0 tiny button**.
+
+---
+
+## Phiên trước — 2026-12-19: TÍCH HỢP ĐỒNG BỘ VN2000 EARTH STUDIO (GOOGLE EARTH 3D, WAYBACK, TÌM KIẾM) TRÊN TOÀN BỘ PHÂN HỆ BẢN ĐỒ (v2.8.71)
 - **Yêu cầu**: Hiển thị các chức năng của Google Earth (Địa cầu & Địa hình 3D, Ảnh vệ tinh lịch sử Esri Wayback 2014–2026 kèm bước thời gian & cảnh báo thiếu ảnh, Tìm kiếm toàn năng Omnibox) trên toàn bộ các phân hệ liên quan đến bản đồ trong ứng dụng.
 - **Đã làm**:
   - `src/core/earth_3d.js`: kiến trúc Multi-Host (`EARTH_HOST_IDS = ['main', 'transform_map', 'routing', 'live_map', 'stakeout']`) với `attachHost()`, `mountMapChrome()`, `toggle3DForHost()`, `toggleTimelineForHost()`, `toggleSearchForHost()`, `buildHostGeoJson()`, `useSearchPinForHost()`; toàn bộ 3D/Wayback/Search/Telemetry/Orbit vận hành độc lập theo đúng bản đồ đang mở mà không gọi chéo `openProjectMap()` (`AGENTS.md §2`).

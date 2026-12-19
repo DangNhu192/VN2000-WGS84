@@ -232,8 +232,8 @@ body:not(.field-mode) #screen-stakeout #stakeoutLiveMap.is-expanded {
 }
 /* Thẻ bản đồ: một hàng nút gọn */
 body:not(.field-mode) #screen-stakeout #stakeoutLiveMap { border-radius: 12px !important; }
-body:not(.field-mode) #screen-stakeout .app-card:has(#stakeoutLiveMap) .card-tools { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; justify-content: flex-start !important; }
-body:not(.field-mode) #screen-stakeout .app-card:has(#stakeoutLiveMap) .card-tools button { flex: none !important; white-space: nowrap; }
+body:not(.field-mode) #screen-stakeout .app-card:has(#stakeoutLiveMap) .card-tools { flex-wrap: wrap !important; overflow-x: visible; scrollbar-width: none; justify-content: flex-start !important; gap: 5px !important; }
+body:not(.field-mode) #screen-stakeout .app-card:has(#stakeoutLiveMap) .card-tools button { flex: 0 0 auto !important; white-space: nowrap; }
 
 /* Màn hình rộng (máy ngang, máy tính bảng ngang, máy tính): bản đồ cột trái cao trọn màn hình, thông tin cột phải */
 @media (min-width: 600px) and (orientation: landscape) {

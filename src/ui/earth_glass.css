@@ -585,7 +585,7 @@ body[data-theme="light"] #btnMapFab3D:not(.active) .earth-fab-badge {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   font-size: 11.5px;
   color: #cbd5e1;
 }
@@ -593,21 +593,26 @@ body[data-theme="light"] #btnMapFab3D:not(.active) .earth-fab-badge {
 .earth-timeline-op-wrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
 }
 .earth-timeline-step-select {
-  height: 26px;
-  padding: 0 8px;
+  height: 28px !important;
+  min-height: 28px !important;
+  width: auto !important;
+  min-width: 84px;
+  max-width: 145px;
+  padding: 0 7px !important;
   border-radius: 7px;
   border: 1px solid rgba(56, 189, 248, 0.42);
   background: rgba(15, 23, 42, 0.92);
   color: #f8fafc;
-  font-size: 11.5px;
+  font-size: 11.5px !important;
   font-weight: 700;
   cursor: pointer;
 }
 .earth-timeline-opacity-row input {
-  width: 88px;
+  width: 78px;
   accent-color: #34d399;
 }
 
@@ -831,21 +836,26 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
 
 /* ==================== 9. RESPONSIVE MOBILE & LANDSCAPE ==================== */
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .earth-search-box {
-    top: calc(var(--ui-edge-top, 8px) + 46px);
+    top: calc(var(--ui-edge-top, 8px) + 48px);
     left: calc(var(--sat-safe-left, 0px) + 8px);
-    width: calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 64px);
+    width: calc(100vw - var(--sat-safe-left, 0px) - var(--sat-safe-right, 0px) - 66px);
   }
   .earth-search-pill {
-    height: 34px;
+    height: 38px;
     padding: 0 6px 0 9px;
+  }
+  .earth-search-go {
+    min-height: 30px;
+    height: 30px;
+    padding: 0 10px;
   }
   .earth-search-input {
     font-size: 12px;
   }
   .earth-compass-hud {
-    top: calc(var(--ui-edge-top, 8px) + 88px);
+    top: calc(var(--ui-edge-top, 8px) + 92px);
     left: calc(var(--sat-safe-left, 0px) + 8px);
     width: 158px;
     padding: 6px;
@@ -858,6 +868,52 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   }
   .earth-tel-wgs-wrap {
     display: none;
+  }
+  .earth-timeline-bar {
+    padding: 7px 9px;
+    gap: 4px;
+    border-radius: 13px;
+  }
+  .earth-timeline-head {
+    gap: 5px;
+  }
+  .earth-timeline-title {
+    font-size: 11.5px;
+    gap: 4px;
+  }
+  .earth-timeline-date {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+  .earth-timeline-status {
+    padding: 4px 7px;
+    font-size: 11px;
+    line-height: 1.3;
+  }
+  .earth-tl-btn {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+  }
+  /* Mobile Project Map: né cột nút FAB phải (#mapRightControls) và Telemetry */
+  .earth-host-main .earth-timeline-bar {
+    left: calc(var(--sat-safe-left, 0px) + 8px);
+    transform: none;
+    width: calc(100% - 66px);
+    bottom: calc(var(--sat-safe-bottom, 0px) + 106px);
+  }
+  /* Nâng kích thước chạm thoải mái trên điện thoại cho nút bảng chuyển đổi & splitter */
+  #btnSheetPickToggle {
+    min-height: 30px !important;
+    padding: 2px 10px !important;
+  }
+  #btnSheetToggleCollapse {
+    min-width: 30px !important;
+    min-height: 30px !important;
+  }
+  #btnResizerQuickToggle {
+    min-width: 32px !important;
+    min-height: 32px !important;
   }
 }
 
@@ -901,24 +957,83 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   color: #ffffff;
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.26);
 }
-.rt-map-fab.rt-fab-earth.active {
+.rt-map-fab.rt-fab-earth.active,
+.tf-earth-fab.active {
   background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
   border-color: #7dd3fc;
   color: #ffffff;
 }
-.rt-map-fab.rt-fab-earth.active .earth-fab-badge {
+.rt-map-fab.rt-fab-earth.active .earth-fab-badge,
+.tf-earth-fab.active .earth-fab-badge {
   color: #ffffff;
 }
 
-/* 10.1 MiniCAD Host (.earth-host-cad) — né #mapCadToolbar trên cùng và #cadStatusHud phía dưới */
+/* Cột nút nổi Google Earth góc phải của Bản đồ Chuyển đổi (luôn rõ ngay trên Mobile & Desktop) */
+.tf-map-earth-tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2530;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: auto;
+}
+.tf-earth-fab {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  background: rgba(15, 20, 27, 0.88);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+.tf-earth-fab:hover {
+  border-color: #38bdf8;
+}
+
+/* 10.1 MiniCAD Host (.earth-host-cad) — né #mapCadToolbar trên cùng và #cadStatusHud + dock phía dưới */
 .earth-host-cad .earth-search-box {
-  top: calc(var(--ui-edge-top, 8px) + 104px);
+  top: calc(var(--ui-edge-top, 8px) + 124px);
 }
 .earth-host-cad .earth-compass-hud {
-  top: calc(var(--ui-edge-top, 8px) + 152px);
+  top: calc(var(--ui-edge-top, 8px) + 170px);
 }
+body.dock-collapsed .earth-host-cad .earth-timeline-bar,
 .earth-host-cad .earth-timeline-bar {
-  bottom: calc(var(--sat-safe-bottom, 0px) + 118px);
+  bottom: 132px;
+}
+/* Đảm bảo cột FAB phải trên MiniCAD Desktop né dưới thanh công cụ MiniCAD */
+@media (min-width: 769px) {
+  .earth-host-cad .map-right-controls {
+    top: calc(var(--ui-edge-top, 8px) + 124px) !important;
+  }
+}
+@media (max-width: 768px) {
+  /* Mobile MiniCAD: #mapCadToolbar nằm ở ĐÁY nên đặt Tìm kiếm & Wayback gọn phía trên, né 100% #mapCadToolbar và cột FAB phải */
+  .earth-host-cad .earth-search-box {
+    top: calc(var(--ui-edge-top, 8px) + 56px);
+    left: calc(var(--sat-safe-left, 0px) + 8px);
+    width: calc(100% - 66px);
+  }
+  .earth-host-cad .earth-compass-hud {
+    top: calc(var(--ui-edge-top, 8px) + 102px);
+  }
+  body.dock-collapsed .earth-host-cad .earth-timeline-bar,
+  .earth-host-cad .earth-timeline-bar {
+    top: calc(var(--ui-edge-top, 8px) + 114px);
+    bottom: auto;
+    left: calc(var(--sat-safe-left, 0px) + 8px);
+    transform: none;
+    width: calc(100% - 66px);
+  }
 }
 
 /* 10.2 Transform Map Host (.earth-host-transform-map) — nằm trong #leaflet-transform-map */
@@ -929,7 +1044,7 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   top: 10px;
   left: 10px;
   z-index: 2520;
-  width: min(330px, calc(100% - 20px));
+  width: min(320px, calc(100% - 66px));
 }
 .earth-host-transform-map .earth-compass-hud {
   top: 56px;
@@ -937,9 +1052,34 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   z-index: 2515;
 }
 .earth-host-transform-map .earth-timeline-bar {
-  bottom: calc(var(--sat-safe-bottom, 0px) + 124px);
+  bottom: calc(var(--sat-safe-bottom, 0px) + 194px);
   z-index: 2525;
-  width: min(540px, calc(100% - 20px));
+  left: 8px;
+  transform: none;
+  width: calc(100% - 66px);
+}
+@media (min-width: 769px) {
+  /* Desktop Transform Map: #transformBottomSheet (440px) nằm bên TRÁI nên toàn bộ Earth HUD + Coord HUD căn bên PHẢI — 0 chồng lấn */
+  .earth-host-transform-map .earth-search-box {
+    left: auto;
+    right: 62px;
+    width: min(340px, calc(100% - 530px));
+  }
+  .earth-host-transform-map .earth-compass-hud {
+    left: auto;
+    right: 62px;
+  }
+  .earth-host-transform-map .earth-timeline-bar {
+    left: auto;
+    right: 14px;
+    transform: none;
+    bottom: 54px;
+    width: min(500px, calc(100% - 480px));
+  }
+  #screen-transform-map #transformMapCoordHud {
+    left: 468px !important;
+    right: 14px !important;
+  }
 }
 
 /* 10.3 Routing Map Host (.earth-host-routing) — nằm trong #leaflet-routing-map, né #routingMapFloatingTools bên phải */
@@ -950,7 +1090,7 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   top: 10px;
   left: 10px;
   z-index: 1260;
-  width: min(320px, calc(100% - 68px));
+  width: min(320px, calc(100% - 66px));
 }
 .earth-host-routing .earth-compass-hud {
   top: 56px;
@@ -961,6 +1101,14 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   bottom: 96px;
   z-index: 1265;
   width: min(520px, calc(100% - 20px));
+}
+@media (max-width: 768px) {
+  .earth-host-routing .earth-timeline-bar {
+    left: 8px;
+    transform: none;
+    width: calc(100% - 64px);
+    bottom: 168px;
+  }
 }
 
 /* 10.4 Desktop Live Map Host (.earth-host-live-map) — nằm trong #transformLiveMapBody */
@@ -985,6 +1133,14 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
 }
 
 /* 10.5 Stakeout Mini-Map Host (.earth-host-stakeout) — gọn gàng trong #stakeoutLiveMap */
+#stakeoutMapTools.stakeout-map-tools {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  gap: 5px !important;
+  width: 100% !important;
+  justify-content: flex-start !important;
+}
 .earth-host-stakeout .earth-3d-canvas {
   z-index: 620;
 }
@@ -996,14 +1152,17 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
   padding: 5px;
 }
 .earth-host-stakeout .earth-timeline-bar {
-  bottom: 8px;
+  top: 8px;
+  bottom: auto;
+  left: 8px;
+  transform: none;
   z-index: 1265;
-  width: calc(100% - 14px);
+  width: min(460px, calc(100% - 56px));
   padding: 6px 8px;
   gap: 4px;
 }
 
-/* Light Theme & Field Mode cho nút Google Earth thu gọn */
+/* Light Theme & Field Mode cho nút Google Earth thu gọn & rail nổi */
 body[data-theme="light"] .btn-earth-mini {
   background: #e0f2fe;
   border-color: #7dd3fc;
@@ -1019,16 +1178,34 @@ body[data-theme="light"] .btn-earth-mini.active {
   border-color: #0369a1;
   color: #ffffff;
 }
+body[data-theme="light"] .tf-earth-fab {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #0f172a;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+}
+body[data-theme="light"] .tf-earth-fab.active {
+  background: #0284c7;
+  border-color: #0284c7;
+  color: #ffffff;
+}
 body.field-mode .btn-earth-mini,
-body[data-theme="light"].field-mode .btn-earth-mini {
+body[data-theme="light"].field-mode .btn-earth-mini,
+body.field-mode .tf-earth-fab,
+body[data-theme="light"].field-mode .tf-earth-fab {
   background: #141414 !important;
   border-color: #ffdf00 !important;
   color: #ffdf00 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 body.field-mode .btn-earth-mini.active,
-body[data-theme="light"].field-mode .btn-earth-mini.active {
+body[data-theme="light"].field-mode .btn-earth-mini.active,
+body.field-mode .tf-earth-fab.active,
+body[data-theme="light"].field-mode .tf-earth-fab.active {
   background: #ffdf00 !important;
   border-color: #ffdf00 !important;
   color: #000000 !important;
 }
+
 

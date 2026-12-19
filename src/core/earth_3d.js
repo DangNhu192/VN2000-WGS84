@@ -564,8 +564,9 @@
                     btn3dId: 'btnTfMap3D',
                     btnWaybackId: 'btnTfMapWayback',
                     btnSearchId: 'btnTfMapSearch',
-                    btn3dLabel2D: '🌍 3D',
-                    btn3dLabel3D: '🗺️ 2D',
+                    btn3dLabel2D: '<span class="earth-fab-badge">3D</span>',
+                    btn3dLabel3D: '<span class="earth-fab-badge">2D</span>',
+                    isHtml3dBtn: true,
                     hostClass: 'earth-host-transform-map',
                     isLeafletChild: true
                 };
@@ -728,8 +729,13 @@
             if (targetId === 'live_map' && globalScope.appTransform && !globalScope.appTransform._liveMap && typeof globalScope.appTransform.initDesktopLiveMap === 'function') {
                 globalScope.appTransform.initDesktopLiveMap();
             }
-            if (targetId === 'stakeout' && globalScope.appStakeout && !globalScope.appStakeout.miniMap && typeof globalScope.appStakeout.initStakeoutMiniMap === 'function') {
-                globalScope.appStakeout.initStakeoutMiniMap();
+            if (targetId === 'stakeout' && globalScope.appStakeout) {
+                if (!globalScope.appStakeout.miniMap && typeof globalScope.appStakeout.initStakeoutMiniMap === 'function') {
+                    globalScope.appStakeout.initStakeoutMiniMap();
+                }
+                if (!this.is3DActive && !globalScope.appStakeout.isMiniMapExpanded && typeof globalScope.appStakeout.toggleMiniMap === 'function') {
+                    globalScope.appStakeout.toggleMiniMap();
+                }
             }
             if (this.activeHostId !== targetId) {
                 this.attachHost(targetId);
@@ -742,8 +748,13 @@
             if (targetId === 'live_map' && globalScope.appTransform && !globalScope.appTransform._liveMap && typeof globalScope.appTransform.initDesktopLiveMap === 'function') {
                 globalScope.appTransform.initDesktopLiveMap();
             }
-            if (targetId === 'stakeout' && globalScope.appStakeout && !globalScope.appStakeout.miniMap && typeof globalScope.appStakeout.initStakeoutMiniMap === 'function') {
-                globalScope.appStakeout.initStakeoutMiniMap();
+            if (targetId === 'stakeout' && globalScope.appStakeout) {
+                if (!globalScope.appStakeout.miniMap && typeof globalScope.appStakeout.initStakeoutMiniMap === 'function') {
+                    globalScope.appStakeout.initStakeoutMiniMap();
+                }
+                if (!this.timelineOpen && !globalScope.appStakeout.isMiniMapExpanded && typeof globalScope.appStakeout.toggleMiniMap === 'function') {
+                    globalScope.appStakeout.toggleMiniMap();
+                }
             }
             if (this.activeHostId !== targetId) {
                 this.attachHost(targetId);

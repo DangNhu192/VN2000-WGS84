@@ -184,3 +184,23 @@ test('6. earth_glass.css includes all multi-host layout rules, Light/Field theme
     const closes = (earthCss.match(/\}/g) || []).length;
     assert.equal(opens, closes, 'earth_glass.css braces must be balanced');
 });
+
+test('7. UX friendliness & zero-collision polish: #tfMapEarthTools rail, top #toast-msg, guide guard, Stakeout wrap', () => {
+    const styleCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+    const mapfirstCss = fs.readFileSync(path.join(ROOT, 'ui-mapfirst.css'), 'utf8');
+
+    assert.ok(html.includes('id="tfMapEarthTools"'), 'Transform Map must have top-right floating rail #tfMapEarthTools');
+    assert.ok(appJs.includes("document.getElementById('tfMapEarthTools')"), 'appTransformMap.ensureMap must protect #tfMapEarthTools click propagation');
+    assert.ok(earthCss.includes('.tf-map-earth-tools'), 'earth_glass.css must style .tf-map-earth-tools');
+
+    // checkFirstTimeGuide must skip menu & unmapped keys
+    assert.match(appJs, /checkFirstTimeGuide\(featureKey\)[\s\S]{0,300}featureKey === 'menu'[\s\S]{0,80}!this\.guides\[featureKey\]/);
+
+    // #toast-msg must sit at top (not bottom over dock/modals)
+    const toastBlock = styleCss.slice(styleCss.indexOf('#toast-msg {'), styleCss.indexOf('#toast-msg.show'));
+    assert.match(toastBlock, /top:\s*calc\(/, '#toast-msg must be positioned at top so it never covers bottom dock or modals');
+
+    // Stakeout map toolbar wraps cleanly
+    assert.match(mapfirstCss, /#screen-stakeout \.app-card:has\(#stakeoutLiveMap\) \.card-tools\s*\{[^}]*flex-wrap:\s*wrap\s*!important/);
+});
+

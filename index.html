@@ -42,15 +42,15 @@
   <link rel="preconnect" href="https://mt1.google.com" crossorigin>
 
   <!-- APPLICATION MASTER STYLESHEET (LOVABLE PRO 2026 & GOOGLE EARTH GLASS) -->
-  <link rel="stylesheet" href="style.css?v=2.8.71">
-  <link rel="stylesheet" href="field-workspace.css?v=2.8.71">
-  <link rel="stylesheet" href="ui-polish.css?v=2.8.71">
-  <link rel="stylesheet" href="ui-unified.css?v=2.8.71">
-  <link rel="stylesheet" href="ui-sylva.css?v=2.8.71">
-  <link rel="stylesheet" href="ui-assistant.css?v=2.8.71">
-  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.71">
-  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.71">
-  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.71">
+  <link rel="stylesheet" href="style.css?v=2.8.72">
+  <link rel="stylesheet" href="field-workspace.css?v=2.8.72">
+  <link rel="stylesheet" href="ui-polish.css?v=2.8.72">
+  <link rel="stylesheet" href="ui-unified.css?v=2.8.72">
+  <link rel="stylesheet" href="ui-sylva.css?v=2.8.72">
+  <link rel="stylesheet" href="ui-assistant.css?v=2.8.72">
+  <link rel="stylesheet" href="src/ui/map_layout.css?v=2.8.72">
+  <link rel="stylesheet" href="src/ui/earth_glass.css?v=2.8.72">
+  <link rel="stylesheet" href="ui-mapfirst.css?v=2.8.72">
 </head>
 
 <body>
@@ -1940,17 +1940,8 @@
             </button>
           </div>
 
-          <!-- Nút Google Earth (3D / Lịch sử / Tìm kiếm), Quy hoạch, đổi nền & Thoát -->
-          <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-            <button type="button" id="btnTfMap3D" class="btn-sm btn-earth-mini"
-              onclick="appEarth.toggle3DForHost('transform_map')" title="Địa cầu & Địa hình 3D (Google Earth)"
-              aria-label="Chế độ Địa cầu 3D trên Bản đồ Chuyển đổi">🌍 3D</button>
-            <button type="button" id="btnTfMapWayback" class="btn-sm btn-earth-mini"
-              onclick="appEarth.toggleTimelineForHost('transform_map')" title="Ảnh vệ tinh lịch sử Esri Wayback (2014–2026)"
-              aria-label="Ảnh vệ tinh lịch sử trên Bản đồ Chuyển đổi">🕒</button>
-            <button type="button" id="btnTfMapSearch" class="btn-sm btn-earth-mini"
-              onclick="appEarth.toggleSearchForHost('transform_map')" title="Tìm kiếm địa danh / tọa độ kiểu Google Earth"
-              aria-label="Tìm kiếm địa danh hoặc tọa độ">🔎</button>
+          <!-- Nút Quy hoạch, đổi nền & Thoát -->
+          <div style="display: flex; gap: 6px; align-items: center;">
             <button id="btnTfMapPlanning" class="btn-sm btn-planning-toggle" onclick="appPlanning.toggleTransformMapPlanning()" title="Bản đồ Quy hoạch sử dụng đất 2030" style="background: rgba(147,204,156,0.15); color: #93cc9c; border: 1px solid rgba(147,204,156,0.4); display: inline-flex; align-items: center; gap: 4px;">
               📐 Quy hoạch
             </button>
@@ -1967,7 +1958,20 @@
         <div id="tfMapPlanningCtrl" class="planning-float-card" style="display: none;"></div>
 
         <!-- Khung bản đồ Leaflet độc lập -->
-        <div id="leaflet-transform-map" style="flex: 1; width: 100%; min-height: 300px; background: #1c1a18; position: relative;"></div>
+        <div id="leaflet-transform-map" style="flex: 1; width: 100%; min-height: 300px; background: #1c1a18; position: relative;">
+          <!-- Thanh công cụ nổi Google Earth (3D / Lịch sử / Tìm kiếm) góc phải luôn hiển thị rõ trên Mobile & Desktop -->
+          <div id="tfMapEarthTools" class="tf-map-earth-tools">
+            <button type="button" id="btnTfMap3D" class="btn-map-fab tf-earth-fab"
+              onclick="appEarth.toggle3DForHost('transform_map')" title="Địa cầu & Địa hình 3D (Google Earth)"
+              aria-label="Chế độ Địa cầu 3D trên Bản đồ Chuyển đổi"><span class="earth-fab-badge">3D</span></button>
+            <button type="button" id="btnTfMapWayback" class="btn-map-fab tf-earth-fab"
+              onclick="appEarth.toggleTimelineForHost('transform_map')" title="Ảnh vệ tinh lịch sử Esri Wayback (2014–2026)"
+              aria-label="Ảnh vệ tinh lịch sử trên Bản đồ Chuyển đổi">🕒</button>
+            <button type="button" id="btnTfMapSearch" class="btn-map-fab tf-earth-fab"
+              onclick="appEarth.toggleSearchForHost('transform_map')" title="Tìm kiếm địa danh / tọa độ kiểu Google Earth"
+              aria-label="Tìm kiếm địa danh hoặc tọa độ">🔎</button>
+          </div>
+        </div>
 
         <!-- Thanh HUD hiển thị tọa độ thời gian thực ở đáy bản đồ -->
         <div id="transformMapCoordHud" class="transform-map-coord-hud" style="position: absolute; bottom: calc(var(--sat-safe-bottom, 0px) + 72px); left: 12px; right: 12px; z-index: 2450; background: rgba(28, 26, 24, 0.9); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 14px; font-family: ui-monospace, monospace; font-size: 12px; color: #faf9f6; pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,0.4);">
@@ -3432,29 +3436,29 @@
         <div class="app-card" style="padding: 10px;">
           <div class="card-header" style="margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
             <span class="card-title" style="flex: 1 1 100%;">🗺️ Bản Đồ Dẫn Đường & Cắm Mốc</span>
-            <div class="card-tools" style="display: flex; gap: 4px; flex-wrap: wrap; width: 100%; justify-content: flex-end;">
+            <div id="stakeoutMapTools" class="card-tools stakeout-map-tools" style="display: flex; gap: 5px; flex-wrap: wrap; width: 100%; justify-content: flex-start;">
               <button type="button" class="btn-sm btn-earth-mini" id="btnStakeoutMap3D"
                 onclick="appEarth.toggle3DForHost('stakeout')"
-                style="min-height: 32px; padding: 4px 8px; font-size: 11px;"
+                style="min-height: 32px; padding: 4px 9px; font-size: 11px;"
                 title="Địa cầu & Địa hình 3D (Google Earth)" aria-label="Chế độ Địa cầu 3D trên Bản đồ Cắm mốc">
                 🌍 3D
               </button>
               <button type="button" class="btn-sm btn-earth-mini" id="btnStakeoutMapWayback"
                 onclick="appEarth.toggleTimelineForHost('stakeout')"
-                style="min-height: 32px; padding: 4px 8px; font-size: 11px;"
+                style="min-height: 32px; padding: 4px 9px; font-size: 11px;"
                 title="Ảnh vệ tinh lịch sử Esri Wayback (2014–2026)" aria-label="Ảnh vệ tinh lịch sử trên Bản đồ Cắm mốc">
                 🕒 Lịch sử
               </button>
               <button class="btn-sm btn-blue" id="stakeoutMapToggleBtn" onclick="appStakeout.toggleMiniMap()"
-                style="min-height: 32px; padding: 4px 8px; font-size: 11px;">
+                style="min-height: 32px; padding: 4px 9px; font-size: 11px;">
                 ⤢ Phóng to
               </button>
               <button class="btn-sm btn-blue" onclick="appStakeout.recenterMiniMap()"
-                style="min-height: 32px; padding: 4px 8px; font-size: 11px;" title="Căn giữa cả vị trí người dùng và mốc">
-                🎯 Bao quát 2 điểm
+                style="min-height: 32px; padding: 4px 9px; font-size: 11px;" title="Căn giữa cả vị trí người dùng và mốc">
+                🎯 Bao quát
               </button>
               <button class="btn-sm" id="btnToggleStakeoutMapLayer" onclick="appStakeout.toggleMapLayer()"
-                style="min-height: 32px; padding: 4px 8px; font-size: 11px;">
+                style="min-height: 32px; padding: 4px 9px; font-size: 11px;">
                 🛰️ Vệ tinh
               </button>
             </div>
@@ -4160,7 +4164,7 @@
             style="width: 90px; height: 90px; border-radius: 20px; box-shadow: 0 4px 18px rgba(0,0,0,0.5); border: 2px solid rgba(147,204,156,0.35);">
           <div style="font-weight: 900; font-size: 17px; margin-top: 8px; color: #93cc9c; letter-spacing: 0.5px;">
             VN-2000 PRO PWA</div>
-          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.71 Pro</div>
+          <div style="font-size: 12px; color: #a8a29e;">Hệ Quy Chiếu & Tọa Độ Trắc Địa Quốc Gia • v2.8.72 Pro</div>
           <div
             style="display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 2px 10px; background: rgba(147,204,156,0.12); border: 1px solid rgba(147,204,156,0.25); border-radius: 20px; font-size: 11px; color: #b9dfb6;">
             <span>👤 Tác giả: <b>Đặng Như</b></span>
@@ -4192,7 +4196,7 @@
           <div class="app-card">
             <div class="card-header">
               <span class="card-title">📱 Thông Tin Ứng Dụng & Nền Tảng</span>
-              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.71
+              <span class="btn-sm btn-green" style="height: 24px; padding: 2px 8px; font-size: 11px; flex: none;">v2.8.72
                 Pro</span>
             </div>
             <div style="font-size: 12.5px; line-height: 1.6; color: #d6d3d1;">
@@ -5399,7 +5403,7 @@
               <div class="stg-hero-top">
                 <div class="settings-welcome-logo-wrap">
                   <img src="icon-128.webp" alt="VN2000 Pro" class="settings-welcome-logo" loading="lazy" decoding="async">
-                  <span class="settings-welcome-badge">PRO v2.8.71</span>
+                  <span class="settings-welcome-badge">PRO v2.8.72</span>
                 </div>
                 <div class="stg-hero-copy">
                   <div class="settings-welcome-title" data-i18n="settings.welcome.title">HỆ THỐNG CÀI ĐẶT VN-2000 PRO</div>
@@ -9136,29 +9140,29 @@
        được nạp khi cần (loadLib trong mã nguồn chính); service worker đã lưu sẵn nên vẫn chạy ngoại tuyến. -->
   <script src="leaflet.js"></script>
   <script src="offline_regions.js"></script>
-  <script src="geodesy.js?v=2.8.71"></script>
+  <script src="geodesy.js?v=2.8.72"></script>
   <script src="pixoptimizer.js"></script>
-  <script src="src/core/cad_geometry.js?v=2.8.71"></script>
-  <script src="src/core/gis_io.js?v=2.8.71"></script>
-  <script src="src/core/dxf_writer.js?v=2.8.71"></script>
-  <script src="src/core/georef.js?v=2.8.71"></script>
-  <script src="src/core/parcel_links.js?v=2.8.71"></script>
-  <script src="src/core/nav_engine.js?v=2.8.71"></script>
-  <script src="src/ui/contrast_guard.js?v=2.8.71"></script>
-    <script src="src/core/planning_map.js?v=2.8.71"></script>
-<script src="app.js?v=2.8.71"></script>
-  <script src="src/core/map_layout.js?v=2.8.71"></script>
-  <script src="src/core/earth_3d.js?v=2.8.71"></script>
-  <script src="field-workspace.js?v=2.8.71"></script>
-  <script src="vn2000-rezone.js?v=2.8.71"></script>
-  <script src="vn-admin-2025.js?v=2.8.71"></script>
-  <script src="import-preview.js?v=2.8.71"></script>
-  <script src="app-shell.js?v=2.8.71"></script>
-  <script src="assistant-core.js?v=2.8.71"></script>
-  <script src="assistant-dataset.js?v=2.8.71"></script>
-  <script src="src/ai/vn2000_mini_ai_weights.js?v=2.8.71"></script>
-  <script src="src/ai/vn2000_mini_ai.js?v=2.8.71"></script>
-  <script src="assistant.js?v=2.8.71"></script>
+  <script src="src/core/cad_geometry.js?v=2.8.72"></script>
+  <script src="src/core/gis_io.js?v=2.8.72"></script>
+  <script src="src/core/dxf_writer.js?v=2.8.72"></script>
+  <script src="src/core/georef.js?v=2.8.72"></script>
+  <script src="src/core/parcel_links.js?v=2.8.72"></script>
+  <script src="src/core/nav_engine.js?v=2.8.72"></script>
+  <script src="src/ui/contrast_guard.js?v=2.8.72"></script>
+    <script src="src/core/planning_map.js?v=2.8.72"></script>
+<script src="app.js?v=2.8.72"></script>
+  <script src="src/core/map_layout.js?v=2.8.72"></script>
+  <script src="src/core/earth_3d.js?v=2.8.72"></script>
+  <script src="field-workspace.js?v=2.8.72"></script>
+  <script src="vn2000-rezone.js?v=2.8.72"></script>
+  <script src="vn-admin-2025.js?v=2.8.72"></script>
+  <script src="import-preview.js?v=2.8.72"></script>
+  <script src="app-shell.js?v=2.8.72"></script>
+  <script src="assistant-core.js?v=2.8.72"></script>
+  <script src="assistant-dataset.js?v=2.8.72"></script>
+  <script src="src/ai/vn2000_mini_ai_weights.js?v=2.8.72"></script>
+  <script src="src/ai/vn2000_mini_ai.js?v=2.8.72"></script>
+  <script src="assistant.js?v=2.8.72"></script>
 
   <!-- PWA SERVICE WORKER REGISTRATION -->
   <!-- Có bản mới: hiện thanh "Cập nhật" — chỉ tải lại khi người dùng bấm (không cắt ngang lúc đang đo, vẽ, nhập liệu). -->

@@ -6309,6 +6309,12 @@ const appTransformMap = {
             appMapZoomIndicator.attach(this.map, container);
         }
 
+        const tfEarthTools = document.getElementById('tfMapEarthTools');
+        if (tfEarthTools && L.DomEvent) {
+            L.DomEvent.disableClickPropagation(tfEarthTools);
+            L.DomEvent.disableScrollPropagation(tfEarthTools);
+        }
+
         const tileOpt = (typeof window !== 'undefined' && window.PixOptimizer) 
             ? window.PixOptimizer.getTileLayerOptions() 
             : { maxZoom: 24, maxNativeZoom: 20, keepBuffer: 3, updateWhenIdle: true };
@@ -45299,6 +45305,8 @@ const appGuide = {
 
     checkFirstTimeGuide(featureKey) {
         if (typeof localStorage === 'undefined') return;
+        // Không mở modal hướng dẫn chung cho Trang chủ ('menu' đã có thẻ 3 bước trực quan) hoặc các màn chưa có bài hướng dẫn riêng
+        if (!featureKey || featureKey === 'menu' || !this.guides || !this.guides[featureKey]) return;
         const tipsEnabled = (localStorage.getItem('app_first_time_tips') !== 'false');
         if (!tipsEnabled) return;
         const isSeen = (localStorage.getItem('guide_seen_' + featureKey) === 'true');

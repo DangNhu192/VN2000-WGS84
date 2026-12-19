@@ -2472,10 +2472,11 @@ body.dock-collapsed #map-view-container .leaflet-bottom {
     min-width: 38px !important;
   }
 
-  /* Ô tick "không tự động hiện lại" 13px → 26px, hàng có sẵn 40px */
+  /* Ô tick "không tự động hiện lại" tinh gọn dễ bấm, hàng chạm 40px */
   #chkGuideDontShowAgain {
-    width: 26px;
-    height: 26px;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
     accent-color: #93cc9c;
   }
 

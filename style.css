@@ -4971,32 +4971,35 @@
       background: rgba(255, 255, 255, 0.03);
     }
 
-    /* TOAST MESSAGE */
+    /* TOAST MESSAGE — đặt phía trên gọn gàng, không bao giờ che Bottom Dock hay nút Modal/Timeline */
     #toast-msg {
       position: fixed;
-      bottom: calc(var(--sat-safe-bottom) + 30px);
+      top: calc(var(--ui-edge-top, 56px) + 10px);
+      bottom: auto;
       /* canh giữa vùng an toàn, không rơi vào tai thỏ khi xoay ngang */
       left: calc(50% + (var(--sat-safe-left) - var(--sat-safe-right)) / 2);
-      transform: translateX(-50%);
-      background: rgba(28, 26, 24, 0.95);
-      border: 1px solid #93cc9c;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(15, 20, 27, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(147, 204, 156, 0.72);
       color: #ffffff;
-      padding: 9px 18px;
-      border-radius: 20px;
-      font-size: 13px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12.5px;
       font-weight: 700;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       z-index: 9999;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      transition: opacity 0.22s ease, transform 0.22s ease;
       text-align: center;
-      max-width: calc(100vw - var(--sat-safe-left) - var(--sat-safe-right) - 24px);
+      max-width: min(460px, calc(100vw - var(--sat-safe-left) - var(--sat-safe-right) - 24px));
     }
 
     #toast-msg.show {
       opacity: 1;
-      transform: translateX(-50%) translateY(-6px);
+      transform: translateX(-50%) translateY(0);
     }
 
     /* ================= CÂY THƯ MỤC GIAO DIỆN & NAVIGATION DRAWER ================= */
