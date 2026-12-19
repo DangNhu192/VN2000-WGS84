@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.8.73",
-  "active_feature": "F-026",
+  "version": "2.8.74",
+  "active_feature": "F-027",
   "features": [
     {
       "id": "F-001",
@@ -232,6 +232,14 @@
       "name": "Nâng cấp tổng thể giao diện chuẩn ứng dụng Web hiện đại 2026 (Linear, Felt, Apple Liquid Glass, Raycast)",
       "description": "Khảo sát các ứng dụng Web được ưa chuộng 2025–2026 và đại tu tổng thể trải nghiệm: lối tắt bàn phím Ctrl+K / ⌘K mở nhanh Command Palette, bộ icon SVG Lucide đồng nhất sắc nét cho Thanh điều hướng & Ô Trang chủ, cụm Công cụ mở nhanh trên Thanh bên máy tính, hợp nhất Header Control Center Capsule & tương phản GPS, thẻ Trang chủ Sáng/Tối nổi khối rõ nét, Segmented Control & nút 2 cột Chính/Phụ trên Chuyển đổi tọa độ, thẻ Đồng bộ Google Sheets tinh gọn & trạng thái trống hành động nhanh trong Sổ đo, căn chỉnh 2 cột + bản Sáng Trắc dọc và chuẩn Craft-Floor (tabular-nums, focus-visible, prefers-reduced-motion).",
       "category": "Giao diện & Trải nghiệm tổng thể (UI/UX 2026)",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-027",
+      "name": "Tái thiết kế giao diện thân thiện, dịu mắt, chuẩn ứng dụng phổ biến (Header SVG, Lời chào ấm áp, Thẻ lớn có mô tả, Kỷ luật màu sắc)",
+      "description": "Gỡ bỏ hoàn toàn emoji mờ trên Header (thay bằng vector SVG Sun/Moon/Menu/Settings/Sparkles), thay khối hướng dẫn 3 bước nặng nề trên Trang chủ bằng mẹo 1 dòng gọn gàng, bổ sung lời chào theo giờ & 4 thẻ lớn thoáng có mô tả ngắn, triệt tiêu 'nút cầu vồng' bằng kỷ luật 1 màu chính + nút phụ trung tính dịu mắt + nút xóa nhẹ nhàng, mở rộng cột trái Chuyển đổi tọa độ Desktop để 4 tab hiển thị trọn vẹn không cắt chữ, bổ sung nền giấy sáng blueprint cho Trắc dọc ở Light Mode.",
+      "category": "Giao diện & Trải nghiệm tổng thể (Friendly UI)",
       "status": "done",
       "phase": "PHASE_5"
     }

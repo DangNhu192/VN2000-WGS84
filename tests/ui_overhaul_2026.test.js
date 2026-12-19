@@ -41,11 +41,16 @@ test('3. DataMgmt streamlined sync card & actionable empty state', () => {
 });
 
 test('4. Transform concise sub-tabs & Profile non-clipping source buttons', () => {
-  assert.ok(html.includes('🔁 Đổi KTT/Múi'), 'Transform rezone tab must use concise non-clipping label');
-  assert.ok(html.includes('🗺️ Bản đồ lớn'), 'Transform full map tab must use concise label');
+  assert.ok(html.includes('id="tabTransRezone"'), 'Transform rezone tab must exist');
+  assert.ok(html.includes('Đổi KTT'), 'Transform rezone tab must use concise non-clipping label');
+  assert.ok(html.includes('id="tabTransLiveMap"'), 'Transform full map tab must exist');
   assert.ok(html.includes('class="prof-src-btn-row"'), 'Profile source buttons must use .prof-src-btn-row');
-  assert.ok(html.includes('📐 Vẽ trên MiniCAD'), 'Profile CAD draw button must use crisp non-clipping label');
-  assert.ok(html.includes('📂 Nạp MiniCAD'), 'Profile CAD load button must use crisp non-clipping label');
+  assert.ok(html.includes('Vẽ trên MiniCAD'), 'Profile CAD draw button must use crisp non-clipping label');
+  assert.ok(html.includes('Nạp MiniCAD'), 'Profile CAD load button must use crisp non-clipping label');
+  assert.ok(html.includes('id="homeGreetingTitle"'), 'Home screen must include friendly greeting');
+  assert.ok(html.includes('class="fw-tip-banner"'), 'Welcome box must be streamlined into 1-line tip banner');
+  assert.ok(html.includes('class="hdr-svg hdr-svg-sun"'), 'Header theme toggle must provide crisp SVG sun icon');
+  assert.ok(html.includes('class="hdr-svg hdr-svg-moon"'), 'Header theme toggle must provide crisp SVG moon icon');
 });
 
 test('5. ui-sylva.css 2026 system: balanced braces, Field Mode isolation, Craft-Floor rules', () => {

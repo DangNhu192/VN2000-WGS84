@@ -22,7 +22,7 @@ test('tiêu đề thẻ, tab, nút chính: không đánh số, không IN HOA', (
     for (const old of ['QUAY VIDEO REALTIME', 'CHỤP ẢNH ĐÓNG DẤU', 'XEM VỊ TRÍ GPS TRÊN BẢN ĐỒ', 'LƯU NHANH TỌA ĐỘ GPS', 'XUẤT DỮ LIỆU ĐA ĐỊNH DẠNG', 'ĐỒNG BỘ DỰ ÁN NÀY', 'Chuyển Đổi Đơn Điểm', '2. Hố Đào Móng']) {
         assert.ok(!html.includes(old) && !app.includes(old), old);
     }
-    assert.ok(html.includes('📍 Đơn điểm') && html.includes('📑 Nhiều điểm ('));
+    assert.ok(html.includes('Đơn điểm') && html.includes('Nhiều điểm ('));
 });
 
 test('nhãn mới đều có bản dịch tiếng Anh; chưa có bản dịch thì giữ tiếng Việt có dấu', () => {

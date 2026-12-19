@@ -2902,6 +2902,29 @@ const appDashboard = {
             .filter(Boolean);
 
         const isEn = (typeof appI18n !== 'undefined' && appI18n.currentLang === 'en');
+        const hr = new Date().getHours();
+        const greetEl = document.getElementById('homeGreetingTitle');
+        const greetSubEl = document.getElementById('homeGreetingSubText');
+        if (greetEl) {
+            greetEl.textContent = isEn
+                ? (hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening')
+                : (hr < 12 ? 'Chào buổi sáng' : hr < 18 ? 'Chào buổi chiều' : 'Chào buổi tối');
+        }
+        if (greetSubEl) {
+            greetSubEl.textContent = isEn ? 'Ready to survey today?' : 'Bạn muốn làm gì hôm nay?';
+        }
+        const friendlyShort = {
+            transform: isEn ? 'Convert' : 'Chuyển đổi',
+            map: isEn ? 'Map & 3D' : 'Bản đồ & 3D',
+            stakeout: isEn ? 'Stakeout' : 'Cắm mốc GPS',
+            datamgmt: isEn ? 'Field Book' : 'Sổ đo & Dự án'
+        };
+        const friendlySub = {
+            transform: isEn ? 'WGS-84 ⇄ VN-2000' : 'WGS-84 ⇄ VN-2000',
+            map: isEn ? 'Satellite & planning' : 'Vệ tinh & quy hoạch',
+            stakeout: isEn ? 'Field guidance' : 'Dẫn đường điểm đo',
+            datamgmt: isEn ? 'Save, import, export' : 'Lưu, nhập, xuất file'
+        };
         const layout = appDashboard.homeLayoutFor(pinnedFeatures.length);
         grid.setAttribute('data-count', String(pinnedFeatures.length));
         grid.setAttribute('data-layout', layout);
@@ -2915,9 +2938,9 @@ const appDashboard = {
             if (typeof metricVal === 'string') {
                 metricVal = isEn ? appI18n.translateString(metricVal) : metricVal.replace(' Điểm Mốc', ' mốc');
             }
-            const tileTitle = appDashboard.featureTitle(f, isEn, layout);
-            const sub = isEn ? appI18n.translateString(f.sub) : f.sub;
-            const tileSvg = (typeof appNav !== 'undefined' && appNav._getNavSvgIcon) ? appNav._getNavSvgIcon(f.id, 19) : '';
+            const tileTitle = friendlyShort[f.id] || appDashboard.featureTitle(f, isEn, layout);
+            const sub = friendlySub[f.id] || (isEn ? appI18n.translateString(f.sub) : f.sub);
+            const tileSvg = (typeof appNav !== 'undefined' && appNav._getNavSvgIcon) ? appNav._getNavSvgIcon(f.id, 20) : '';
             const tileIconHtml = tileSvg || f.icon;
             return `
               <button type="button" class="big-action-tile tile-${f.color}" data-feature="${f.id}" onclick="triggerHaptic('light'); appDashboard.launchFeature('${f.id}')" title="${isEn ? ('Open ' + tileTitle) : ('Mở ' + f.short)}">
@@ -2934,7 +2957,7 @@ const appDashboard = {
         }).join('');
 
         const badge = document.getElementById('pinnedFeaturesCountBadge');
-        if (badge) badge.textContent = isEn ? `${pinnedFeatures.length} items` : `${pinnedFeatures.length} mục`;
+        if (badge) badge.textContent = isEn ? `${pinnedFeatures.length} pinned` : `${pinnedFeatures.length} mục`;
         appDashboard.applyHomeWidgets();
         // Mục lục chức năng (app-shell.js) đánh dấu ★ các chức năng đang hiện trên Trang chủ.
         if (typeof document.dispatchEvent === 'function' && typeof CustomEvent === 'function') document.dispatchEvent(new CustomEvent('vn2000:homechange'));
@@ -11715,11 +11738,12 @@ function doGet(e) {
             this.updateBatchActionsBar();
             tbody.innerHTML = `<tr><td colspan="9" class="dm-empty-cell">
               <div class="dm-empty-state">
+                <div class="dm-empty-ico" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg></div>
                 <div class="dm-empty-title">Chưa có mốc đo nào trong dự án này.</div>
                 <div class="dm-empty-sub">Chuyển đổi tọa độ, nhập file CSV/Excel/KML hoặc chấm trực tiếp trên bản đồ để bắt đầu lưu mốc.</div>
                 <div class="dm-empty-actions">
-                  <button type="button" class="btn-sm btn-green" onclick="appNav.showScreen('transform')">🔄 Chuyển đổi tọa độ</button>
-                  <button type="button" class="btn-sm btn-blue" onclick="appNav.openProjectMap()">🗺️ Mở Bản đồ</button>
+                  <button type="button" class="btn-convert dm-empty-primary" onclick="appNav.showScreen('transform')">Chuyển đổi tọa độ</button>
+                  <button type="button" class="btn-sm" onclick="appNav.openProjectMap()">Mở Bản đồ</button>
                 </div>
               </div>
             </td></tr>`;

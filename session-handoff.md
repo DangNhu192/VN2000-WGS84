@@ -1,6 +1,18 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-19: KHẢO SÁT ỨNG DỤNG WEB 2025–2026 & NÂNG CẤP TỔNG THỂ GIAO DIỆN (v2.8.73 — F-026)
+## Phiên hiện tại — 2026-12-19: TÁI THIẾT KẾ GIAO DIỆN THÂN THIỆN, DỊU MẮT, CHUẨN ỨNG DỤNG PHỔ BIẾN (v2.8.74 — F-027)
+- **Yêu cầu**: `/goal Giao diện chưa thân thiện như các ứng dụng khác. Buồn quá`.
+- **Đã làm**:
+  - `index.html`, `ui-sylva.css`: gỡ `` lỗi font & emoji mờ trên Header, thay toàn bộ bằng icon vector SVG Lucide (Menu, Sun/Moon, GPS dot, Settings, Sparkles); giữ `#headerThemeIcon` ẩn để tương thích test cũ.
+  - `index.html`, `app.js`, `field-workspace.js`, `ui-sylva.css`: thêm lời chào theo giờ viết thường tự nhiên (`Chào buổi sáng / chiều / tối` + *"Bạn muốn làm gì hôm nay?"*); mở lại phụ đề mô tả ngắn cho 4 thẻ Trang chủ `2×2` di động / `4 cột` máy tính không bị cắt chữ (`Chuyển đổi`, `Bản đồ & 3D`, `Cắm mốc GPS`, `Sổ đo & Dự án`); thu gọn hướng dẫn 3 bước thành thanh mẹo 1 dòng để thẻ Chuyển đổi nhanh hiện ngay màn đầu.
+  - `ui-sylva.css`: áp dụng kỷ luật màu sắc dịu mắt toàn app (1 màu chính xanh rừng phẳng, toàn bộ nút phụ trung tính dịu mắt + viền mảnh, nút xóa hồng phấn nhẹ); làm sạch màu tối/sáng ấm áp (`#f5f4f0` / `#ffffff`); mở rộng cột trái Chuyển đổi Desktop (`clamp(425px, 39%, 480px)`) giúp cả 4 tab (`Đơn điểm`, `Nhiều điểm (0)`, `Đổi KTT`, `Bản đồ`) + nút `?` (`28×28px`) nằm gọn 1 hàng.
+  - `index.html`, `app.js`, `ui-mapfirst.css`: làm sạch nhãn Sổ đo & Google Sheets + icon thư mục SVG rỗng; làm sạch nhãn & bảng Trắc dọc; đảm bảo `#routingNavHud` trên di động luôn cách dock dưới (`bottom: max(84px, calc(var(--mf-dock-clear, 0px) + 10px))`).
+  - Đồng bộ `v2.8.74` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-027`) và cập nhật 3 test giao diện cũ khớp thiết kế mới.
+- **Kiểm thử**: **793/793 tests PASS (10 suites, 0 fail)** + Playwright `ux_deep_audit.py` **18/18 kịch bản: 0 lỗi JS, 0 đè lấn, 0 tràn ngang, 0 `TINY_BTN`** + xác nhận trực quan bộ ảnh Sáng/Tối Desktop & Mobile (giữ nguyên `body.field-mode`).
+
+---
+
+## Phiên trước — 2026-12-19: KHẢO SÁT ỨNG DỤNG WEB 2025–2026 & NÂNG CẤP TỔNG THỂ GIAO DIỆN (v2.8.73 — F-026)
 - **Yêu cầu**: `/goal tiếp tục khảo sát các ứng dụng Web được ưa chuộng để chỉnh sửa tổng thể giao diệm`.
 - **Đã làm**:
   - `app-shell.js`: bổ sung lối tắt toàn cục **`Ctrl+K` / `⌘K`** (`AppShell.openQuickCommandPalette()`) mở nhanh mục lục tìm kiếm, phím **`Enter`** mở kết quả đầu tiên, **`Esc`** đóng drawer; xuất `AppShell.svgIcon()`.

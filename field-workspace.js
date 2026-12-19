@@ -16,20 +16,20 @@
             far: 'Điểm nằm xa kinh tuyến trục đang chọn. Kiểm tra KTT và múi chiếu trước khi sử dụng.',
             gps: 'GPS điện thoại chỉ dùng tham khảo; không thay thế RTK hoặc phép đo kiểm định.',
             modes: 'Chế độ giao diện', actions: 'Chế độ giao diện và thực địa',
-            welcomeTitle: 'Bắt đầu trong 3 bước',
+            welcomeTitle: 'Chọn đúng tỉnh / KTT trước khi đổi tọa độ để kết quả luôn chuẩn.',
             step1: 'Chọn tỉnh / kinh tuyến trục (KTT)',
             step1d: 'Kết quả VN-2000 chỉ đúng khi KTT khớp với tỉnh của điểm đo.',
             step2: 'Nhập tọa độ, bấm Chuyển đổi',
             step2d: 'Chưa có số liệu? Chấm điểm trên bản đồ. Nhiều điểm? Mở bộ chuyển đổi đầy đủ.',
             step3: 'Cần thêm chức năng?',
             step3d: 'Bấm Tùy chỉnh để chọn 1, 2 hay nhiều chức năng hiện trên màn hình chính. Chức năng khác: thanh dưới cùng, nút ☰ hoặc Tất cả chức năng.',
-            welcomeKtt: 'Chọn tỉnh', welcomeDone: 'Đã hiểu'
+            welcomeKtt: 'Chọn tỉnh', welcomeDone: 'Ẩn'
         },
         en: {
             simple: 'Simple', advanced: 'Advanced', field: 'Field',
-            title: 'Coordinate conversion', direction: 'Conversion direction',
+            title: 'Quick Convert', direction: 'Direction',
             lat: 'Latitude (°)', lng: 'Longitude (°)', x: 'X · Northing (m)', y: 'Y · Easting (m)',
-            convert: 'Convert', map: 'Pick coordinates on map', full: 'Open full converter',
+            convert: 'Convert', map: 'Pick on map', full: 'Full converter',
             change: 'Change CM', result: 'Result', cm: 'CM', zone: 'Zone',
             empty: 'Enter a coordinate in this field.', number: 'Enter a decimal number using a dot or comma.',
             latitude: 'Latitude must be greater than −90° and less than 90°.', longitude: 'Longitude must be between −180° and 180°.',
@@ -38,14 +38,14 @@
             far: 'This point is far from the selected central meridian. Check the CM and projection zone before use.',
             gps: 'Phone GPS is for reference only; it does not replace RTK or certified survey measurements.',
             modes: 'Workspace mode', actions: 'Workspace and field mode',
-            welcomeTitle: 'Get started in 3 steps',
+            welcomeTitle: 'Choose the right province / central meridian before converting.',
             step1: 'Choose province / central meridian (CM)',
             step1d: 'VN-2000 results are only correct when the CM matches the point\'s province.',
             step2: 'Enter coordinates, tap Convert',
             step2d: 'No data yet? Pick a point on the map. Many points? Open the full converter.',
             step3: 'Need more tools?',
             step3d: 'Tap Customize to choose 1, 2 or more features for the home screen. Everything else: bottom bar, ☰ menu or All features.',
-            welcomeKtt: 'Choose province', welcomeDone: 'Got it'
+            welcomeKtt: 'Choose province', welcomeDone: 'Hide'
         }
     };
 

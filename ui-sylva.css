@@ -762,9 +762,516 @@ body:not(.field-mode) :is(button, a, [tabindex], input, select, textarea):focus-
   outline-offset: 2px !important;
 }
 
+/* ==========================================================================
+   6. GIAO DIỆN THÂN THIỆN, ÊM DỊU & ĐÚNG CHUẨN ỨNG DỤNG HIỆN ĐẠI (v2.8.74)
+      - Xóa cảm giác "nút cầu vồng" (1 màu chính, nút phụ trung tính dịu mắt, xóa nhẹ nhàng).
+      - Trang chủ ấm áp: lời chào thân thiện, 4 thẻ lớn có mô tả ngắn, mẹo 1 dòng gọn gàng.
+      - Header vector SVG sắc nét, không emoji mờ.
+      - Chuyển đổi tọa độ Desktop rộng thoáng, không cắt tab "Đổi KTT".
+      - Bảo toàn 100% :not(.field-mode) để Chế độ Thực địa giữ nguyên tương phản cao.
+   ========================================================================== */
+
+/* 6a. Header vector sắc nét & ẩn emoji cũ trên nút đổi Sáng/Tối (giữ DOM cho test) */
+body:not(.field-mode) header.app-header .legacy-theme-emoji { display: none !important; }
+body:not(.field-mode) header.app-header .hdr-svg { display: block; flex: none; stroke: currentColor; }
+body:not(.field-mode) header.app-header .hdr-svg-moon { display: none; }
+body[data-theme="light"]:not(.field-mode) header.app-header .hdr-svg-sun { display: none; }
+body[data-theme="light"]:not(.field-mode) header.app-header .hdr-svg-moon { display: block; }
+body:not(.field-mode) header.app-header .tree-nav-icon { display: inline-flex; align-items: center; }
+body:not(.field-mode) header.app-header .header-action-icon { display: inline-flex; align-items: center; }
+body:not(.field-mode) header.app-header .mac-ctrl-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  color: var(--sy-ink) !important;
+}
+body:not(.field-mode) header.app-header .mac-header-logo {
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+}
+body:not(.field-mode) header.app-header .app-title {
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+body:not(.field-mode) header.app-header .btn-header-ai {
+  color: var(--sy-accent) !important;
+}
+body:not(.field-mode) #btnHeaderGpsToggle .gps-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sy-muted);
+  opacity: 0.7;
+}
+body:not(.field-mode) #btnHeaderGpsToggle.gps-active .gps-dot {
+  background: #22c55e;
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+}
+body:not(.field-mode) #btnHeaderGpsToggle.gps-searching .gps-dot {
+  background: #f59e0b;
+  opacity: 1;
+}
+
+/* 6b. Trang chủ ấm áp: lời chào, chip bối cảnh & 4 thẻ lớn thoáng có mô tả */
+body:not(.field-mode) #dashboardModernHub {
+  max-width: 960px !important;
+  padding-top: 8px !important;
+}
+body:not(.field-mode) #dashboardModernHub .dashboard-section-bar {
+  align-items: flex-start !important;
+  margin-bottom: 12px !important;
+  gap: 10px !important;
+}
+body:not(.field-mode) #dashboardModernHub .home-greeting-block {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 3px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+body:not(.field-mode) #dashboardModernHub .home-greeting-title {
+  font-size: clamp(22px, 5vw, 27px);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  color: var(--sy-ink);
+  text-transform: none !important;
+}
+body:not(.field-mode) #dashboardModernHub .home-greeting-sub {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--sy-muted);
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+}
+body:not(.field-mode) #dashboardModernHub .bar-badge {
+  background: var(--sy-hover) !important;
+  border: 1px solid var(--sy-line) !important;
+  color: var(--sy-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+}
+body:not(.field-mode) #dashboardModernHub .dashboard-quick-chips {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  margin-bottom: 16px !important;
+}
+body:not(.field-mode) #dashboardModernHub .quick-chip-pill {
+  background: var(--sy-glass) !important;
+  border: 1px solid var(--sy-line-2) !important;
+  border-radius: 999px !important;
+  padding: 6px 12px !important;
+  min-height: 34px !important;
+  color: var(--sy-ink) !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+body:not(.field-mode) #dashboardModernHub .quick-chip-pill:hover {
+  background: var(--sy-glass-strong) !important;
+  border-color: rgba(var(--sy-accent-rgb), 0.45) !important;
+}
+body:not(.field-mode) #dashboardModernHub .quick-chip-pill .chip-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--sy-accent);
+}
+body:not(.field-mode) #dashboardModernHub .btn-customize-pins {
+  background: var(--sy-glass) !important;
+  border: 1px solid var(--sy-line-2) !important;
+  color: var(--sy-ink) !important;
+  border-radius: 999px !important;
+  font-weight: 600 !important;
+  font-size: 12.5px !important;
+  min-height: 36px !important;
+  padding: 0 14px !important;
+  box-shadow: none !important;
+}
+body:not(.field-mode) #dashboardModernHub #fwField {
+  border-radius: 999px !important;
+  border: 1px solid var(--sy-line-2) !important;
+  background: var(--sy-glass) !important;
+  color: var(--sy-ink) !important;
+  min-height: 36px !important;
+  padding: 0 12px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}
+
+/* 4 thẻ chức năng chính: rộng rãi, có mô tả ngắn dễ hiểu, không rớt chữ xấu */
+body:not(.field-mode) #dashboardModernHub #bigActionTilesGrid[data-layout="grid"] {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 16px !important;
+}
+@media (min-width: 900px) {
+  body:not(.field-mode) #dashboardModernHub #bigActionTilesGrid[data-layout="grid"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 12px !important;
+  }
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  min-height: 112px !important;
+  padding: 15px 15px 14px !important;
+  border-radius: 18px !important;
+  background: var(--sy-glass) !important;
+  border: 1px solid var(--sy-line) !important;
+  box-shadow: var(--sy-shadow) !important;
+  text-align: left !important;
+}
+body[data-theme="light"]:not(.field-mode) #dashboardModernHub .big-action-tile {
+  background: #ffffff !important;
+  border-color: rgba(24, 22, 20, 0.08) !important;
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile .big-tile-top {
+  display: flex !important;
+  width: 100% !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile .big-tile-icon-box {
+  width: 40px !important;
+  height: 40px !important;
+  min-width: 40px !important;
+  border-radius: 12px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile .big-tile-bottom {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 3px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile .big-tile-title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: var(--sy-ink) !important;
+  letter-spacing: -0.015em !important;
+  line-height: 1.25 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile .big-tile-sub {
+  display: block !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  line-height: 1.35 !important;
+  color: var(--sy-muted) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+}
+body:not(.field-mode) #dashboardModernHub .big-action-tile .tile-metric-pill {
+  background: var(--sy-hover) !important;
+  border: 1px solid var(--sy-line) !important;
+  color: var(--sy-muted) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 2px 8px !important;
+  border-radius: 999px !important;
+}
+
+/* Mẹo chào mừng 1 dòng mảnh gọn (giải phóng ~200px cho Chuyển đổi nhanh nổi ngay màn đầu) */
+body:not(.field-mode) #fieldWorkspace {
+  padding: 0 0 28px !important;
+  max-width: 960px !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwWelcome.fw-tip-banner {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px 12px !important;
+  padding: 10px 14px !important;
+  margin-bottom: 14px !important;
+  border-radius: 14px !important;
+  background: rgba(var(--sy-accent-rgb), 0.10) !important;
+  border: 1px solid rgba(var(--sy-accent-rgb), 0.24) !important;
+  box-shadow: none !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwWelcome[hidden] {
+  display: none !important;
+}
+body:not(.field-mode) #fieldWorkspace .fw-tip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sy-accent);
+  flex: none;
+}
+body:not(.field-mode) #fieldWorkspace .fw-tip-text {
+  flex: 1 1 210px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sy-ink);
+  line-height: 1.4;
+}
+body:not(.field-mode) #fieldWorkspace #fwWelcomeActions.fw-tip-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 0 !important;
+  margin-left: auto !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwWelcomeKtt {
+  flex: none !important;
+  min-height: 32px !important;
+  padding: 4px 12px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  background: var(--sy-primary) !important;
+  color: #fff !important;
+  border: none !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwWelcomeDone {
+  flex: none !important;
+  min-height: 32px !important;
+  padding: 4px 10px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  background: transparent !important;
+  color: var(--sy-muted) !important;
+  border: 1px solid var(--sy-line-2) !important;
+}
+
+/* Thẻ Chuyển đổi nhanh (Google Translate / Apple Calculator vibe) */
+body:not(.field-mode) #fieldWorkspace #fwQuick {
+  padding: 22px !important;
+  border-radius: 20px !important;
+  background: var(--sy-glass) !important;
+  border: 1px solid var(--sy-line) !important;
+  box-shadow: var(--sy-shadow) !important;
+}
+body[data-theme="light"]:not(.field-mode) #fieldWorkspace #fwQuick {
+  background: #ffffff !important;
+  border-color: rgba(24, 22, 20, 0.08) !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwQuick h1 {
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  margin-bottom: 4px !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwContextRow {
+  margin-bottom: 16px !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwForm {
+  gap: 14px !important;
+}
+body:not(.field-mode) #fieldWorkspace :is(input, select) {
+  height: 46px !important;
+  border-radius: 12px !important;
+  font-size: 15px !important;
+  background: var(--sy-glass-input) !important;
+  border: 1px solid var(--sy-line-2) !important;
+  color: var(--sy-ink) !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwSubmit {
+  min-height: 46px !important;
+  border-radius: 12px !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwMap,
+body:not(.field-mode) #fieldWorkspace #fwFull {
+  min-height: 42px !important;
+  border-radius: 11px !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  background: var(--sy-hover) !important;
+  border: 1px solid var(--sy-line) !important;
+  color: var(--sy-ink) !important;
+}
+body:not(.field-mode) #fieldWorkspace #fwFull {
+  color: var(--sy-accent) !important;
+  border-color: rgba(var(--sy-accent-rgb), 0.25) !important;
+}
+
+/* 6c. Kỷ luật màu sắc dịu mắt (loại bỏ "nút cầu vồng" trên toàn bộ màn hình thường) */
+body:not(.field-mode) :is(#screen-transform, #screen-datamgmt, #screen-profile, #screen-geodesy, #screen-gps) .btn-sm:is(.btn-blue, .btn-green, .btn-amber, .btn-purple, .btn-tone-green, .btn-tone-purple, .btn-tone-red) {
+  background: var(--sy-glass-input) !important;
+  border: 1px solid var(--sy-line-2) !important;
+  color: var(--sy-ink) !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+}
+body:not(.field-mode) :is(#screen-transform, #screen-datamgmt, #screen-profile, #screen-geodesy, #screen-gps) .btn-sm:is(.btn-blue, .btn-green, .btn-amber, .btn-purple, .btn-tone-green, .btn-tone-purple, .btn-tone-red):hover {
+  background: var(--sy-hover) !important;
+  border-color: rgba(var(--sy-accent-rgb), 0.42) !important;
+}
+body:not(.field-mode) :is(#screen-transform, #screen-datamgmt, #screen-profile, #screen-geodesy, #screen-gps) .btn-sm.btn-red {
+  background: rgba(239, 68, 68, 0.08) !important;
+  border: 1px solid rgba(239, 68, 68, 0.24) !important;
+  color: #fca5a5 !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+}
+body[data-theme="light"]:not(.field-mode) :is(#screen-transform, #screen-datamgmt, #screen-profile, #screen-geodesy, #screen-gps) .btn-sm.btn-red {
+  background: rgba(220, 38, 38, 0.06) !important;
+  border-color: rgba(220, 38, 38, 0.20) !important;
+  color: #b91c1c !important;
+}
+body:not(.field-mode) :is(#screen-transform, #screen-datamgmt, #screen-profile, #screen-geodesy, #screen-gps) .btn-sm.btn-red:hover {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+body:not(.field-mode) :is(#screen-datamgmt, #screen-transform) .btn-sm.btn-primary-soft,
+body:not(.field-mode) .dm-empty-primary {
+  background: var(--sy-primary) !important;
+  border: 1px solid transparent !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+}
+body:not(.field-mode) #screen-transform .btn-ai-soft {
+  background: rgba(139, 92, 246, 0.12) !important;
+  border: 1px solid rgba(167, 139, 250, 0.36) !important;
+  color: #ddd6fe !important;
+  font-weight: 600 !important;
+  border-radius: 10px !important;
+}
+body[data-theme="light"]:not(.field-mode) #screen-transform .btn-ai-soft {
+  background: rgba(109, 40, 217, 0.08) !important;
+  border-color: rgba(109, 40, 217, 0.26) !important;
+  color: #5b21b6 !important;
+}
+body:not(.field-mode) #screen-transform .tf-trash-btn {
+  flex: 0 0 38px !important;
+  width: 38px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body:not(.field-mode) #screen-transform .tf-ktt-note-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--sy-muted);
+  background: rgba(var(--sy-accent-rgb), 0.08);
+  border: 1px solid rgba(var(--sy-accent-rgb), 0.20);
+  border-radius: 10px;
+  padding: 5px 10px;
+  margin-bottom: 10px;
+}
+body:not(.field-mode) #screen-transform .tf-ktt-note-row b {
+  color: var(--sy-accent);
+}
+body:not(.field-mode) #screen-transform .tf-ktt-note-link {
+  color: var(--sy-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 6d. Chuyển đổi tọa độ Desktop: đủ rộng để 4 tab + nút ? hiển thị trọn vẹn, không bị cắt chữ */
+@media (min-width: 1280px) {
+  body:not(.field-mode) #screen-transform #transformContentColumn {
+    flex: 0 0 clamp(425px, 39%, 480px) !important;
+    width: clamp(425px, 39%, 480px) !important;
+    max-width: 480px !important;
+  }
+}
+body:not(.field-mode) #screen-transform .transform-subtabs {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+  gap: 2px !important;
+}
+body:not(.field-mode) #screen-transform .transform-subtabs .btn-subtab {
+  padding: 6px 8px !important;
+  font-size: 12px !important;
+}
+body:not(.field-mode) #screen-transform .transform-subtabs #btnTransformHelpGuide {
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  margin-right: 2px !important;
+}
+body:not(.field-mode) #screen-transform .transform-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+/* 6e. Sổ đo & Trắc dọc — minh họa thư mục mảnh & bản vẽ nền giấy sáng ở Light Mode */
+body:not(.field-mode) .dm-empty-ico {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sy-hover);
+  color: var(--sy-muted);
+  margin-bottom: 2px;
+}
+body:not(.field-mode) #screen-profile .prof-section-lbl {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--sy-ink);
+}
+body:not(.field-mode) #screen-profile .prof-count-pill {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(var(--sy-accent-rgb), 0.14);
+  color: var(--sy-accent);
+}
+body[data-theme="light"]:not(.field-mode) #screen-profile .profile-canvas-card {
+  background: #ffffff !important;
+  border: 1px solid var(--sy-line-2) !important;
+  color: var(--sy-ink) !important;
+}
+body[data-theme="light"]:not(.field-mode) #screen-profile .profile-canvas-toolbar {
+  color: var(--sy-ink) !important;
+  border-bottom: 1px solid var(--sy-line) !important;
+}
+body[data-theme="light"]:not(.field-mode) #screen-profile #canvasProfileWrap,
+body[data-theme="light"]:not(.field-mode) #screen-profile .profile-canvas-wrap,
+body[data-theme="light"]:not(.field-mode) #screen-profile .profile-canvas-viewport {
+  background-color: #f4f6f4 !important;
+  background-image: linear-gradient(to right, rgba(36, 102, 66, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(36, 102, 66, 0.06) 1px, transparent 1px) !important;
+  background-size: 24px 24px !important;
+  color: var(--sy-muted) !important;
+}
+
 /* Giảm chuyển động khi người dùng yêu cầu */
 @media (prefers-reduced-motion: reduce) {
-  body:not(.field-mode) :is(main.app-viewport, nav#mobileBottomNav.mobile-bottom-nav, nav#mobileBottomNav .bottom-nav-item, nav#mobileBottomNav .dock-collapse-btn, .big-action-tile, .sidebar-extra-btn, .transform-subtabs .tf-subtab) {
+  body:not(.field-mode) :is(main.app-viewport, nav#mobileBottomNav.mobile-bottom-nav, nav#mobileBottomNav .bottom-nav-item, nav#mobileBottomNav .dock-collapse-btn, .big-action-tile, .sidebar-extra-btn, .transform-subtabs .btn-subtab, .transform-subtabs .tf-subtab) {
     transition: none !important;
     transform: none !important;
   }

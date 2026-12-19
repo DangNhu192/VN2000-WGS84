@@ -285,7 +285,7 @@ body:not(.field-mode) #screen-routing #routingNavHud { bottom: calc(var(--mf-doc
   body:not(.field-mode) #routingTopToolbar > div:last-child { flex: 1 1 100% !important; flex-wrap: wrap !important; }
   body:not(.field-mode) #routingTopToolbar > div:last-child > button { flex: 1 1 auto !important; white-space: nowrap; }
   body:not(.field-mode) #routingTopToolbar > div:last-child > label span { white-space: nowrap; }
-  body:not(.field-mode) #routingNavHud { left: 8px !important; right: 8px !important; padding: 8px 10px !important; }
+  body:not(.field-mode) #routingNavHud { left: 8px !important; right: 8px !important; bottom: max(84px, calc(var(--mf-dock-clear, 0px) + 10px)) !important; padding: 8px 10px !important; }
 }
 @media (orientation: landscape) and (max-height: 620px) {
   body:not(.field-mode) #routingTopToolbar {

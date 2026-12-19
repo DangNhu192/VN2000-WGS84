@@ -143,7 +143,7 @@ test('Trang chủ: thanh "Chức năng của tôi" (Thực địa + Tùy chỉnh
     assert.ok(at('fieldWorkspace') < at('fwQuick'));
     const bar = html.slice(html.indexOf('class="dashboard-section-bar"'), at('bigActionTilesGrid'));
     assert.ok(bar.includes('id="fwField"') && bar.includes('btn-customize-pins'), 'Thực địa và Tùy chỉnh cùng một hàng');
-    assert.ok(html.includes('data-i18n="dash.section_title">Chức năng của tôi<'));
+    assert.ok(html.includes('id="homeGreetingTitle"') && html.includes('id="homeGreetingSubText"'), 'Trang chủ có lời chào thân thiện');
     const fw = fs.readFileSync(path.join(ROOT, 'field-workspace.js'), 'utf8');
     assert.ok(fw.includes("#fwToolbar [data-fw-text]"), 'Nhãn nút Thực địa vẫn được dịch sau khi chuyển chỗ');
     assert.ok(css.includes('#dashboardModernHub #fieldWorkspace {'), 'Chuyển đổi nhanh rộng bằng các ô');

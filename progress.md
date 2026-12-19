@@ -9,6 +9,26 @@
 
 ## Nhật ký tiến độ gần nhất
 
+### [2026-12-19] WP-FRIENDLY-UI-V2874: Tái Thiết Kế Giao Diện Thân Thiện, Dịu Mắt, Chuẩn Ứng Dụng Phổ Biến (v2.8.74 — F-027)
+- **Phản hồi người dùng**:
+  - `/goal Giao diện chưa thân thiện như các ứng dụng khác. Buồn quá`
+- **Chẩn đoán trung thực từ ảnh chụp thực tế**:
+  - Header còn ký tự lỗi font `` và emoji hệ điều hành mờ (`☰`, `☀️`, `⚙️`, `🤖`).
+  - Trang chủ bị khối hướng dẫn 3 bước nặng nề chiếm cả màn hình đầu; tiêu đề `CHÀO BẠN` in hoa lạnh lẽo; phụ đề của 4 thẻ chính bị `ui-unified.css` ẩn đi (`display: none`).
+  - Các màn Chuyển đổi, Sổ đo, Trắc dọc dùng quá nhiều màu "nút cầu vồng" (xanh dương, xanh lá, tím, vàng, đỏ đặc) cạnh nhau; tab `Đổi KTT/Múi` + `?` bị cắt nhẹ trên cột trái Laptop `1366×820`; `#routingNavHud` trên di động chồng `26px` lên dock dưới.
+- **Đã tái thiết kế toàn diện**:
+  1. **Header vector SVG sắc nét (`index.html`, `ui-sylva.css`)**: gỡ bỏ ``, thay toàn bộ emoji mờ trên Header bằng vector SVG Lucide (Menu, Sun/Moon tự chuyển theo `data-theme`, GPS dot rõ nét, Settings cog, Sparkles trợ lý AI); giữ nguyên `#headerThemeIcon` ẩn để tương thích tuyệt đối `tests/ux_lovable_theme.test.js`.
+  2. **Trang chủ ấm áp, thoáng & dễ dùng ngay (`index.html`, `app.js`, `field-workspace.js`, `ui-sylva.css`)**: lời chào theo giờ viết thường tự nhiên (`Chào buổi sáng / chiều / tối` + *"Bạn muốn làm gì hôm nay?"*); 4 thẻ lớn thoáng `2×2` di động / `4 cột` máy tính hiện đầy đủ mô tả ngắn gọn không cắt chữ (`Chuyển đổi`, `Bản đồ & 3D`, `Cắm mốc GPS`, `Sổ đo & Dự án`); thu gọn khối hướng dẫn 3 bước thành **thanh mẹo 1 dòng** có nút `Chọn tỉnh` & `Ẩn` (đưa thẻ Chuyển đổi nhanh lên ngay màn hình đầu).
+  3. **Kỷ luật màu sắc dịu mắt toàn ứng dụng (`ui-sylva.css`)**: 1 màu nút chính duy nhất (xanh rừng phẳng `#2e7d52` / `#246642`), toàn bộ nút phụ chuyển sang nền trung tính dịu mắt + viền mảnh, nút xóa chuyển sang nền hồng phấn nhẹ (`soft-rose ghost`), làm dịu bảng màu tối (`#171615` / `#1f1e1c`) & sáng (`#f5f4f0` trắng ấm `#ffffff`).
+  4. **Chuyển đổi tọa độ, Sổ đo & Trắc dọc (`index.html`, `app.js`, `ui-mapfirst.css`, `ui-sylva.css`)**: mở rộng cột trái Chuyển đổi Desktop (`clamp(425px, 39%, 480px)`) & rút gọn nhãn (`Đơn điểm`, `Nhiều điểm (0)`, `Đổi KTT`, `Bản đồ`, `?` `28×28px`) hiển thị trọn vẹn **1 hàng không cắt chữ**; làm sạch thẻ `Dự án & Sổ đo` + `Đồng bộ Google Sheets` + minh họa thư mục SVG rỗng; làm sạch nhãn & nền bảng Trắc dọc; cố định `#routingNavHud` trên di động `bottom: max(84px, ...)` cách gọn dock dưới.
+  5. **Đồng bộ `v2.8.74`**: `sw.js`, `index.html`, `package.json`, `feature_list.json` (`F-027`), cập nhật 3 test giao diện cũ (`home_customizable`, `mac_dock_ios21_ui`, `ui_readability_and_touch`) + `full_app_audit_v2867` + `ui_overhaul_2026`.
+- **Kiểm thử & Xác thực**:
+  - `node --test tests/*.test.js`: **793/793 PASS (10 suites, 0 fail)**.
+  - Playwright `ux_deep_audit.py` (18/18 kịch bản Desktop & Mobile): **0 lỗi JS, 0 đè lấn HUD, 0 tràn ngang, 0 `TINY_BTN`**.
+  - Kiểm tra trực quan ảnh Sáng/Tối trên cả Desktop `1366×820` và Mobile `390×844` xác nhận không cắt chữ, không rớt dòng xấu, giữ nguyên 100% chế độ Thực địa (`body.field-mode`).
+
+---
+
 ### [2026-12-19] WP-UI-OVERHAUL-2026: Khảo Sát Ứng Dụng Web Được Ưa Chuộng 2025–2026 & Nâng Cấp Tổng Thể Giao Diện (v2.8.73 — F-026)
 - **Yêu cầu từ người dùng**:
   - `/goal tiếp tục khảo sát các ứng dụng Web được ưa chuộng để chỉnh sửa tổng thể giao diệm`

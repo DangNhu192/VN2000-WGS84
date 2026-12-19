@@ -58,8 +58,8 @@ test('=== 3. KIỂM THỬ macOS MENU BAR & DYNAMIC CONTROL CENTER CAPSULE TRÊN 
     // 1. Header mang phong cách macOS Top Bar
     assert.ok(indexHtmlContent.includes('class="app-header mac-top-bar"'),
         'Thanh Header mang class mac-top-bar');
-    assert.ok(indexHtmlContent.includes('class="mac-apple-badge"'),
-        'Có biểu tượng quả táo  phong cách Apple');
+    assert.ok(indexHtmlContent.includes('class="mac-header-logo"') && indexHtmlContent.includes('class="hdr-svg'),
+        'Header dùng logo ứng dụng và bộ icon vector SVG sắc nét (không dùng ký tự  lỗi font)');
 
     // 2. Cụm Control Center Capsule liền khối
     assert.ok(indexHtmlContent.includes('class="mac-control-center-capsule"'),
