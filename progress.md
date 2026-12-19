@@ -3,11 +3,30 @@
 ## Thông tin dự án
 - **Dự án**: VN2000-PWA (WGS84 - VN2000 Pro Geodetic Survey App)
 - **Kiến trúc Harness**: Harness-Kit + Antigravity-Harness (L3 Architecture Factory)
-- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 781/781 bài test đạt 100%.
+- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 787/787 bài test đạt 100%.
 
 ---
 
 ## Nhật ký tiến độ gần nhất
+
+### [2026-12-19] WP-EARTH-MULTI-MAP: Tích Hợp Đồng Bộ VN2000 Earth Studio (Google Earth 3D, Wayback, Tìm Kiếm) Trên Toàn Bộ Phân Hệ Bản Đồ (v2.8.71 — F-025)
+- **Yêu cầu từ người dùng**:
+  - `chú ý các chức năng của Google Earth cũng cần được hiển thị trên các chức năng liên quan đến bản đồ map`
+- **Kiến trúc & Triển khai**:
+  - **Multi-Host Adapter (`src/core/earth_3d.js`)**: Nâng cấp `appEarth` quản lý 5 phân hệ bản đồ độc lập (`EARTH_HOST_IDS = ['main', 'transform_map', 'routing', 'live_map', 'stakeout']`) qua `attachHost(hostId)`, `mountMapChrome(mode)`, `toggle3DForHost(hostId)`, `toggleTimelineForHost(hostId)`, `toggleSearchForHost(hostId)` và `buildHostGeoJson(hostId)`.
+  - **Giữ 100% UI Isolation (`AGENTS.md §2`)**: Các lớp phủ Địa cầu 3D (`#earth3dCanvas`), La bàn 3D (`#earthCompassHud`), Thanh ảnh vệ tinh lịch sử Esri Wayback (`#earthTimelineBar` kèm tùy chỉnh bước thời gian & cảnh báo thiếu ảnh), Thanh tìm kiếm Omnibox (`#earthSearchBox`) và Telemetry (`#earthTelemetryBar`) tự động gắn trực tiếp vào container của phân hệ bản đồ đang mở — **tuyệt đối không gọi chéo `openProjectMap()` hay hiển thị `#mapProjectBar`**. Khi chuyển màn hình (`appNav.showScreen`, `openTransformMap`, `closeMap`), tự động dọn sạch trạng thái 3D/Wayback/SearchPin.
+  - **Tích hợp nút Google Earth trên đầy đủ các phân hệ bản đồ (`index.html`, `app.js`, `src/ui/earth_glass.css`)**:
+    1. **Bản đồ Dự án & Mốc** (`#map-view-container`, `project`): đầy đủ `3D`, `🕒`, Tìm kiếm Omnibox, Telemetry.
+    2. **MiniCAD Độc lập** (`#map-view-container`, `cad`): hiển thị `3D` (`#btnMapFab3D`), `🕒` (`#btnMapFabWayback`), nút bật/tắt Tìm kiếm gọn (`#btnMapFabEarthSearch`, né `#mapCadToolbar` & `#cadStatusHud`), phủ các khối/đỉnh MiniCAD lên địa hình 3D DEM.
+    3. **Bản đồ GPS Thực địa** (`#map-view-container`, `live_gps`): hiển thị `3D`, `🕒`, Tìm kiếm, Telemetry.
+    4. **Bản đồ Chuyển đổi tọa độ độc lập** (`#screen-transform-map`): thêm nút `🌍 3D` (`#btnTfMap3D`), `🕒` (`#btnTfMapWayback`), `🔎` (`#btnTfMapSearch`) trên `#transformMapToolbar`; ghim tìm kiếm có nút `🎯 Chọn điểm` trực tiếp.
+    5. **Live Map Chuyển đổi** (`#screen-transform`, `#transformLiveMapBody`): thêm `🌍 3D` (`#btnLiveMap3D`), `🕒 Lịch sử` (`#btnLiveMapWayback`), `🔎` (`#btnLiveMapSearch`).
+    6. **Bản đồ Tối ưu lộ trình & Chỉ đường** (`#screen-routing`): thêm nút nổi `3D` (`#btnRoutingMap3D`), `🕒` (`#btnRoutingMapWayback`), `🔎` (`#btnRoutingMapSearch`); phủ tuyến đường & các điểm dừng lên 3D DEM; ghim tìm kiếm có nút `➕ Điểm dừng`.
+    7. **Bản đồ Cắm mốc thực địa** (`#screen-stakeout`): thêm `🌍 3D` (`#btnStakeoutMap3D`), `🕒 Lịch sử` (`#btnStakeoutMapWayback`); phủ mốc mục tiêu + vị trí GPS + đường dẫn hướng lên 3D DEM.
+  - **Đồng bộ `v2.8.71`**: `sw.js`, `index.html`, `package.json`, `feature_list.json` (`F-025`), thêm `tests/earth_multi_map_integration.test.js`.
+- **Kiểm thử**: **787/787 tests PASS (10 suites, 0 fail)** + Playwright E2E thật xác thực 6/6 phân hệ bản đồ & Mobile `390×844` Dark/Light/Field (`0` lỗi JS, `0` lỗi 404, `0px` tràn ngang).
+
+---
 
 ### [2026-12-15] WP-NOTES-AI-EXTRACT-WAYBACK: Trường Ghi Chú Điểm/Khối, AI Bóc Tách Tọa Độ & Tùy Chỉnh Bước Thời Gian + Cảnh Báo Thiếu Ảnh Esri Wayback (v2.8.70 — F-024)
 - **Yêu cầu từ người dùng**:

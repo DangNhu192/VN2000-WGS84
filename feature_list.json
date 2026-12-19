@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.8.70",
-  "active_feature": "F-024",
+  "version": "2.8.71",
+  "active_feature": "F-025",
   "features": [
     {
       "id": "F-001",
@@ -216,6 +216,14 @@
       "name": "Trường Ghi chú Điểm/Khối, AI Bóc Tách Tọa Độ & Cảnh Báo Thiếu Ảnh + Bước Thời Gian Esri Wayback",
       "description": "Bổ sung trường Ghi chú chỉnh sửa trực tiếp cho từng điểm/đỉnh/khối trên MiniCAD và Chuyển đổi tọa độ; tích hợp Vn2000MiniAI.extractCoordinates() ngoại tuyến tự bóc tách tọa độ Zalo/PDF/Word/Excel/DMS/đảo trục kèm Ghi chú; nâng cấp Ảnh vệ tinh lịch sử Esri Wayback (2014–2026) với bộ tùy chỉnh bước thời gian (1 tháng / 3 tháng / 6 tháng / 1 năm / 2 năm / 3 năm / tất cả mốc) và cảnh báo rõ ràng giai đoạn chưa có ảnh mới hoặc đang hiển thị lại ảnh mốc cũ tại vị trí đang xem.",
       "category": "MiniCAD, Chuyển tọa độ, AI & Bản đồ Lịch sử",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-025",
+      "name": "Tích hợp đồng bộ VN2000 Earth Studio (Google Earth 3D, Wayback, Tìm kiếm) trên toàn bộ phân hệ Bản đồ",
+      "description": "Kiến trúc Multi-Host cho VN2000 Earth Studio: hiển thị Địa cầu & Địa hình 3D (MapLibre + DEM + Bay xoay 360°), Ảnh vệ tinh lịch sử Esri Wayback (2014–2026 + tùy chỉnh bước thời gian + cảnh báo thiếu ảnh) và Thanh tìm kiếm Omnibox trên đầy đủ các phân hệ bản đồ (Bản đồ Dự án, MiniCAD, Bản đồ GPS Thực địa, Bản đồ Chuyển đổi tọa độ độc lập, Live Map Chuyển đổi, Bản đồ Lộ trình & Chỉ đường, Bản đồ Cắm mốc thực địa) đồng thời giữ tuyệt đối nguyên tắc tách biệt giao diện AGENTS.md §2.",
+      "category": "GIS & Địa cầu 3D Đa phân hệ",
       "status": "done",
       "phase": "PHASE_5"
     }

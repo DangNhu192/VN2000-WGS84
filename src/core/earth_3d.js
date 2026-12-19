@@ -491,7 +491,14 @@
         parseSearchInput,
         buildProjectGeoJson,
 
+        // Danh sách các phân hệ bản đồ được tích hợp Google Earth Studio
+        EARTH_HOST_IDS: ['main', 'transform_map', 'routing', 'live_map', 'stakeout'],
+        EARTH_OVERLAY_IDS: ['earth3dCanvas', 'earthSearchBox', 'earthCompassHud', 'earthTimelineBar', 'earthTelemetryBar'],
+
         // Runtime state
+        activeHostId: 'main',
+        _activeMainMode: 'project',
+        _searchOpen: false,
         is3DActive: false,
         isGlobe: true,
         terrainEnabled: true,
@@ -511,12 +518,14 @@
         timelinePlaying: false,
         _timelineTimer: null,
         _leafletWaybackLayer: null,
+        _leafletWaybackHostMap: null,
         _waybackTilemapCache: new Map(),
         _waybackCheckTimer: null,
         _waybackCheckReqId: 0,
         _waybackTileErrorCount: 0,
         _waybackAvailState: null,
         _waybackMoveHandler: null,
+        _waybackMonitorMap: null,
 
         // Orbit Tour state
         orbitActive: false,
@@ -529,27 +538,370 @@
         _searchAbort: null,
         _searchResults: [],
         _searchPinLeaflet: null,
+        _searchPinHostMap: null,
         _searchPin3d: null,
         _lastSearchPin: null,
 
         // Telemetry & 2D DEM elevation sampler
         _leafletTelemetryBound: false,
+        _telemetryBoundMaps: typeof WeakSet !== 'undefined' ? new WeakSet() : null,
+        _overlayEventsProtected: typeof WeakSet !== 'undefined' ? new WeakSet() : null,
         _elevTileCache: new Map(),
         _elevTimer: null,
         _lastTelemetry: { lat: 10.7769, lng: 106.7009, zoom: 15, pitch: 0, elev: null },
 
+        // ---------- 0. MULTI-HOST ADAPTER (TÍCH HỢP GOOGLE EARTH CHO MỌI BẢN ĐỒ) ----------
+
+        _getHostConfig(hostId) {
+            const id = hostId || this.activeHostId || 'main';
+            const doc = typeof document !== 'undefined' ? document : null;
+            if (id === 'transform_map') {
+                return {
+                    id: 'transform_map',
+                    label: 'Bản đồ Chuyển đổi tọa độ',
+                    getMap: () => globalScope.appTransformMap && globalScope.appTransformMap.map,
+                    getContainer: () => doc && doc.getElementById('leaflet-transform-map'),
+                    btn3dId: 'btnTfMap3D',
+                    btnWaybackId: 'btnTfMapWayback',
+                    btnSearchId: 'btnTfMapSearch',
+                    btn3dLabel2D: '🌍 3D',
+                    btn3dLabel3D: '🗺️ 2D',
+                    hostClass: 'earth-host-transform-map',
+                    isLeafletChild: true
+                };
+            }
+            if (id === 'routing') {
+                return {
+                    id: 'routing',
+                    label: 'Bản đồ Lộ trình & Chỉ đường',
+                    getMap: () => globalScope.appRouting && globalScope.appRouting.map,
+                    getContainer: () => doc && doc.getElementById('leaflet-routing-map'),
+                    btn3dId: 'btnRoutingMap3D',
+                    btnWaybackId: 'btnRoutingMapWayback',
+                    btnSearchId: 'btnRoutingMapSearch',
+                    btn3dLabel2D: '<span class="earth-fab-badge">3D</span>',
+                    btn3dLabel3D: '<span class="earth-fab-badge">2D</span>',
+                    isHtml3dBtn: true,
+                    hostClass: 'earth-host-routing',
+                    isLeafletChild: true
+                };
+            }
+            if (id === 'live_map') {
+                return {
+                    id: 'live_map',
+                    label: 'Live Map Chuyển đổi',
+                    getMap: () => globalScope.appTransform && globalScope.appTransform._liveMap,
+                    getContainer: () => doc && (doc.getElementById('transformLiveMapBody') || doc.querySelector('.transform-live-map-body')),
+                    btn3dId: 'btnLiveMap3D',
+                    btnWaybackId: 'btnLiveMapWayback',
+                    btnSearchId: 'btnLiveMapSearch',
+                    btn3dLabel2D: '🌍 3D',
+                    btn3dLabel3D: '🗺️ 2D',
+                    hostClass: 'earth-host-live-map',
+                    isLeafletChild: false
+                };
+            }
+            if (id === 'stakeout') {
+                return {
+                    id: 'stakeout',
+                    label: 'Bản đồ Cắm mốc thực địa',
+                    getMap: () => globalScope.appStakeout && globalScope.appStakeout.miniMap,
+                    getContainer: () => doc && doc.getElementById('stakeoutLiveMap'),
+                    btn3dId: 'btnStakeoutMap3D',
+                    btnWaybackId: 'btnStakeoutMapWayback',
+                    btnSearchId: null,
+                    btn3dLabel2D: '🌍 3D',
+                    btn3dLabel3D: '🗺️ 2D',
+                    hostClass: 'earth-host-stakeout',
+                    isLeafletChild: true
+                };
+            }
+            const mainMode = (globalScope.AppState && globalScope.AppState.mapMode) || this._activeMainMode || 'project';
+            return {
+                id: 'main',
+                label: mainMode === 'cad' ? 'MiniCAD' : (mainMode === 'live_gps' ? 'Bản đồ GPS Thực địa' : 'Bản đồ Dự án'),
+                getMap: () => globalScope.AppState && globalScope.AppState.leafletMap,
+                getContainer: () => doc && doc.getElementById('map-view-container'),
+                btn3dId: 'btnMapFab3D',
+                btnWaybackId: 'btnMapFabWayback',
+                btnSearchId: 'btnMapFabEarthSearch',
+                btn3dLabel2D: '<span class="earth-fab-badge">3D</span>',
+                btn3dLabel3D: '<span class="earth-fab-badge">2D</span>',
+                isHtml3dBtn: true,
+                hostClass: mainMode === 'cad' ? 'earth-host-cad' : 'earth-host-main',
+                isLeafletChild: false
+            };
+        },
+
+        _getActiveLeafletMap() {
+            const cfg = this._getHostConfig(this.activeHostId);
+            return cfg && typeof cfg.getMap === 'function' ? cfg.getMap() : null;
+        },
+
+        _getActiveHostContainer() {
+            const cfg = this._getHostConfig(this.activeHostId);
+            return cfg && typeof cfg.getContainer === 'function' ? cfg.getContainer() : null;
+        },
+
+        _clearHostClasses() {
+            if (typeof document === 'undefined') return;
+            const classes = [
+                'earth-3d-active', 'earth-host-main', 'earth-host-cad',
+                'earth-host-transform-map', 'earth-host-routing',
+                'earth-host-live-map', 'earth-host-stakeout'
+            ];
+            document.querySelectorAll('.earth-3d-active, .earth-host-main, .earth-host-cad, .earth-host-transform-map, .earth-host-routing, .earth-host-live-map, .earth-host-stakeout')
+                .forEach(el => classes.forEach(c => el.classList.remove(c)));
+        },
+
+        _protectOverlayEvents(el, is3dCanvas = false) {
+            if (!el) return;
+            if (this._overlayEventsProtected && this._overlayEventsProtected.has(el)) return;
+            if (this._overlayEventsProtected) this._overlayEventsProtected.add(el);
+            if (typeof L !== 'undefined' && L.DomEvent) {
+                try {
+                    L.DomEvent.disableClickPropagation(el);
+                    L.DomEvent.disableScrollPropagation(el);
+                } catch (_) {}
+            }
+            if (is3dCanvas && typeof el.addEventListener === 'function') {
+                // Ngăn thao tác kéo/xoay/phóng trên MapLibre 3D lan xuống Leaflet bên dưới
+                ['mousedown', 'touchstart', 'pointerdown', 'wheel', 'dblclick'].forEach(ev => {
+                    el.addEventListener(ev, (e) => {
+                        if (this.is3DActive) e.stopPropagation();
+                    }, { passive: ev === 'wheel' || ev === 'touchstart' });
+                });
+            }
+        },
+
+        attachHost(hostId = 'main') {
+            const targetId = this.EARTH_HOST_IDS.includes(hostId) ? hostId : 'main';
+            const prevId = this.activeHostId;
+            const cfg = this._getHostConfig(targetId);
+
+            // Nếu đổi phân hệ bản đồ, dọn sạch trạng thái 3D / Wayback / SearchPin của phân hệ cũ
+            if (prevId && prevId !== targetId) {
+                this.stopOrbitTour();
+                this.stopTimelinePlay();
+                if (this.timelineOpen) this.closeTimeline(true);
+                if (this.is3DActive) this.exit3D({ silent: true });
+                this.clearSearchPin();
+                this._searchOpen = false;
+                if (typeof document !== 'undefined') {
+                    const sb = document.getElementById('earthSearchBox');
+                    const dd = document.getElementById('earthSearchDropdown');
+                    const tel = document.getElementById('earthTelemetryBar');
+                    if (sb) sb.style.display = 'none';
+                    if (dd) dd.style.display = 'none';
+                    if (tel) tel.style.display = 'none';
+                }
+            }
+
+            this.activeHostId = targetId;
+
+            if (typeof document !== 'undefined') {
+                const container = cfg.getContainer();
+                this._clearHostClasses();
+                if (container) {
+                    container.classList.add(cfg.hostClass);
+                    this.EARTH_OVERLAY_IDS.forEach(oid => {
+                        const el = document.getElementById(oid);
+                        if (el) {
+                            if (el.parentElement !== container) {
+                                container.appendChild(el);
+                            }
+                            this._protectOverlayEvents(el, oid === 'earth3dCanvas');
+                        }
+                    });
+                }
+            }
+
+            const map = cfg.getMap();
+            if (map) this.bindLeafletTelemetry(map);
+            if (!this._waybackFetched) this.refreshWaybackCatalog();
+            this.syncFabButtons();
+            return cfg;
+        },
+
+        toggle3DForHost(hostId) {
+            const targetId = hostId || this.activeHostId || 'main';
+            if (targetId === 'live_map' && globalScope.appTransform && !globalScope.appTransform._liveMap && typeof globalScope.appTransform.initDesktopLiveMap === 'function') {
+                globalScope.appTransform.initDesktopLiveMap();
+            }
+            if (targetId === 'stakeout' && globalScope.appStakeout && !globalScope.appStakeout.miniMap && typeof globalScope.appStakeout.initStakeoutMiniMap === 'function') {
+                globalScope.appStakeout.initStakeoutMiniMap();
+            }
+            if (this.activeHostId !== targetId) {
+                this.attachHost(targetId);
+            }
+            return this.toggle3D();
+        },
+
+        toggleTimelineForHost(hostId) {
+            const targetId = hostId || this.activeHostId || 'main';
+            if (targetId === 'live_map' && globalScope.appTransform && !globalScope.appTransform._liveMap && typeof globalScope.appTransform.initDesktopLiveMap === 'function') {
+                globalScope.appTransform.initDesktopLiveMap();
+            }
+            if (targetId === 'stakeout' && globalScope.appStakeout && !globalScope.appStakeout.miniMap && typeof globalScope.appStakeout.initStakeoutMiniMap === 'function') {
+                globalScope.appStakeout.initStakeoutMiniMap();
+            }
+            if (this.activeHostId !== targetId) {
+                this.attachHost(targetId);
+            }
+            return this.toggleTimeline();
+        },
+
+        toggleSearchForHost(hostId) {
+            const targetId = hostId || this.activeHostId || 'main';
+            if (targetId === 'live_map' && globalScope.appTransform && !globalScope.appTransform._liveMap && typeof globalScope.appTransform.initDesktopLiveMap === 'function') {
+                globalScope.appTransform.initDesktopLiveMap();
+            }
+            if (this.activeHostId !== targetId) {
+                this.attachHost(targetId);
+            }
+            if (typeof document === 'undefined') return;
+            const box = document.getElementById('earthSearchBox');
+            if (!box) return;
+            const isVisible = box.style.display === 'flex';
+            if (isVisible) {
+                box.style.display = 'none';
+                this._hideSearchDropdown();
+                this._searchOpen = false;
+            } else {
+                box.style.display = 'flex';
+                this._searchOpen = true;
+                const inp = document.getElementById('txtEarthSearch');
+                if (inp) setTimeout(() => { try { inp.focus(); } catch (_) {} }, 30);
+            }
+            this.syncFabButtons();
+        },
+
+        buildHostGeoJson(hostId = null) {
+            const id = hostId || this.activeHostId || 'main';
+            if (id === 'transform_map') {
+                const tm = globalScope.appTransformMap || {};
+                const pts = [];
+                if (tm.pickedSinglePoint && isFinite(parseFloat(tm.pickedSinglePoint.lat))) {
+                    pts.push({ ...tm.pickedSinglePoint, name: tm.pickedSinglePoint.name || 'Điểm chấm' });
+                }
+                if (Array.isArray(tm.pickedMultiPoints)) {
+                    tm.pickedMultiPoints.forEach((p, idx) => pts.push({ ...p, name: p.name || `Đ${idx + 1}` }));
+                }
+                if (tm.viewSinglePoint && isFinite(parseFloat(tm.viewSinglePoint.lat))) {
+                    pts.push({ ...tm.viewSinglePoint, name: tm.viewSinglePoint.name || 'Kết quả chuyển đổi' });
+                }
+                if (Array.isArray(tm.multiConvertedResults)) {
+                    tm.multiConvertedResults.forEach((p, idx) => pts.push({ ...p, name: p.name || `KQ-${idx + 1}` }));
+                }
+                if (Array.isArray(tm.rezonePoints)) {
+                    tm.rezonePoints.forEach((p, idx) => pts.push({ ...p, name: p.name || `Đổi múi ${idx + 1}` }));
+                }
+                return buildProjectGeoJson(pts, []);
+            }
+            if (id === 'routing') {
+                const rt = globalScope.appRouting || {};
+                const pts = Array.isArray(rt.points) ? rt.points.map((p, idx) => ({
+                    ...p,
+                    name: `${idx + 1}. ${p.name || 'Điểm dừng'}`
+                })) : [];
+                const geo = buildProjectGeoJson(pts, []);
+                const routeCoords = rt.optimizedRoute && rt.optimizedRoute.geometry && Array.isArray(rt.optimizedRoute.geometry.coordinates)
+                    ? rt.optimizedRoute.geometry.coordinates
+                    : (pts.length >= 2 ? pts.map(p => [parseFloat(p.lng), parseFloat(p.lat)]).filter(c => isFinite(c[0]) && isFinite(c[1])) : []);
+                if (routeCoords.length >= 2) {
+                    geo.shapes.features.push({
+                        type: 'Feature',
+                        properties: { name: 'Lộ trình tối ưu', color: '#38bdf8', type: 'polyline' },
+                        geometry: { type: 'LineString', coordinates: routeCoords }
+                    });
+                }
+                return geo;
+            }
+            if (id === 'live_map') {
+                const st = globalScope.AppState || {};
+                const pts = [];
+                if (st.lastConvertedPoint && isFinite(parseFloat(st.lastConvertedPoint.lat))) {
+                    pts.push({ ...st.lastConvertedPoint, name: st.lastConvertedPoint.name || 'Điểm chuyển đổi' });
+                }
+                if (Array.isArray(st.multiConvertedResults)) {
+                    st.multiConvertedResults.forEach((p, idx) => pts.push({ ...p, name: p.name || `P${idx + 1}` }));
+                }
+                return buildProjectGeoJson(pts, []);
+            }
+            if (id === 'stakeout') {
+                const so = globalScope.appStakeout || {};
+                const st = globalScope.AppState || {};
+                const pts = [];
+                const lineCoords = [];
+                if (so.selectedPoint && isFinite(parseFloat(so.selectedPoint.lat)) && isFinite(parseFloat(so.selectedPoint.lng))) {
+                    pts.push({
+                        ...so.selectedPoint,
+                        name: `🚩 ${so.selectedPoint.name || 'Mốc mục tiêu'}`
+                    });
+                    lineCoords.push([parseFloat(so.selectedPoint.lng), parseFloat(so.selectedPoint.lat)]);
+                }
+                if (st.lastGps && isFinite(parseFloat(st.lastGps.lat)) && isFinite(parseFloat(st.lastGps.lng))) {
+                    pts.push({
+                        name: '🔵 Vị trí GPS của bạn',
+                        lat: st.lastGps.lat,
+                        lng: st.lastGps.lng,
+                        x: '',
+                        y: ''
+                    });
+                    lineCoords.push([parseFloat(st.lastGps.lng), parseFloat(st.lastGps.lat)]);
+                }
+                const geo = buildProjectGeoJson(pts, []);
+                if (lineCoords.length === 2) {
+                    geo.shapes.features.push({
+                        type: 'Feature',
+                        properties: { name: 'Đường dẫn hướng cắm mốc', color: '#facc15', type: 'polyline' },
+                        geometry: { type: 'LineString', coordinates: lineCoords }
+                    });
+                }
+                return geo;
+            }
+            // 'main' (project, cad, live_gps)
+            const mainMode = (globalScope.AppState && globalScope.AppState.mapMode) || this._activeMainMode || 'project';
+            if (mainMode === 'live_gps') {
+                const gps = globalScope.AppState && globalScope.AppState.lastGps;
+                const pts = (gps && isFinite(parseFloat(gps.lat)) && isFinite(parseFloat(gps.lng)))
+                    ? [{ name: '🛰️ Vị trí GPS hiện tại', lat: gps.lat, lng: gps.lng, x: '', y: '' }]
+                    : [];
+                return buildProjectGeoJson(pts, []);
+            }
+            const points = (globalScope.AppState && globalScope.AppState.savedPoints) || [];
+            const shapes = (globalScope.appCadTool && globalScope.appCadTool.savedShapes) || [];
+            return buildProjectGeoJson(points, shapes);
+        },
+
         // ---------- 1. MOUNT / UNMOUNT CHROME (UI ISOLATION - AGENTS.md §2) ----------
 
-        mountProjectChrome() {
+        mountMapChrome(mode = 'project') {
+            this._activeMainMode = mode || 'project';
+            this.attachHost('main');
             if (typeof document === 'undefined') return;
+
+            const isCad = (this._activeMainMode === 'cad');
             const searchBox = document.getElementById('earthSearchBox');
             const telemetry = document.getElementById('earthTelemetryBar');
-            if (searchBox) searchBox.style.display = 'flex';
-            if (telemetry) telemetry.style.display = 'flex';
-            this.bindLeafletTelemetry();
-            this.updateProjectTelemetryFromCenter();
+
+            // Trong MiniCAD: thanh tìm kiếm bật/tắt gọn qua nút FAB 🔎 để không che thanh công cụ MiniCAD,
+            // và thanh Telemetry ẩn nhường không gian cho #cadStatusHud.
+            if (searchBox) {
+                searchBox.style.display = isCad ? 'none' : 'flex';
+                this._searchOpen = !isCad;
+            }
+            if (telemetry) {
+                telemetry.style.display = isCad ? 'none' : 'flex';
+            }
+            this.bindLeafletTelemetry(this._getActiveLeafletMap());
+            if (!isCad) this.updateProjectTelemetryFromCenter();
             this.syncFabButtons();
             if (!this._waybackFetched) this.refreshWaybackCatalog();
+        },
+
+        mountProjectChrome() {
+            this.mountMapChrome('project');
         },
 
         unmountAllChrome() {
@@ -557,31 +909,66 @@
             this.stopTimelinePlay();
             if (this.timelineOpen) this.closeTimeline(true);
             if (this.is3DActive) this.exit3D({ silent: true });
-            if (typeof document === 'undefined') return;
-            [
-                'earthSearchBox', 'earthTelemetryBar', 'earthTimelineBar',
-                'earthCompassHud', 'earth3dCanvas', 'earthSearchDropdown'
-            ].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.style.display = 'none';
-            });
-            const mapView = document.getElementById('map-view-container');
-            if (mapView) mapView.classList.remove('earth-3d-active');
+            this.clearSearchPin();
+            this._searchOpen = false;
+            if (typeof document !== 'undefined') {
+                [
+                    'earthSearchBox', 'earthTelemetryBar', 'earthTimelineBar',
+                    'earthCompassHud', 'earth3dCanvas', 'earthSearchDropdown'
+                ].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.style.display = 'none';
+                });
+                // Đưa các overlay về lại #map-view-container gốc để tránh mất DOM khi ẩn screen khác
+                const mainContainer = document.getElementById('map-view-container');
+                if (mainContainer) {
+                    this.EARTH_OVERLAY_IDS.forEach(oid => {
+                        const el = document.getElementById(oid);
+                        if (el && el.parentElement !== mainContainer) {
+                            mainContainer.appendChild(el);
+                        }
+                    });
+                }
+                this._clearHostClasses();
+            }
+            this.activeHostId = 'main';
             this.syncFabButtons();
         },
 
         syncFabButtons() {
             if (typeof document === 'undefined') return;
-            const btn3d = document.getElementById('btnMapFab3D');
-            if (btn3d) {
-                btn3d.classList.toggle('active', this.is3DActive);
-                btn3d.innerHTML = this.is3DActive ? '<span class="earth-fab-badge">2D</span>' : '<span class="earth-fab-badge">3D</span>';
-                btn3d.title = this.is3DActive
-                    ? 'Quay lại Bản đồ 2D chuẩn Leaflet'
-                    : 'Chuyển sang Địa cầu & Địa hình 3D (Google Earth Mode)';
-            }
-            const btnTime = document.getElementById('btnMapFabWayback');
-            if (btnTime) btnTime.classList.toggle('active', this.timelineOpen);
+            // Đồng bộ trạng thái nút trên TẤT CẢ các phân hệ bản đồ (chỉ phân hệ đang kích hoạt mới sáng active)
+            this.EARTH_HOST_IDS.forEach(hid => {
+                const cfg = this._getHostConfig(hid);
+                const isCurrent = (this.activeHostId === hid);
+                const active3D = isCurrent && this.is3DActive;
+                const activeWb = isCurrent && this.timelineOpen;
+                const activeSearch = isCurrent && this._searchOpen;
+
+                if (cfg.btn3dId) {
+                    const b3 = document.getElementById(cfg.btn3dId);
+                    if (b3) {
+                        b3.classList.toggle('active', active3D);
+                        if (cfg.isHtml3dBtn) {
+                            b3.innerHTML = active3D ? cfg.btn3dLabel3D : cfg.btn3dLabel2D;
+                        } else {
+                            b3.textContent = active3D ? cfg.btn3dLabel3D : cfg.btn3dLabel2D;
+                        }
+                        b3.title = active3D
+                            ? 'Quay lại Bản đồ 2D chuẩn Leaflet'
+                            : 'Chuyển sang Địa cầu & Địa hình 3D (Google Earth Mode)';
+                    }
+                }
+                if (cfg.btnWaybackId) {
+                    const bw = document.getElementById(cfg.btnWaybackId);
+                    if (bw) bw.classList.toggle('active', activeWb);
+                }
+                if (cfg.btnSearchId) {
+                    const bs = document.getElementById(cfg.btnSearchId);
+                    if (bs) bs.classList.toggle('active', activeSearch);
+                }
+            });
+
             const btnOrbit = document.getElementById('btnEarthOrbitTour');
             if (btnOrbit) btnOrbit.classList.toggle('active', this.orbitActive);
             const btnGlobe = document.getElementById('btnEarthGlobeToggle');
@@ -650,13 +1037,14 @@
 
         async enter3D() {
             if (typeof document === 'undefined') return;
-            if (globalScope.AppState && globalScope.AppState.mapMode !== 'project') {
-                if (typeof showToast === 'function') showToast('🌍 Chế độ Địa cầu 3D hoạt động trong phân hệ Bản đồ Dự án.');
-                return;
-            }
             const host = document.getElementById('earth3dCanvas');
-            const mapView = document.getElementById('map-view-container');
+            const mapView = this._getActiveHostContainer();
             if (!host || !mapView) return;
+
+            // Đảm bảo các lớp phủ đang nằm đúng trong container bản đồ hiện tại
+            if (host.parentElement !== mapView) {
+                this.attachHost(this.activeHostId);
+            }
 
             if (typeof showToast === 'function') showToast('🌍 Đang khởi tạo Địa cầu & Địa hình 3D...');
 
@@ -679,13 +1067,14 @@
                 return;
             }
 
-            // Lấy tâm & mức zoom hiện tại của Leaflet 2D để chuyển tiếp mượt mà
+            // Lấy tâm & mức zoom hiện tại của Leaflet 2D thuộc phân hệ đang mở
             let center = [106.7009, 10.7769];
             let zoom = 14.5;
-            if (globalScope.AppState && globalScope.AppState.leafletMap) {
-                const c = globalScope.AppState.leafletMap.getCenter();
+            const activeMap = this._getActiveLeafletMap();
+            if (activeMap && typeof activeMap.getCenter === 'function') {
+                const c = activeMap.getCenter();
                 if (c && isFinite(c.lat) && isFinite(c.lng)) center = [c.lng, c.lat];
-                const z = globalScope.AppState.leafletMap.getZoom();
+                const z = activeMap.getZoom();
                 if (isFinite(z)) zoom = Math.max(2, Math.min(18.5, z - 0.5));
             }
 
@@ -759,7 +1148,7 @@
                     const elev = this._query3dElevation(lng, lat);
                     const html = `
                         <div class="earth-popup-card">
-                            <div class="earth-popup-title">📍 ${escapeHtmlSafe(p.name || 'Mốc dự án')}</div>
+                            <div class="earth-popup-title">📍 ${escapeHtmlSafe(p.name || 'Mốc tọa độ')}</div>
                             <div class="earth-popup-row"><span>VN-2000:</span> <b>X=${escapeHtmlSafe(p.x || '--')} • Y=${escapeHtmlSafe(p.y || '--')}</b></div>
                             <div class="earth-popup-row"><span>WGS-84:</span> <b>${lat.toFixed(6)}, ${lng.toFixed(6)}</b></div>
                             ${elev != null ? `<div class="earth-popup-row"><span>Cao độ DEM:</span> <b>${elev.toFixed(1)} m</b></div>` : ''}
@@ -796,13 +1185,14 @@
             const wasActive = this.is3DActive;
             this.is3DActive = false;
 
-            // Đồng bộ ngược vị trí từ 3D về Leaflet 2D
-            if (wasActive && this.map3d && globalScope.AppState && globalScope.AppState.leafletMap) {
+            // Đồng bộ ngược vị trí từ 3D về Leaflet 2D của phân hệ đang hoạt động
+            const activeMap = this._getActiveLeafletMap();
+            if (wasActive && this.map3d && activeMap && typeof activeMap.setView === 'function') {
                 try {
                     const c = this.map3d.getCenter();
                     const z = Math.max(3, Math.min(20, Math.round(this.map3d.getZoom() + 0.5)));
                     if (c && isFinite(c.lat) && isFinite(c.lng)) {
-                        globalScope.AppState.leafletMap.setView([c.lat, c.lng], z, { animate: false });
+                        activeMap.setView([c.lat, c.lng], z, { animate: false });
                     }
                 } catch (_) {}
             }
@@ -812,11 +1202,10 @@
                 if (host) host.style.display = 'none';
                 const compassHud = document.getElementById('earthCompassHud');
                 if (compassHud) compassHud.style.display = 'none';
-                const mapView = document.getElementById('map-view-container');
-                if (mapView) mapView.classList.remove('earth-3d-active');
+                document.querySelectorAll('.earth-3d-active').forEach(el => el.classList.remove('earth-3d-active'));
             }
-            if (globalScope.AppState && globalScope.AppState.leafletMap) {
-                try { globalScope.AppState.leafletMap.invalidateSize(); } catch (_) {}
+            if (activeMap && typeof activeMap.invalidateSize === 'function') {
+                try { activeMap.invalidateSize(); } catch (_) {}
             }
             this.syncFabButtons();
             if (wasActive && !opts.silent && typeof showToast === 'function') {
@@ -974,9 +1363,7 @@
 
         syncProjectDataTo3D() {
             if (!this.map3d) return;
-            const points = (globalScope.AppState && globalScope.AppState.savedPoints) || [];
-            const shapes = (globalScope.appCadTool && globalScope.appCadTool.savedShapes) || [];
-            const geo = buildProjectGeoJson(points, shapes);
+            const geo = this.buildHostGeoJson(this.activeHostId);
             try {
                 const ptSrc = this.map3d.getSource('earth-project-points');
                 if (ptSrc) ptSrc.setData(geo.points);
@@ -1049,21 +1436,23 @@
         },
 
         zoomIn() {
+            const activeMap = this._getActiveLeafletMap();
             if (this.is3DActive && this.map3d) this.map3d.zoomIn({ duration: 300 });
-            else if (globalScope.AppState && globalScope.AppState.leafletMap) globalScope.AppState.leafletMap.zoomIn();
+            else if (activeMap && typeof activeMap.zoomIn === 'function') activeMap.zoomIn();
         },
 
         zoomOut() {
+            const activeMap = this._getActiveLeafletMap();
             if (this.is3DActive && this.map3d) this.map3d.zoomOut({ duration: 300 });
-            else if (globalScope.AppState && globalScope.AppState.leafletMap) globalScope.AppState.leafletMap.zoomOut();
+            else if (activeMap && typeof activeMap.zoomOut === 'function') activeMap.zoomOut();
         },
 
         fitProjectBounds3D() {
             if (!this.is3DActive || !this.map3d) return false;
-            const pts = (globalScope.AppState && globalScope.AppState.savedPoints) || [];
-            const coords = pts
-                .map(p => [parseFloat(p.lng), parseFloat(p.lat)])
-                .filter(c => isFinite(c[0]) && isFinite(c[1]));
+            const geo = this.buildHostGeoJson(this.activeHostId);
+            const coords = (geo.points.features || [])
+                .map(f => f && f.geometry && f.geometry.coordinates)
+                .filter(c => Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]));
             if (!coords.length) return false;
             if (coords.length === 1) {
                 this.map3d.flyTo({ center: coords[0], zoom: 17, pitch: 60, duration: 1100 });
@@ -1090,7 +1479,7 @@
             }
         },
 
-        // ---------- 4. 3D ORBIT TOUR (BAY XOAY 360° QUANH DỰ ÁN) ----------
+        // ---------- 4. 3D ORBIT TOUR (BAY XOAY 360° QUANH KHU VỰC) ----------
 
         toggleOrbitTour() {
             if (this.orbitActive) this.stopOrbitTour();
@@ -1108,12 +1497,14 @@
             this._orbitLastTs = performance.now();
             this.syncFabButtons();
 
-            // Bay vào trọng tâm dự án nếu có mốc
-            const pts = (globalScope.AppState && globalScope.AppState.savedPoints) || [];
-            const valid = pts.filter(p => isFinite(parseFloat(p.lat)) && isFinite(parseFloat(p.lng)));
-            if (valid.length && !this._lastSearchPin) {
-                const avgLat = valid.reduce((s, p) => s + parseFloat(p.lat), 0) / valid.length;
-                const avgLng = valid.reduce((s, p) => s + parseFloat(p.lng), 0) / valid.length;
+            // Bay vào trọng tâm các mốc của phân hệ đang mở nếu có
+            const geo = this.buildHostGeoJson(this.activeHostId);
+            const coords = (geo.points.features || [])
+                .map(f => f && f.geometry && f.geometry.coordinates)
+                .filter(c => Array.isArray(c) && isFinite(c[0]) && isFinite(c[1]));
+            if (coords.length && !this._lastSearchPin) {
+                const avgLng = coords.reduce((s, c) => s + c[0], 0) / coords.length;
+                const avgLat = coords.reduce((s, c) => s + c[1], 0) / coords.length;
                 try {
                     this.map3d.easeTo({ center: [avgLng, avgLat], pitch: 62, duration: 600 });
                 } catch (_) {}
@@ -1307,23 +1698,26 @@
         },
 
         _bindWaybackViewportMonitor(bind) {
-            const map = globalScope.AppState && globalScope.AppState.leafletMap;
-            if (!map || typeof map.on !== 'function') return;
-            if (bind) {
-                if (!this._waybackMoveHandler) {
-                    this._waybackMoveHandler = () => {
-                        if (!this.timelineOpen) return;
-                        this._scheduleWaybackAvailabilityCheck();
-                    };
-                }
-                map.off('moveend', this._waybackMoveHandler);
-                map.off('zoomend', this._waybackMoveHandler);
-                map.on('moveend', this._waybackMoveHandler);
-                map.on('zoomend', this._waybackMoveHandler);
-            } else if (this._waybackMoveHandler) {
-                map.off('moveend', this._waybackMoveHandler);
-                map.off('zoomend', this._waybackMoveHandler);
+            if (this._waybackMonitorMap && this._waybackMoveHandler) {
+                try {
+                    this._waybackMonitorMap.off('moveend', this._waybackMoveHandler);
+                    this._waybackMonitorMap.off('zoomend', this._waybackMoveHandler);
+                } catch (_) {}
+                this._waybackMonitorMap = null;
             }
+            const map = this._getActiveLeafletMap();
+            if (!bind || !map || typeof map.on !== 'function') return;
+            if (!this._waybackMoveHandler) {
+                this._waybackMoveHandler = () => {
+                    if (!this.timelineOpen) return;
+                    this._scheduleWaybackAvailabilityCheck();
+                };
+            }
+            map.off('moveend', this._waybackMoveHandler);
+            map.off('zoomend', this._waybackMoveHandler);
+            map.on('moveend', this._waybackMoveHandler);
+            map.on('zoomend', this._waybackMoveHandler);
+            this._waybackMonitorMap = map;
         },
 
         _scheduleWaybackAvailabilityCheck() {
@@ -1460,7 +1854,7 @@
                 const c = this.map3d.getCenter();
                 return { lat: c.lat, lng: c.lng, zoom: Math.min(18, Math.round(this.map3d.getZoom() || 14)) };
             }
-            const map = globalScope.AppState && globalScope.AppState.leafletMap;
+            const map = this._getActiveLeafletMap();
             if (map && typeof map.getCenter === 'function') {
                 const c = map.getCenter();
                 return { lat: c.lat, lng: c.lng, zoom: Math.min(18, Math.round(map.getZoom() || 14)) };
@@ -1524,10 +1918,11 @@
 
             const url = buildWaybackTileUrl(activeRelease.id);
 
-            // 1. Áp lên Leaflet 2D + lắng nghe lỗi tải gạch thật để báo ngay nếu khu vực chưa có ảnh
-            if (globalScope.AppState && globalScope.AppState.leafletMap && typeof L !== 'undefined') {
-                if (this._leafletWaybackLayer) {
-                    try { globalScope.AppState.leafletMap.removeLayer(this._leafletWaybackLayer); } catch (_) {}
+            // 1. Áp lên Leaflet 2D của phân hệ bản đồ đang mở + lắng nghe lỗi tải gạch thật
+            const activeMap = this._getActiveLeafletMap();
+            if (activeMap && typeof L !== 'undefined') {
+                if (this._leafletWaybackLayer && this._leafletWaybackHostMap) {
+                    try { this._leafletWaybackHostMap.removeLayer(this._leafletWaybackLayer); } catch (_) {}
                 }
                 const layer = L.tileLayer(url, {
                     maxZoom: 22,
@@ -1547,7 +1942,8 @@
                         }, slot);
                     }
                 });
-                this._leafletWaybackLayer = layer.addTo(globalScope.AppState.leafletMap);
+                this._leafletWaybackLayer = layer.addTo(activeMap);
+                this._leafletWaybackHostMap = activeMap;
             }
 
             // 2. Áp lên MapLibre 3D (nếu đang khởi tạo)
@@ -1583,9 +1979,13 @@
         },
 
         _removeWaybackLayer() {
-            if (this._leafletWaybackLayer && globalScope.AppState && globalScope.AppState.leafletMap) {
-                try { globalScope.AppState.leafletMap.removeLayer(this._leafletWaybackLayer); } catch (_) {}
+            if (this._leafletWaybackLayer) {
+                const targetMap = this._leafletWaybackHostMap || this._getActiveLeafletMap();
+                if (targetMap && typeof targetMap.removeLayer === 'function') {
+                    try { targetMap.removeLayer(this._leafletWaybackLayer); } catch (_) {}
+                }
                 this._leafletWaybackLayer = null;
+                this._leafletWaybackHostMap = null;
             }
             if (this.map3d) {
                 try {
@@ -1793,6 +2193,17 @@
             if (!isFinite(lat) || !isFinite(lng)) return;
             this._lastSearchPin = { lat, lng, label, meta };
 
+            const hostActionBtn = this.activeHostId === 'transform_map'
+                ? `<button type="button" class="btn-sm btn-blue" style="flex:1;height:28px;font-size:11px;" onclick="appEarth.useSearchPinForHost()">🎯 Chọn điểm</button>`
+                : (this.activeHostId === 'routing'
+                    ? `<button type="button" class="btn-sm btn-blue" style="flex:1;height:28px;font-size:11px;" onclick="appEarth.useSearchPinForHost()">➕ Điểm dừng</button>`
+                    : '');
+            const hostActionBtn3d = this.activeHostId === 'transform_map'
+                ? `<button type="button" onclick="appEarth.useSearchPinForHost()">🎯 Chọn điểm</button>`
+                : (this.activeHostId === 'routing'
+                    ? `<button type="button" onclick="appEarth.useSearchPinForHost()">➕ Điểm dừng</button>`
+                    : '');
+
             // 1. Bay mượt trên 3D MapLibre nếu đang bật 3D
             if (this.is3DActive && this.map3d) {
                 try {
@@ -1813,8 +2224,9 @@
                                 <div class="earth-popup-row"><span>VN-2000:</span> <b>X=${vn.X} • Y=${vn.Y}</b></div>
                                 <div class="earth-popup-row"><span>WGS-84:</span> <b>${lat.toFixed(6)}, ${lng.toFixed(6)}</b></div>
                                 <div class="earth-popup-actions">
+                                    ${hostActionBtn3d}
                                     <button type="button" onclick="appEarth.saveSearchPinToProject()">💾 Lưu mốc</button>
-                                    <button type="button" onclick="appEarth.clearSearchPin()">✕ Xóa ghim</button>
+                                    <button type="button" onclick="appEarth.clearSearchPin()">✕</button>
                                 </div>
                             </div>`;
                         this._searchPin3d = new window.maplibregl.Marker({ color: '#38bdf8' })
@@ -1826,24 +2238,25 @@
                 } catch (_) {}
             }
 
-            // 2. Đồng bộ bay mượt trên Leaflet 2D
-            if (globalScope.AppState && globalScope.AppState.leafletMap && typeof L !== 'undefined') {
-                const map = globalScope.AppState.leafletMap;
+            // 2. Đồng bộ bay mượt trên Leaflet 2D của phân hệ đang hoạt động
+            const map = this._getActiveLeafletMap();
+            if (map && typeof L !== 'undefined') {
                 try {
                     map.flyTo([lat, lng], Math.min(20, zoom), { duration: 1.1 });
                 } catch (_) {
                     map.setView([lat, lng], Math.min(20, zoom));
                 }
-                if (this._searchPinLeaflet) {
-                    try { map.removeLayer(this._searchPinLeaflet); } catch (_) {}
+                if (this._searchPinLeaflet && this._searchPinHostMap) {
+                    try { this._searchPinHostMap.removeLayer(this._searchPinLeaflet); } catch (_) {}
                 }
                 const vn = this._toVn2000(lat, lng);
                 const popupHtml = `
-                    <div style="min-width:210px;font-size:12px;line-height:1.5;">
+                    <div style="min-width:215px;font-size:12px;line-height:1.5;">
                         <div style="font-weight:800;color:#38bdf8;margin-bottom:4px;">📍 ${escapeHtmlSafe(label)}</div>
                         <div>VN-2000: <b>X=${vn.X} • Y=${vn.Y}</b></div>
                         <div>WGS-84: <b>${lat.toFixed(6)}, ${lng.toFixed(6)}</b></div>
-                        <div style="display:flex;gap:6px;margin-top:8px;">
+                        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                            ${hostActionBtn}
                             <button type="button" class="btn-sm btn-green" style="flex:1;height:28px;font-size:11px;" onclick="appEarth.saveSearchPinToProject()">💾 Lưu mốc</button>
                             <button type="button" class="btn-sm btn-red" style="height:28px;padding:0 8px;font-size:11px;" onclick="appEarth.clearSearchPin()">✕</button>
                         </div>
@@ -1856,17 +2269,42 @@
                     popupAnchor: [0, -14]
                 });
                 this._searchPinLeaflet = L.marker([lat, lng], { icon: pinIcon }).addTo(map).bindPopup(popupHtml).openPopup();
+                this._searchPinHostMap = map;
             }
 
             this._updateTelemetry(lat, lng, zoom, this.is3DActive && this.map3d ? this.map3d.getPitch() : 0, null);
             this._schedule2dElevationSample(lat, lng);
         },
 
+        useSearchPinForHost() {
+            const pin = this._lastSearchPin;
+            if (!pin) return;
+            if (this.activeHostId === 'transform_map' && globalScope.appTransformMap) {
+                const tm = globalScope.appTransformMap;
+                if (tm.mode === 'pick' && tm.pickSubMode === 'multi' && typeof tm.addMultiPoint === 'function') {
+                    tm.addMultiPoint(pin.lat, pin.lng);
+                } else if (typeof tm.setSinglePoint === 'function') {
+                    tm.setSinglePoint(pin.lat, pin.lng);
+                }
+                if (typeof showToast === 'function') showToast(`🎯 Đã chọn vị trí "${pin.label}" cho Chuyển đổi tọa độ`);
+                return;
+            }
+            if (this.activeHostId === 'routing' && globalScope.appRouting && typeof globalScope.appRouting.addPoint === 'function') {
+                globalScope.appRouting.addPoint(pin.lat, pin.lng, pin.label);
+                this.syncProjectDataTo3D();
+                if (typeof showToast === 'function') showToast(`➕ Đã thêm "${pin.label}" vào lộ trình`);
+            }
+        },
+
         clearSearchPin() {
             this._lastSearchPin = null;
-            if (this._searchPinLeaflet && globalScope.AppState && globalScope.AppState.leafletMap) {
-                try { globalScope.AppState.leafletMap.removeLayer(this._searchPinLeaflet); } catch (_) {}
+            if (this._searchPinLeaflet) {
+                const targetMap = this._searchPinHostMap || this._getActiveLeafletMap();
+                if (targetMap && typeof targetMap.removeLayer === 'function') {
+                    try { targetMap.removeLayer(this._searchPinLeaflet); } catch (_) {}
+                }
                 this._searchPinLeaflet = null;
+                this._searchPinHostMap = null;
             }
             if (this._searchPin3d) {
                 try { this._searchPin3d.remove(); } catch (_) {}
@@ -1901,27 +2339,32 @@
 
         // ---------- 7. LIVE GOOGLE EARTH TELEMETRY BAR (VN-2000 + WGS-84 + DEM + EYE ALT) ----------
 
-        bindLeafletTelemetry() {
-            if (this._leafletTelemetryBound) return;
-            const map = globalScope.AppState && globalScope.AppState.leafletMap;
+        bindLeafletTelemetry(targetMap = null) {
+            const map = targetMap || this._getActiveLeafletMap();
             if (!map || typeof map.on !== 'function') return;
+            if (this._telemetryBoundMaps) {
+                if (this._telemetryBoundMaps.has(map)) return;
+                this._telemetryBoundMaps.add(map);
+            } else {
+                if (this._leafletTelemetryBound) return;
+            }
             this._leafletTelemetryBound = true;
 
             map.on('mousemove', (e) => {
-                if (this.is3DActive || (globalScope.AppState && globalScope.AppState.mapMode !== 'project')) return;
+                if (this.is3DActive || this._getActiveLeafletMap() !== map) return;
                 if (e && e.latlng) {
                     this._updateTelemetry(e.latlng.lat, e.latlng.lng, map.getZoom(), 0, this._lastTelemetry.elev);
                     this._schedule2dElevationSample(e.latlng.lat, e.latlng.lng);
                 }
             });
             map.on('moveend zoomend', () => {
-                if (this.is3DActive || (globalScope.AppState && globalScope.AppState.mapMode !== 'project')) return;
+                if (this.is3DActive || this._getActiveLeafletMap() !== map) return;
                 this.updateProjectTelemetryFromCenter();
             });
         },
 
         updateProjectTelemetryFromCenter() {
-            const map = globalScope.AppState && globalScope.AppState.leafletMap;
+            const map = this._getActiveLeafletMap();
             if (!map || typeof map.getCenter !== 'function') return;
             const c = map.getCenter();
             if (!c || !isFinite(c.lat) || !isFinite(c.lng)) return;

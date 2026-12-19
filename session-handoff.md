@@ -1,6 +1,16 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-15: TRƯỜNG GHI CHÚ ĐIỂM/KHỐI, AI BÓC TÁCH TỌA ĐỘ & TÙY CHỈNH THỜI GIAN + CẢNH BÁO THIẾU ẢNH ESRI WAYBACK (v2.8.70)
+## Phiên hiện tại — 2026-12-19: TÍCH HỢP ĐỒNG BỘ VN2000 EARTH STUDIO (GOOGLE EARTH 3D, WAYBACK, TÌM KIẾM) TRÊN TOÀN BỘ PHÂN HỆ BẢN ĐỒ (v2.8.71)
+- **Yêu cầu**: Hiển thị các chức năng của Google Earth (Địa cầu & Địa hình 3D, Ảnh vệ tinh lịch sử Esri Wayback 2014–2026 kèm bước thời gian & cảnh báo thiếu ảnh, Tìm kiếm toàn năng Omnibox) trên toàn bộ các phân hệ liên quan đến bản đồ trong ứng dụng.
+- **Đã làm**:
+  - `src/core/earth_3d.js`: kiến trúc Multi-Host (`EARTH_HOST_IDS = ['main', 'transform_map', 'routing', 'live_map', 'stakeout']`) với `attachHost()`, `mountMapChrome()`, `toggle3DForHost()`, `toggleTimelineForHost()`, `toggleSearchForHost()`, `buildHostGeoJson()`, `useSearchPinForHost()`; toàn bộ 3D/Wayback/Search/Telemetry/Orbit vận hành độc lập theo đúng bản đồ đang mở mà không gọi chéo `openProjectMap()` (`AGENTS.md §2`).
+  - `index.html`, `app.js`, `src/ui/earth_glass.css`: bổ sung nút Google Earth (3D, Wayback, Tìm kiếm) và bố cục không chồng lấn (Dark/Light/Field/Mobile) cho **MiniCAD** (`#btnMapFab3D`, `#btnMapFabWayback`, `#btnMapFabEarthSearch`), **Bản đồ GPS Thực địa**, **Bản đồ Chuyển đổi tọa độ** (`#btnTfMap3D/Wayback/Search`), **Live Map Chuyển đổi** (`#btnLiveMap3D/Wayback/Search`), **Bản đồ Lộ trình** (`#btnRoutingMap3D/Wayback/Search`), và **Bản đồ Cắm mốc** (`#btnStakeoutMap3D/Wayback`); dọn sạch overlay khi chuyển màn hình.
+  - Đồng bộ `v2.8.71` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-025`), thêm `tests/earth_multi_map_integration.test.js`.
+- **Kiểm thử**: **787/787 tests PASS (10 suites, 0 fail)** + Playwright E2E thật xác thực đầy đủ 6 phân hệ bản đồ & Mobile `390×844` Dark/Light/Field (`0` lỗi JS, `0` lỗi 404, `0px` tràn ngang).
+
+---
+
+## Phiên trước — 2026-12-15: TRƯỜNG GHI CHÚ ĐIỂM/KHỐI, AI BÓC TÁCH TỌA ĐỘ & TÙY CHỈNH THỜI GIAN + CẢNH BÁO THIẾU ẢNH ESRI WAYBACK (v2.8.70)
 - **Yêu cầu**:
   1. Bổ sung trường **"Ghi chú"** cho điểm/đỉnh/khối trên MiniCAD và Chuyển đổi tọa độ + AI tự bóc tách dữ liệu tọa độ tự do khi nhập chuyển đổi tọa độ.
   2. Nâng cấp **Ảnh vệ tinh lịch sử Esri Wayback (2014–2026)**: thông báo rõ khi giai đoạn chưa có hình ảnh (hoặc đang hiển thị lại ảnh mốc cũ tại vị trí đang xem) tránh nhầm lẫn mốc thời gian, đồng thời cho phép tùy chỉnh bước thời gian (`1 tháng / 3 tháng / 6 tháng / 1 năm / 2 năm / 3 năm / tất cả mốc`).

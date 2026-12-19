@@ -1394,6 +1394,9 @@ const appNav = window.appNav = {
             mapView.classList.remove('active');
             mapView.style.display = 'none';
         }
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.unmountAllChrome === 'function') {
+            appEarth.unmountAllChrome();
+        }
         if (typeof appCadTool !== 'undefined' && appCadTool.isActive) {
             appCadTool.closeToolbar();
         }
@@ -2230,7 +2233,10 @@ const appNav = window.appNav = {
         AppState.currentScreen = 'transform_map';
         AppState.mapMode = 'transform_map';
 
-        // Bản đồ chuyển đổi là không gian riêng, tắt MiniCAD nếu đang mở
+        // Bản đồ chuyển đổi là không gian riêng, tắt MiniCAD & lớp phủ Earth cũ nếu đang mở
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.unmountAllChrome === 'function') {
+            appEarth.unmountAllChrome();
+        }
         if (typeof appCadTool !== 'undefined' && appCadTool.isActive) {
             appCadTool.closeToolbar();
         }
@@ -2394,6 +2400,9 @@ const appNav = window.appNav = {
         if (typeof appMap !== 'undefined' && appMap.loadProjectMarkers) {
             appMap.loadProjectMarkers();
         }
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.mountMapChrome === 'function') {
+            appEarth.mountMapChrome('cad');
+        }
         if (typeof appI18n !== 'undefined' && appI18n.currentLang === 'en' && typeof document !== 'undefined') {
             appI18n.walkAndTranslate(document.body);
         }
@@ -2459,12 +2468,18 @@ const appNav = window.appNav = {
         } else {
             appTransform.getLiveGps();
         }
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.mountMapChrome === 'function') {
+            appEarth.mountMapChrome('live_gps');
+        }
         if (typeof appI18n !== 'undefined' && appI18n.currentLang === 'en' && typeof document !== 'undefined') {
             appI18n.walkAndTranslate(document.body);
         }
     },
 
     closeMap() {
+        if (typeof appEarth !== 'undefined' && appEarth && typeof appEarth.unmountAllChrome === 'function') {
+            appEarth.unmountAllChrome();
+        }
         const mapView = document.getElementById('map-view-container');
         if (mapView) {
             mapView.classList.remove('active');
@@ -9451,30 +9466,34 @@ const appMap = {
         const btnFitProj = document.getElementById('btnFitProjectBounds');
         const btn3d = document.getElementById('btnMapFab3D');
         const btnWayback = document.getElementById('btnMapFabWayback');
+        const btnEarthSearch = document.getElementById('btnMapFabEarthSearch');
 
         if (mode === 'pick' || mode === 'view_converted') {
             if (btn34) btn34.style.display = 'none';
             if (btnDt) btnDt.style.display = 'none';
             if (btnFitProj) btnFitProj.style.display = 'none';
             if (btnFitBoth) btnFitBoth.style.display = 'flex';
-            if (btn3d) btn3d.style.display = 'none';
-            if (btnWayback) btnWayback.style.display = 'none';
+            if (btn3d) btn3d.style.display = 'flex';
+            if (btnWayback) btnWayback.style.display = 'flex';
+            if (btnEarthSearch) btnEarthSearch.style.display = 'none';
         } else if (mode === 'cad') {
-            // Ranh giới 34 tỉnh / xã Đồng Tháp là lớp nền tham chiếu: MiniCAD cũng cần để vẽ đúng địa giới.
+            // Ranh giới 34 tỉnh / xã Đồng Tháp + Google Earth (3D, Wayback lịch sử, Tìm kiếm) hỗ trợ đối chiếu & đồ họa trên MiniCAD.
             if (btn34) btn34.style.display = 'flex';
             if (btnDt) btnDt.style.display = 'flex';
             if (btnFitProj) btnFitProj.style.display = 'none';
             if (btnFitBoth) btnFitBoth.style.display = 'none';
-            if (btn3d) btn3d.style.display = 'none';
-            if (btnWayback) btnWayback.style.display = 'none';
+            if (btn3d) btn3d.style.display = 'flex';
+            if (btnWayback) btnWayback.style.display = 'flex';
+            if (btnEarthSearch) btnEarthSearch.style.display = 'flex';
         } else if (mode === 'live_gps') {
-            // Chỉ xem vị trí GPS: không hiện công cụ của dự án hay điểm chuyển đổi
+            // Chỉ xem vị trí GPS + Địa cầu 3D / Ảnh vệ tinh lịch sử
             if (btn34) btn34.style.display = 'none';
             if (btnDt) btnDt.style.display = 'none';
             if (btnFitProj) btnFitProj.style.display = 'none';
             if (btnFitBoth) btnFitBoth.style.display = 'none';
-            if (btn3d) btn3d.style.display = 'none';
-            if (btnWayback) btnWayback.style.display = 'none';
+            if (btn3d) btn3d.style.display = 'flex';
+            if (btnWayback) btnWayback.style.display = 'flex';
+            if (btnEarthSearch) btnEarthSearch.style.display = 'none';
         } else {
             // 'project' (Bản đồ dự án)
             if (btn34) btn34.style.display = 'flex';
@@ -9483,6 +9502,7 @@ const appMap = {
             if (btnFitBoth) btnFitBoth.style.display = 'none';
             if (btn3d) btn3d.style.display = 'flex';
             if (btnWayback) btnWayback.style.display = 'flex';
+            if (btnEarthSearch) btnEarthSearch.style.display = 'none';
         }
         this.setReferenceLayersInteractive(mode !== 'cad');
         if (typeof appPlanOverlay !== 'undefined') appPlanOverlay.onMapModeChange(mode);

@@ -870,3 +870,165 @@ body[data-theme="light"].field-mode :is(.earth-ctrl-btn.active, .earth-tl-btn.ac
     padding: 6px 10px;
   }
 }
+
+/* ==================== 10. MULTI-HOST GOOGLE EARTH CONTROLS (MINICAD, TRANSFORM, ROUTING, LIVE MAP, STAKEOUT) ==================== */
+
+.btn-earth-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(14, 116, 144, 0.22);
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.btn-earth-mini:hover {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.30);
+  color: #ffffff;
+}
+.btn-earth-mini.active {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border-color: #7dd3fc;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.26);
+}
+.rt-map-fab.rt-fab-earth.active {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+.rt-map-fab.rt-fab-earth.active .earth-fab-badge {
+  color: #ffffff;
+}
+
+/* 10.1 MiniCAD Host (.earth-host-cad) — né #mapCadToolbar trên cùng và #cadStatusHud phía dưới */
+.earth-host-cad .earth-search-box {
+  top: calc(var(--ui-edge-top, 8px) + 104px);
+}
+.earth-host-cad .earth-compass-hud {
+  top: calc(var(--ui-edge-top, 8px) + 152px);
+}
+.earth-host-cad .earth-timeline-bar {
+  bottom: calc(var(--sat-safe-bottom, 0px) + 118px);
+}
+
+/* 10.2 Transform Map Host (.earth-host-transform-map) — nằm trong #leaflet-transform-map */
+.earth-host-transform-map .earth-3d-canvas {
+  z-index: 620;
+}
+.earth-host-transform-map .earth-search-box {
+  top: 10px;
+  left: 10px;
+  z-index: 2520;
+  width: min(330px, calc(100% - 20px));
+}
+.earth-host-transform-map .earth-compass-hud {
+  top: 56px;
+  left: 10px;
+  z-index: 2515;
+}
+.earth-host-transform-map .earth-timeline-bar {
+  bottom: calc(var(--sat-safe-bottom, 0px) + 124px);
+  z-index: 2525;
+  width: min(540px, calc(100% - 20px));
+}
+
+/* 10.3 Routing Map Host (.earth-host-routing) — nằm trong #leaflet-routing-map, né #routingMapFloatingTools bên phải */
+.earth-host-routing .earth-3d-canvas {
+  z-index: 620;
+}
+.earth-host-routing .earth-search-box {
+  top: 10px;
+  left: 10px;
+  z-index: 1260;
+  width: min(320px, calc(100% - 68px));
+}
+.earth-host-routing .earth-compass-hud {
+  top: 56px;
+  left: 10px;
+  z-index: 1255;
+}
+.earth-host-routing .earth-timeline-bar {
+  bottom: 96px;
+  z-index: 1265;
+  width: min(520px, calc(100% - 20px));
+}
+
+/* 10.4 Desktop Live Map Host (.earth-host-live-map) — nằm trong #transformLiveMapBody */
+.earth-host-live-map .earth-3d-canvas {
+  z-index: 620;
+}
+.earth-host-live-map .earth-search-box {
+  top: 10px;
+  left: 48px;
+  z-index: 1260;
+  width: min(310px, calc(100% - 60px));
+}
+.earth-host-live-map .earth-compass-hud {
+  top: 56px;
+  left: 10px;
+  z-index: 1255;
+}
+.earth-host-live-map .earth-timeline-bar {
+  bottom: 42px;
+  z-index: 1265;
+  width: min(500px, calc(100% - 16px));
+}
+
+/* 10.5 Stakeout Mini-Map Host (.earth-host-stakeout) — gọn gàng trong #stakeoutLiveMap */
+.earth-host-stakeout .earth-3d-canvas {
+  z-index: 620;
+}
+.earth-host-stakeout .earth-compass-hud {
+  top: 8px;
+  left: 8px;
+  z-index: 1255;
+  width: 152px;
+  padding: 5px;
+}
+.earth-host-stakeout .earth-timeline-bar {
+  bottom: 8px;
+  z-index: 1265;
+  width: calc(100% - 14px);
+  padding: 6px 8px;
+  gap: 4px;
+}
+
+/* Light Theme & Field Mode cho nút Google Earth thu gọn */
+body[data-theme="light"] .btn-earth-mini {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+body[data-theme="light"] .btn-earth-mini:hover {
+  background: #bae6fd;
+  border-color: #0284c7;
+  color: #0c4a6e;
+}
+body[data-theme="light"] .btn-earth-mini.active {
+  background: #0284c7;
+  border-color: #0369a1;
+  color: #ffffff;
+}
+body.field-mode .btn-earth-mini,
+body[data-theme="light"].field-mode .btn-earth-mini {
+  background: #141414 !important;
+  border-color: #ffdf00 !important;
+  color: #ffdf00 !important;
+}
+body.field-mode .btn-earth-mini.active,
+body[data-theme="light"].field-mode .btn-earth-mini.active {
+  background: #ffdf00 !important;
+  border-color: #ffdf00 !important;
+  color: #000000 !important;
+}
+
