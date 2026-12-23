@@ -1,6 +1,63 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-19: TÁI THIẾT KẾ GIAO DIỆN THÂN THIỆN, DỊU MẮT, CHUẨN ỨNG DỤNG PHỔ BIẾN (v2.8.74 — F-027)
+## Phiên hiện tại — 2026-12-23: P2 "HOÀN TÁC LẦN LƯU CUỐI" `#aiPanel` & LIÊN THÔNG + TÁI CẤU TRÚC MENU (v2.8.79 — F-032)
+- **Yêu cầu**: Thêm nút `"Hoàn tác lần lưu cuối"` trong `#aiPanel`; kiểm tra các chức năng chưa liên thông và tái cấu trúc menu chức năng cho dễ hiểu.
+- **Đã làm**:
+  - `assistant.js`: thêm `captureSaveSnapshot()`, `getLastSave()`, `undoLastSave()`, `undoSaveAction()`; gắn nút `Hoàn tác lần lưu cuối` cho cả lưu file hàng loạt (`{ skipSnapshot: true }`) lẫn lưu đơn điểm; hỗ trợ lệnh chat `"hoàn tác lần lưu cuối"`; xuất `undoLastSave, getLastSave` trên `window.appAssistant`.
+  - `app.js`, `index.html`, `app-shell.js`, `ui-unified.css`: liên thông 4 mục từng tách rời (`drawerItem_export`, `drawerItem_map_layout` mở qua MiniCAD đúng `AGENTS.md §2`, `drawerItem_ai`, `drawerItem_settings_all` → 25 mục), gỡ `profile_volume` khỏi `isModalAction`, thêm mô tả quy trình **Bước 1→4** (`.fi-group-sub`) dưới 5 nhóm menu, thay 3 emoji sót trong `app-shell.js` bằng SVG Lucide.
+  - Đồng bộ `v2.8.79` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-032`, `tests/full_app_audit_v2867.test.js`), cập nhật `tests/feature_index.test.js` và thêm test 6 trong `tests/ai_file_intake.test.js`.
+- **Kiểm thử**: **803/803 PASS (10 suites, 0 fail, 138.4s)**; AI Team v3 `ai-team/runs/20261223-024047-357-9eat/` **5/5 PASS** (`37/37` targeted); Playwright E2E `verify_p2_undo_and_menu.py` **0 lỗi JS, 0 tràn ngang**, `before: 0 → after_save: 2 → after_undo: 0`, kiểm tra trực quan 5 ảnh (Dark/Light/Field Desktop & Mobile).
+- **Trạng thái Git**: Chưa commit, chưa push GitHub (`v2.8.75`–`v2.8.79` + `ai-team/`) — chờ chủ sản phẩm duyệt.
+
+---
+
+## Phiên trước — 2026-12-23: P1 9/9 (`#screen-menu`) & SCOUT V3 CÂN BẰNG `<section>` (v2.8.78 — F-031)
+- **Yêu cầu**: `2` (Dọn nốt `#screen-menu` và nâng cấp Scout v3 sang bộ đếm `<section>` cân bằng).
+- **Đã làm**:
+  - `index.html`, `ui-sylva.css` (Section 8g, `:not(.field-mode)`), `ui-polish.css` (`body.field-mode`): dọn nốt **69 emoji** (gồm cả `⭐`) & **28 inline `color/background`** trên `#screen-menu`, thay icon nổi bằng SVG Lucide sắc nét → đạt **9/9 màn hình chính `0` emoji & `0` inline `color/background`**.
+  - `ai-team/run_team.js`, `ai-team/agents.json` (`3.0.0`): thêm & xuất `extractBalancedSection()` đếm độ sâu `<section>` cân bằng, dùng trong cả `runScout()` (Scout v3) & `runAuditor()`.
+  - Đồng bộ `v2.8.78` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-031`, `tests/full_app_audit_v2867.test.js`), mở rộng `tests/ai_file_intake.test.js` (9/9 màn hình) và thêm test 4 trong `tests/ai_team_runner.test.js`.
+- **Kiểm thử**: **802/802 PASS (10 suites, 0 fail, 139.1s)**; AI Team v3 `ai-team/runs/20261223-013739-757-mi56/` **5/5 PASS** (`36/36` targeted); Playwright E2E `verify_menu_v2878.py` **0 lỗi JS, 0 tràn ngang**, kiểm tra trực quan 4 ảnh (Dark/Light/Field Desktop & Mobile).
+- **Trạng thái Git**: Chưa commit, chưa push GitHub (`v2.8.75`–`v2.8.78` + `ai-team/`) — chờ chủ sản phẩm duyệt.
+
+---
+
+## Phiên trước — 2026-12-23: P1 DỌN SẠCH EMOJI & INLINE MÀU TRÊN 6 MÀN HÌNH CÒN LẠI (v2.8.77 — F-030)
+- **Yêu cầu**: `Dọn tiếp p1`.
+- **Đã làm**:
+  - `index.html`, `ui-sylva.css` (Section 8, 100% `:not(.field-mode)`), `ui-polish.css` (tương phản cao `body.field-mode`): dọn **124 emoji** & **64 inline `color/background`** trên 6 màn hình (`#screen-stakeout`, `#screen-camera`, `#screen-datamgmt`, `#screen-geodesy`, `#screen-about`, `#screen-routing`). Dùng SVG Lucide mảnh cho công cụ bản đồ/giọng nói `#screen-routing` & camera `#screen-camera`, huy hiệu `iOS`/`AND`/`PC`/`01`–`10` và sửa LaTeX thô → Unicode trên `#screen-about`, nâng `2.7.0 Pro` → `2.8.77 Pro`.
+  - Sửa 2 lỗi hiển thị phát hiện qua ảnh Playwright trên `#screen-about`: ghi đè `.install-device-card` / `.install-step-num` nền tối cứng trong Light Mode và khóa `.abt-logo` `84×84px` + căn giữa `.abt-hero` trong `body.field-mode`.
+  - Đồng bộ `v2.8.77` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-030`, `tests/full_app_audit_v2867.test.js`); mở rộng `tests/ai_file_intake.test.js` kiểm tra `balanced <section>` cả 8 màn đã dọn; cập nhật 4 assertion cũ (`tests/qc_20experts_menu_toolbar_opt.test.js`, `tests/settings_v2_and_gps_live_shots.test.js`, `tests/v2867_zone6_followups.test.js`, `tests/dodac_v2866.test.js`).
+- **Kiểm thử**: **801/801 PASS (10 suites, 0 fail, 135.5s)**; AI Team v2 `ai-team/runs/20261222-235353-328-5ni9/` **5/5 PASS** (`35/35` targeted); Playwright E2E `verify_p1_batch2_ui.py` **0 lỗi JS, 0 tràn ngang**, kiểm tra trực quan 11 ảnh + 4 ảnh `#screen-about` sau sửa.
+- **Tồn đọng trung thực**: `balanced <section>` phát hiện `#screen-menu` (dòng 260–974, nằm sau các `<section>` con lồng nhau nên regex non-greedy của `Scout v2` bỏ sót) còn `69` emoji & `28` inline màu/nền; một vài chuỗi sinh động bởi JS runtime (`earth_3d.js`, `app.js`) vẫn gắn emoji nhỏ.
+- **Trạng thái Git**: Chưa commit, chưa push GitHub — chờ chủ sản phẩm duyệt.
+
+---
+
+## Phiên trước — 2026-12-22: P1 AI NHẬN `.KMZ`/`.XLSX`/ẢNH OCR & DỌN SẠCH `#screen-transform` / `#screen-profile` (v2.8.76 — F-029)
+- **Yêu cầu**: `làm tiếp mục P1 (mở rộng .xlsx/.kmz/ảnh OCR và dọn emoji & inline màu trên #screen-transform / #screen-profile)`.
+- **Đã làm**:
+  - `assistant.js`, `ui-assistant.css`: mở rộng `fileIntake` hỗ trợ `.kmz` (`GisIO.readKmzBuffer` ngoại tuyến + sửa đọc `f.rings`/`crs: 'projected'` cho mọi file GIS), `.xlsx/.xls` (`loadLib('xlsx')` + `parseWorkbook` + guard tên số), ảnh OCR (`Tesseract.js` + `appOcr` + `#aiFileProgress` Dark/Light/Field + `worker.terminate()` + nút `Mở bảng sửa OCR` + guard `navigator.onLine`).
+  - `app.js`: sửa `extractPointsFromWorkbook` nhận header tên không dấu (`ten diem`, `ten moc`, `ten dinh`, `ten`).
+  - `index.html`, `ui-sylva.css`, `ui-polish.css`: tạo lớp ngữ nghĩa `.tf-*`/`.prof-*` (giữ 100% `:not(.field-mode)` & thêm tương phản cao `body.field-mode`), dọn `#screen-transform` (`107`→`0` emoji, `84–106`→`0` inline màu/nền) và `#screen-profile` (`26`→`0` emoji, `55–61`→`0` inline màu/nền), sửa LaTeX thô thành Unicode sạch, sửa cắt chữ `Nạp MiniCAD` & hàng tab ngang Field Mode.
+  - Đồng bộ `v2.8.76` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-029`, `tests/full_app_audit_v2867.test.js`), mở rộng `tests/ai_file_intake.test.js`, cập nhật `ai-team/run_team.js` (`Scout v2`).
+- **Kiểm thử**: **801/801 PASS (10 suites, 0 fail)**; AI Team v2 `ai-team/runs/20261222-231716-275-a751/` **5/5 PASS** (`35/35` targeted; tổng nợ toàn app giảm `257`→`124` emoji, `203`→`64` inline màu/nền); Playwright E2E thật xác nhận `.kmz` (`K1`, `K2`), `.xlsx` (`E1`, `E2`), OCR (`0` điểm giả + nút sửa OCR), `0` lỗi JS, `0` tràn ngang, kiểm tra trực quan 10 ảnh + 2 ảnh `v2`.
+- **Trạng thái Git**: Chưa commit, chưa push GitHub — chờ chủ sản phẩm duyệt.
+
+---
+
+## Phiên trước — 2026-12-22: P0 AI NHẬN FILE + CÂU LỆNH & SỬA SCOUT/CHECKER V2 (v2.8.75 — F-028)
+- **Yêu cầu**: `Làm P0 AI nhận file + sửa Scout v2`.
+- **Đã làm**:
+  - `assistant.js`, `ui-assistant.css`: bổ sung `fileIntake` (`#aiDataFile`, `#aiFileChip`, `#aiDropOverlay` / `.ai-panel.ai-drop-active`, nút gửi SVG, giới hạn 256 KB, lọc ký tự điều khiển, phát hiện prompt injection + cảnh báo `⚠ Đã chặn chỉ dẫn lạ`, chuẩn hóa CSV dấu chấm thập phân trước khi gọi `Vn2000MiniAI.extractCoordinates()`, tái sử dụng `GisIO.read()`, thẻ xác nhận trước khi lưu Sổ đo, xem trước qua `appNav.openTransformMap()` giữ nguyên `AGENTS.md §2`).
+  - `ai-team/run_team.js`, `ai-team/agents.json` (`2.0.0`), `ai-team/team.md`: sửa regex `Scout v1` bắt nhầm `backdrop` bằng `detectRealDropZone(css, js)`, đối chiếu chéo `Scout ⇄ Auditor` ở `Checker v2`, chuẩn hóa CSV trong `loadAttachment()`, sửa lỗi va chạm `makeRunId()` bằng mili-giây + 4 ký tự ngẫu nhiên.
+  - Đồng bộ `v2.8.75` (`sw.js`, `index.html`, `package.json`, `feature_list.json` `F-028`, `tests/full_app_audit_v2867.test.js`) và thêm `tests/ai_file_intake.test.js`, `tests/ai_team_runner.test.js`.
+- **Kiểm thử**: **799/799 tests PASS (10 suites, 0 fail)**; AI Team v2 `ai-team/runs/20261222-161207-781-3yqo/` **5/5 PASS** (`33/33` targeted, `flags=2`, `points=3`); Playwright E2E Dark/Light Desktop `1366×820` & Mobile `390×844` (0 lỗi JS, 5 ảnh đã kiểm tra trực quan).
+- **Trạng thái Git**: Chưa commit, chưa push GitHub — chờ chủ sản phẩm duyệt.
+
+---
+
+## Phiên trước — 2026-12-19: TÁI THIẾT KẾ GIAO DIỆN THÂN THIỆN, DỊU MẮT, CHUẨN ỨNG DỤNG PHỔ BIẾN (v2.8.74 — F-027)
 - **Yêu cầu**: `/goal Giao diện chưa thân thiện như các ứng dụng khác. Buồn quá`.
 - **Đã làm**:
   - `index.html`, `ui-sylva.css`: gỡ `` lỗi font & emoji mờ trên Header, thay toàn bộ bằng icon vector SVG Lucide (Menu, Sun/Moon, GPS dot, Settings, Sparkles); giữ `#headerThemeIcon` ẩn để tương thích test cũ.

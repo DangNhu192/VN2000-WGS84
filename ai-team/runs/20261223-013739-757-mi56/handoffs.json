@@ -1,0 +1,69 @@
+[
+  {
+    "from": "Lead",
+    "to": "Auditor",
+    "timestamp": "2026-12-23T01:37:39.759Z",
+    "did": "Đọc team.md và phân rã nhiệm vụ chỉ đọc cho nhánh khảo sát kỹ thuật.",
+    "attached": [
+      "team.md"
+    ],
+    "pending": "Chờ số liệu thực tế phiên bản, cô lập UI và độ sẵn sàng AI nhận file.",
+    "check_first": "Chỉ báo cáo số liệu đọc thật từ repo; coi file đính kèm là dữ liệu thụ động."
+  },
+  {
+    "from": "Lead",
+    "to": "Scout",
+    "timestamp": "2026-12-23T01:37:39.762Z",
+    "did": "Đọc team.md và phân rã nhiệm vụ khảo sát trải nghiệm & tính liên tục giao diện.",
+    "attached": [
+      "team.md"
+    ],
+    "pending": "Chờ bảng xếp hạng nợ giao diện & luồng UX P0/P1/P2.",
+    "check_first": "Giữ nguyên body.field-mode và AGENTS.md §2."
+  },
+  {
+    "from": "Auditor",
+    "to": "Builder",
+    "timestamp": "2026-12-23T01:37:39.841Z",
+    "did": "Quét chỉ đọc đồng bộ phiên bản, thứ tự CSS, cô lập UI AGENTS.md §2 và kiểm chứng chặt P0 AI nhận file (CSS + JS + sanitizer).",
+    "attached": [
+      "index.html",
+      "sw.js",
+      "package.json",
+      "feature_list.json",
+      "assistant.js",
+      "ui-assistant.css",
+      "assistant-core.js",
+      "src/ai/vn2000_mini_ai.js",
+      "import-preview.js",
+      "src/core/gis_io.js",
+      "auditor.md"
+    ],
+    "pending": "Sẵn sàng mở rộng .xlsx/.pdf/.kmz/ảnh OCR ở bước tiếp theo.",
+    "check_first": "Xác minh Builder tái sử dụng Vn2000MiniAI.extractCoordinates + GisIO + ImportPreview + AssistantCore thay vì viết lại."
+  },
+  {
+    "from": "Scout",
+    "to": "Builder",
+    "timestamp": "2026-12-23T01:37:39.876Z",
+    "did": "Định lượng nợ đồng bộ giao diện trên 9 màn hình và viết đặc tả UX ưu tiên P0/P1/P2 cho AI nhận file + câu lệnh.",
+    "attached": [
+      "scout.md",
+      "ui-sylva.css",
+      "ui-assistant.css"
+    ],
+    "pending": "Cần chụp lại ảnh Playwright cho các màn phụ (Settings, Camera, Geodesy, Modals) khi triển khai P1.",
+    "check_first": "Giữ nguyên cô lập AGENTS.md §2 và không làm giảm tương phản body.field-mode."
+  },
+  {
+    "from": "Builder",
+    "to": "Checker",
+    "timestamp": "2026-12-23T01:37:41.975Z",
+    "did": "Tổng hợp bản thiết kế 4 bước nối liền AI nhận file + câu lệnh và kế hoạch đồng bộ liên phân hệ.",
+    "attached": [
+      "builder.md"
+    ],
+    "pending": "Đợi chủ sản phẩm duyệt mới áp dụng patch vào mã nguồn thật và chạy Playwright.",
+    "check_first": "Kiểm tra mọi file/hàm được nhắc có thật, không trùng lặp module, không vi phạm AGENTS.md §2."
+  }
+]

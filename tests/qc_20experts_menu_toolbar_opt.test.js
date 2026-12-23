@@ -129,7 +129,7 @@ test('QC-Deduplication: Transform, DataMgmt & AreaTable duplicate actions remove
   assert.equal((multiBox.match(/appTransform\.openExportModal\(\)/g) || []).length, 1, '#boxMultiTransResult chỉ giữ 1 nút Xuất File');
 
   // 3. #screen-datamgmt removes duplicate openGoogleConfig() button inside Google Sheets card
-  const dataScreen = extractBlockById(html, 'screen-datamgmt', '📋 Danh sách mốc đã lưu');
+  const dataScreen = extractBlockById(html, 'screen-datamgmt', 'Danh sách mốc đã lưu');
   assert.equal((dataScreen.match(/appModal\.openGoogleConfig\(\)/g) || []).length, 1, 'Card Google Sheets chỉ giữ 1 nút Cấu hình duy nhất');
   assert.ok(dataScreen.indexOf('openImportProjectModal()') < dataScreen.indexOf('deleteCurrentProject()'), 'Nút Xóa file phải đứng cuối hàng tránh bấm nhầm');
 

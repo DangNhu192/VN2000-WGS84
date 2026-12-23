@@ -5760,6 +5760,119 @@ body.field-mode #sidebarDesktopExtras {
   display: none !important;
 }
 
+/* Tương phản cao Thực địa cho các lớp ngữ nghĩa mới trên #screen-transform & #screen-profile (P1) */
+body.field-mode :is(.tf-ai-box, .tf-subcard, .tf-modal-panel, .tf-live-card, .tf-live-coord-tile, .prof-shell-card, .prof-panel-box, .prof-paste-box, .prof-pit-results, .prof-kpi-box) {
+  background: #0a0a0a !important;
+  border: 1px solid #d4d4d4 !important;
+  border-radius: 10px !important;
+  color: #ffffff !important;
+  padding: 10px !important;
+}
+body.field-mode :is(.tf-save-cta, .tf-auto-cta, .tf-btn-ai-cta, .tf-modal-save-btn, .tf-live-map-btn--primary, .tf-live-action-btn--primary, .prof-pit-cta) {
+  background: #ffdf00 !important;
+  color: #000000 !important;
+  border: 1px solid #ffdf00 !important;
+  font-weight: 800 !important;
+}
+body.field-mode :is(.tf-res-name, .tf-res-vn, .tf-res-wgs, .tf-res-ktt, .tf-live-coord-val, .prof-kpi-val, .prof-pit-metric, .prof-count-pill, .prof-badge) {
+  color: #ffdf00 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+body.field-mode :is(.tf-ai-label, .tf-ai-status, .tf-ai-banner, .tf-modal-lbl, .tf-lbl-muted, .tf-empty-notice, .prof-intro, .prof-muted-lbl, .prof-canvas-hint, .prof-kpi-lbl) {
+  color: #e5e5e5 !important;
+}
+body.field-mode .tf-table-box {
+  border: 1px solid #a3a3a3 !important;
+  max-height: 280px;
+  overflow: auto;
+}
+body.field-mode .prof-mode-tabs {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #888 !important;
+}
+body.field-mode .prof-kpi-box {
+  text-align: center;
+}
+body.field-mode .prof-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+body.field-mode .prof-pit-divider {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #888 !important;
+}
+body.field-mode :is(.prof-canvas, .prof-canvas--pit) {
+  background: #000000 !important;
+  border: 1px solid #ffdf00 !important;
+}
+
+/* Tương phản cao Thực địa cho 6 màn hình còn lại (v2.8.77 — P1 Hoàn tất) */
+body.field-mode :is(.stk-target-box, .stk-map-frame, .geo-result-box, .geo-boundary-list, .abt-manual-bar, .abt-formula-box, .dm-batch-bar, .install-device-card) {
+  background: #0a0a0a !important;
+  border: 1px solid #d4d4d4 !important;
+  border-radius: 10px !important;
+  color: #ffffff !important;
+  padding: 10px !important;
+}
+body.field-mode #screen-about .abt-hero {
+  text-align: center;
+  padding-top: 8px;
+  margin-bottom: 14px;
+}
+body.field-mode #screen-about .abt-logo {
+  width: 84px !important;
+  height: 84px !important;
+  border-radius: 18px !important;
+  border: 2px solid #ffdf00 !important;
+  display: inline-block;
+}
+body.field-mode #screen-about .abt-title {
+  font-size: 18px;
+  font-weight: 800;
+  margin-top: 8px;
+}
+body.field-mode #screen-about .install-step-num {
+  background: #ffdf00 !important;
+  color: #000000 !important;
+}
+body.field-mode :is(.cam-capture-cta, .dm-export-cta) {
+  background: #ffdf00 !important;
+  color: #000000 !important;
+  border: 1px solid #ffdf00 !important;
+  font-weight: 800 !important;
+}
+body.field-mode :is(.stk-val-name, .stk-val-vn, .stk-val-wgs, .stk-val-acc, .dm-count-badge, .dm-status-accent, .abt-param-pos, .abt-param-rot, .manual-task-num) {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(.cam-record-cta) {
+  background: #330000 !important;
+  border: 1px solid #ffdf00 !important;
+  color: #ffffff !important;
+}
+body.field-mode .cam-empty-state,
+body.field-mode .abt-muted-copy,
+body.field-mode .geo-muted,
+body.field-mode .mn-hud-lbl {
+  color: #e5e5e5 !important;
+}
+body.field-mode :is(.mn-storage-val, .mn-hud-val-h, .mn-hud-val-wgs, .mn-badge-new) {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(.mn-quick-export-btn, .mn-routing-icon-box) {
+  background: #0a0a0a !important;
+  border: 1px solid #ffdf00 !important;
+  color: #ffdf00 !important;
+}
+
 
 
 

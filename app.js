@@ -2053,7 +2053,7 @@ const appNav = window.appNav = {
     },
 
     navigateTo(action, param) {
-        const isModalAction = ['profile_volume', 'settings_ktt', 'settings_storage', 'settings_rtk', 'settings_resection'].includes(action);
+        const isModalAction = ['settings_ktt', 'settings_storage', 'settings_rtk', 'settings_resection', 'settings_general', 'export_modal', 'ai_assistant'].includes(action);
         appNav.closeTreeMenu(isModalAction);
         if (action === 'menu') {
             appNav.goToMenu();
@@ -2113,6 +2113,12 @@ const appNav = window.appNav = {
         } else if (action === 'export_csv') {
             appNav.setActiveMenuItem('drawerItem_export_csv');
             appData.exportCsvFile();
+        } else if (action === 'export_modal') {
+            appNav.setActiveMenuItem('drawerItem_export');
+            if (typeof appData !== 'undefined' && appData.openExportModal) appData.openExportModal('survey');
+        } else if (action === 'settings_general') {
+            appNav.setActiveMenuItem('drawerItem_settings_all');
+            if (typeof appModal !== 'undefined' && appModal.openUnifiedSettings) appModal.openUnifiedSettings('general');
         } else if (action === 'settings_ktt') {
             appNav.setActiveMenuItem('drawerItem_settings_ktt');
             appModal.openUnifiedSettings('ktt');
@@ -2134,6 +2140,15 @@ const appNav = window.appNav = {
         } else if (action === 'cad_tool') {
             appNav.setActiveMenuItem('drawerItem_cad_tool');
             appNav.openCadMap();
+        } else if (action === 'map_layout') {
+            appNav.setActiveMenuItem('drawerItem_map_layout');
+            appNav.openCadMap();
+            setTimeout(() => {
+                if (typeof appMapLayout !== 'undefined' && appMapLayout.open) appMapLayout.open();
+            }, 120);
+        } else if (action === 'ai_assistant') {
+            appNav.setActiveMenuItem('drawerItem_ai');
+            if (typeof appAssistant !== 'undefined' && appAssistant.open) appAssistant.open();
         }
     },
 
@@ -13293,7 +13308,7 @@ function doGet(e) {
                     if (tempColOrder === -1 && (s.includes('stt đỉnh') || s === 'đỉnh stt' || s === 'thứ tự')) {
                         tempColOrder = cIdx;
                     }
-                    if (tempColName === -1 && (s.includes('tên đỉnh') || s.includes('tên mốc') || s.includes('tên điểm') || s === 'đỉnh' || s === 'mốc' || s === 'điểm' || s === 'name' || s === 'point' || s === 'stt/tên')) {
+                    if (tempColName === -1 && (s.includes('tên đỉnh') || s.includes('tên mốc') || s.includes('tên điểm') || s.includes('ten dinh') || s.includes('ten moc') || s.includes('ten diem') || s === 'đỉnh' || s === 'mốc' || s === 'điểm' || s === 'ten' || s === 'name' || s === 'point' || s === 'stt/tên')) {
                         tempColName = cIdx;
                     }
                     if (tempColX === -1 && (s.includes('tọa độ x') || s.includes('x (bắc') || s.includes('x(bắc') || s.includes('x [m]') || s === 'x' || s.includes('north'))) {

@@ -567,7 +567,7 @@ test('ĐĐ14: thuật ngữ — giao hội cạnh, góc định hướng, cự l
     assert.match(calc, /Cự ly trên mặt phẳng chiếu \(lưới\):/);
     assert.match(calc, /Góc định hướng:/);
     assert.ok(!/Cự ly ngang|Góc phương vị/.test(calc));
-    assert.match(html, /📏 Cự ly & góc định hướng \(A ➔ B\)/);
+    assert.match(html, /Cự ly &amp; góc định hướng \(A → B\)/);
     assert.match(app, /"📏 Cự ly & góc định hướng \(A ➔ B\)": "📏 Distance & grid bearing \(A ➔ B\)"/, 'khóa dịch đổi theo chuỗi tiếng Việt');
     // MiniCAD tra cứu: "địa tĩnh" (geostationary) → mặt cầu (gần đúng)
     const inq = extractMethod('appCadTool', 'inquiryDistanceRows');

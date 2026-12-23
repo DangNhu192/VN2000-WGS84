@@ -157,3 +157,54 @@ body.field-mode .ai-sug-item:hover,
 body.field-mode .ai-sug-item.is-active { background: #282500 !important; color: #ffdf00 !important; }
 body.field-mode .ai-cfg-in { background: #141414 !important; color: #fff !important; border-color: #aaa !important; }
 
+/* P0: Đính kèm & kéo thả file dữ liệu trong #aiPanel */
+.ai-file-chip {
+  display: flex; align-items: center; gap: 8px; flex: none;
+  margin: 0 8px 6px; padding: 6px 10px; border-radius: 11px;
+  background: rgba(var(--sy-accent-rgb, 143, 209, 162), 0.12);
+  border: 1px solid rgba(var(--sy-accent-rgb, 143, 209, 162), 0.30);
+  font-size: 12px; line-height: 1.35;
+}
+.ai-file-chip[hidden] { display: none !important; }
+.ai-file-info { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--sy-ink, #f4f1ea); }
+.ai-file-warn { color: #f59e0b; font-size: 11px; font-weight: 600; flex: none; }
+.ai-file-clear {
+  flex: none; width: 24px; height: 24px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--sy-muted, #9e978e); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.ai-file-clear:hover { background: var(--sy-hover, rgba(255,255,255,0.08)); color: var(--sy-ink, #fff); }
+.ai-attach { cursor: pointer; }
+.ai-attach svg, .ai-send svg { display: block; stroke: currentColor; }
+.ai-drop-overlay {
+  position: absolute; inset: 0; z-index: 20;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 20px; text-align: center; pointer-events: none;
+  background: rgba(23, 22, 21, 0.88);
+  border: 2px dashed var(--sy-accent, #8fd1a2); border-radius: 20px;
+  color: var(--sy-ink, #f4f1ea); font-size: 13.5px; font-weight: 700;
+}
+.ai-drop-overlay[hidden] { display: none !important; }
+.ai-panel.ai-drop-active { border-color: var(--sy-accent, #8fd1a2) !important; }
+[data-theme="light"] .ai-drop-overlay { background: rgba(255, 255, 255, 0.92); color: #1a1917; }
+[data-theme="light"] .ai-file-info { color: #1a1917; }
+body.field-mode .ai-file-chip { background: #181600 !important; border-color: #ffdf00 !important; color: #fff !important; }
+body.field-mode .ai-file-info { color: #ffdf00 !important; }
+body.field-mode .ai-drop-overlay { background: rgba(0, 0, 0, 0.94) !important; border-color: #ffdf00 !important; color: #ffdf00 !important; }
+
+/* P1: Thanh tiến trình đọc tệp Excel / KMZ / ảnh OCR */
+.ai-file-progress {
+  display: flex; flex-direction: column; gap: 4px; flex: none;
+  margin: 0 8px 6px; padding: 6px 10px; border-radius: 11px;
+  background: rgba(var(--sy-accent-rgb, 143, 209, 162), 0.10);
+  border: 1px solid rgba(var(--sy-accent-rgb, 143, 209, 162), 0.24);
+}
+.ai-file-progress[hidden] { display: none !important; }
+.ai-file-progress-lbl { font-size: 11px; font-weight: 600; color: var(--sy-ink, #f4f1ea); }
+.ai-file-progress-track { width: 100%; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+.ai-file-progress-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--sy-primary, #2e7d52); transition: width 0.2s ease; }
+[data-theme="light"] .ai-file-progress-lbl { color: #1a1917; }
+[data-theme="light"] .ai-file-progress-track { background: rgba(0, 0, 0, 0.10); }
+body.field-mode .ai-file-progress { background: #181600 !important; border-color: #ffdf00 !important; }
+body.field-mode .ai-file-progress-lbl { color: #ffdf00 !important; }
+body.field-mode .ai-file-progress-fill { background: #ffdf00 !important; }

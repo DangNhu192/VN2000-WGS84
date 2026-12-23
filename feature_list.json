@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.8.74",
-  "active_feature": "F-027",
+  "version": "2.8.79",
+  "active_feature": "F-032",
   "features": [
     {
       "id": "F-001",
@@ -240,6 +240,46 @@
       "name": "Tái thiết kế giao diện thân thiện, dịu mắt, chuẩn ứng dụng phổ biến (Header SVG, Lời chào ấm áp, Thẻ lớn có mô tả, Kỷ luật màu sắc)",
       "description": "Gỡ bỏ hoàn toàn emoji mờ trên Header (thay bằng vector SVG Sun/Moon/Menu/Settings/Sparkles), thay khối hướng dẫn 3 bước nặng nề trên Trang chủ bằng mẹo 1 dòng gọn gàng, bổ sung lời chào theo giờ & 4 thẻ lớn thoáng có mô tả ngắn, triệt tiêu 'nút cầu vồng' bằng kỷ luật 1 màu chính + nút phụ trung tính dịu mắt + nút xóa nhẹ nhàng, mở rộng cột trái Chuyển đổi tọa độ Desktop để 4 tab hiển thị trọn vẹn không cắt chữ, bổ sung nền giấy sáng blueprint cho Trắc dọc ở Light Mode.",
       "category": "Giao diện & Trải nghiệm tổng thể (Friendly UI)",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-028",
+      "name": "P0 AI nhận file dữ liệu + câu lệnh trong #aiPanel & nâng cấp đội agent AI Scout/Checker v2",
+      "description": "Thêm nút đính kèm giấy ghim SVG (#aiDataFile), chip xem trước (#aiFileChip) và vùng kéo thả thật (.ai-drop-overlay/.ai-drop-active) trong Trợ lý AI (#aiPanel); tái sử dụng GisIO.read() và Vn2000MiniAI.extractCoordinates() để đọc CSV/TXT/TSV/JSON/GeoJSON/KML/GPX/WKT, chống prompt injection (xử lý file như dữ liệu thụ động), giữ UI Isolation AGENTS.md §2 và hỏi xác nhận trước khi lưu vào Sổ đo. Đồng thời sửa lỗi regex false-positive backdrop/drop trong Scout v2 và thêm đối chiếu chéo trong Checker v2.",
+      "category": "Trí tuệ nhân tạo & Đội ngũ AI",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-029",
+      "name": "P1 Mở rộng AI nhận .xlsx/.xls/.kmz/ảnh OCR + thanh tiến trình & dọn sạch emoji/inline màu trên #screen-transform và #screen-profile",
+      "description": "Mở rộng fileIntake trong #aiPanel đọc trực tiếp tệp nén KMZ (GisIO.readKmzBuffer ngoại tuyến + sửa bóc tách f.rings/projected cho toàn bộ định dạng GIS), Excel .xlsx/.xls (nạp lazy SheetJS qua loadLib('xlsx') + quét prompt injection từng sheet), và ảnh OCR (Tesseract.js + tiền xử lý appOcr + thanh tiến trình #aiFileProgress + nút mở bảng sửa OCR + thông báo trung thực khi mất mạng). Đồng thời dọn 0 emoji và 0 thuộc tính màu/nền inline trên #screen-transform & #screen-profile, sửa công thức LaTeX thô thành Unicode sạch.",
+      "category": "Trí tuệ nhân tạo & Đồng bộ Giao diện",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-030",
+      "name": "P1 Dọn sạch emoji & inline màu trên 6 màn hình còn lại (#screen-stakeout, #screen-camera, #screen-datamgmt, #screen-geodesy, #screen-about, #screen-routing)",
+      "description": "Áp dụng bộ lớp ngữ nghĩa Section 8 trong ui-sylva.css (:not(.field-mode)) và ghi đè tương phản cao Thực địa trong ui-polish.css để dọn 124 emoji hệ điều hành và 64 thuộc tính color/background inline trên 6 màn hình phụ, thay bằng SVG Lucide mảnh cho công cụ bản đồ/camera/giọng nói, sửa toàn bộ LaTeX thô trong #screen-about sang Unicode chuẩn và đồng bộ v2.8.77 Pro. Tổng cộng 8/9 màn hình chính đạt 0 emoji + 0 inline color/bg (riêng #screen-menu còn nợ thẻ lồng nhau trong <section id='screen-menu'> do regex non-greedy của Scout chưa quét tới).",
+      "category": "Đồng bộ Giao diện & Chất lượng (P1 Complete)",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-031",
+      "name": "P1 9/9: Dọn sạch #screen-menu & nâng cấp Scout v3 sang bộ đếm <section> cân bằng",
+      "description": "Dọn nốt 69 emoji hệ điều hành (và toàn bộ ⭐) + 28 thuộc tính color/background inline còn lại bên trong #screen-menu (dòng 260–974 sau các <section> con lồng nhau), bổ sung lớp ngữ nghĩa Section 8g trong ui-sylva.css (:not(.field-mode)) và ghi đè tương phản cao Thực địa trong ui-polish.css, thay icon nổi trên Trang chủ bằng SVG Lucide sắc nét. Nâng cấp Scout v3 & Auditor trong ai-team/run_team.js (agents.json 3.0.0) sang hàm extractBalancedSection() đếm độ sâu <section> cân bằng và đồng bộ v2.8.78.",
+      "category": "Đồng bộ Giao diện & AI Team v3",
+      "status": "done",
+      "phase": "PHASE_5"
+    },
+    {
+      "id": "F-032",
+      "name": "P2 Hoàn tác lần lưu cuối trong #aiPanel & liên thông + tái cấu trúc menu chức năng (25 mục theo quy trình Bước 1→4)",
+      "description": "Thêm snapshot bất biến captureSaveSnapshot(), undoLastSave(), getLastSave(), nút 'Hoàn tác lần lưu cuối' trên cả thẻ lưu file hàng loạt lẫn lưu đơn điểm và lệnh chat tiếng Việt trong #aiPanel. Liên thông 4 chức năng từng bị tách rời vào #navTreeDrawer & appNav.navigateTo() (Xuất file CAD/GIS/Excel, Trình bày bản đồ & in PDF mở qua MiniCAD đúng AGENTS.md §2, Trợ lý AI nhận file & lệnh, Cài đặt hệ thống tổng hợp; sửa profile_volume khỏi isModalAction); bổ sung mô tả luồng công việc Bước 1→4 dưới mỗi nhóm menu và thay emoji chân menu/thanh ngữ cảnh trong app-shell.js bằng SVG Lucide. Đồng bộ v2.8.79.",
+      "category": "Trí tuệ nhân tạo & Điều hướng UX",
       "status": "done",
       "phase": "PHASE_5"
     }

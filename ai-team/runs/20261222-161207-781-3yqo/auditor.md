@@ -1,0 +1,13 @@
+# Auditor Report (v2) — Khảo sát kỹ thuật & AI nhận file
+- Bộ nhớ team.md đã đọc: **Có**
+- Đồng bộ phiên bản: **ĐẠT** (pkg=2.8.75, feat=2.8.75, sw=2.8.75, index=2.8.75)
+- Thứ tự CSS: **10** stylesheet, nạp cuối là `ui-mapfirst.css` (ĐẠT)
+- Cô lập UI (`AGENTS.md §2`): **ĐẠT (0 rò rỉ)**
+- Năng lực **AI nhận file + câu lệnh**:
+  - Số `<input type="file">` trong `assistant.js`: **2** (ĐÃ có ô đính kèm file dữ liệu)
+  - Vùng kéo thả thật (CSS + JS listener, không nhầm `backdrop`): **ĐÃ có** (css=true, js=true)
+  - Bộ `fileIntake` + chống prompt injection: **ĐÃ tích hợp**
+  - `extractCoordinates()`: **Có** · `GisIO.read()`: **Có** · `ImportPreview`: **Có**
+  - Số mục tool trong `assistant-core.js` (ước lượng): **30**
+- Tệp đính kèm: **sample_ai_coords.csv (182 bytes, flags=2, points=3)**
+- Git hiện tại: `main` @ `7131aa8 feat(ui): v2.8.74 tái thiết kế giao diện thân thiện, dịu mắt & hết nút cầu vồng (F-027)` (10 file chưa commit)

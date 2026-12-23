@@ -64,7 +64,12 @@
         coffee: 'M17 8h1a3 3 0 0 1 0 6h-1M3 8h14v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM7 2v2M11 2v2',
         home: 'M3 11 12 4l9 7M5 10v10h14V10M10 20v-5h4v5',
         chevron: 'M9 6l6 6-6 6',
-        star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z'
+        star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+        download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+        layout: 'M3 3h18v18H3zM3 9h18M9 21V9',
+        sparkles: 'M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z',
+        settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.08H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+        theme: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'
     };
     // [tên vi, tên en, mô tả vi, mô tả en, biểu tượng, từ khóa tìm thêm]
     const ITEM_META = {
@@ -79,31 +84,35 @@
         drawerItem_settings_rtk: ['Máy RTK ngoài', 'External RTK receiver', 'GNSS Bluetooth, độ chính xác cm', 'Bluetooth GNSS, cm accuracy', 'bluetooth', 'rtk gnss rover'],
         drawerItem_routing: ['Lộ trình & chỉ đường', 'Routes & directions', 'Tối ưu chặng, kéo thả thứ tự, dẫn đường', 'Route optimization, drag reorder, turn-by-turn', 'route', 'routing toi uu lo trinh chi duong'],
         drawerItem_datamgmt: ['Sổ đo & dự án', 'Field book & projects', 'Bảng mốc, xuất DXF / DGN / KML / KMZ / PDF / Excel', 'Point table, DXF / DGN / KML / KMZ / PDF / Excel export', 'book', 'so do dwg dxf dgn kml kmz google earth csv pdf excel xuat export'],
+        drawerItem_export: ['Xuất file CAD / GIS / Excel', 'Export CAD / GIS / Excel', 'Mở nhanh hộp xuất DXF, DGN, KML, KMZ, PDF, CSV', 'Quick export to DXF, DGN, KML, KMZ, PDF, CSV', 'download', 'xuat file export dxf dwg dgn kml kmz pdf csv excel'],
         drawerItem_settings_storage: ['Google Sheets / Cloud', 'Google Sheets / Cloud', 'Đồng bộ lên Google Drive', 'Sync to Google Drive', 'cloud', 'dong bo drive sync'],
         drawerItem_geodesy: ['Bài toán trắc địa', 'Survey calculations', 'Cự ly, phương vị, diện tích', 'Distance, bearing, area', 'angle', 'geodesy cu ly phuong vi dien tich'],
         drawerItem_settings_resection: ['Giao hội', 'Resection', 'Bù tọa độ trạm khi mất GPS', 'Station coordinates without GPS', 'triangle', 'resection giao hoi'],
         drawerItem_profile_volume: ['Trắc dọc & đào đắp', 'Profile & earthwork', 'Mặt cắt, khối lượng m³', 'Cross-sections, volumes in m³', 'chart', 'profile volume dao dap trac doc ho mong'],
         drawerItem_cad_tool: ['MiniCAD', 'MiniCAD', 'Vẽ mặt bằng, bảng kê, trình bày bản đồ GIS & xuất DXF/KMZ/PDF', 'Site plans, area tables, GIS Map Layout & DXF/KMZ/PDF export', 'pen', 'cad ve mat bang dwg dxf dgn kml kmz pdf png layout trinh bay ban do gis in an'],
+        drawerItem_map_layout: ['Trình bày bản đồ & in PDF', 'GIS Map Layout & PDF', 'Khung tên, lưới tọa độ, chú thích, PNG/PDF 300 DPI', 'Title block, grid, legend, 300 DPI PNG/PDF', 'layout', 'layout in an ban do khung ten chu thich pdf png 300 dpi'],
+        drawerItem_ai: ['Trợ lý AI nhận file & lệnh', 'AI assistant (files & commands)', 'Đọc CSV, Excel, KMZ, KML, ảnh OCR & hoàn tác lưu', 'Read CSV, Excel, KMZ, KML, OCR & undo save', 'sparkles', 'ai tro ly assistant file csv excel kmz ocr hoan tac undo'],
+        drawerItem_settings_all: ['Cài đặt hệ thống', 'System settings', 'Giao diện, Thực địa, đóng dấu ảnh & lưu trữ', 'Theme, Field Mode, photo stamp & storage', 'settings', 'cai dat settings giao dien thuc dia dong dau post stamp'],
         drawerItem_settings_ktt: ['Kinh tuyến trục', 'Central meridian', '34 tỉnh mới, 63 tỉnh cũ, múi 3° / 6°', '34 new / 63 old provinces, 3° / 6°', 'globe', 'ktt tinh'],
         drawerItem_datetime: ['Ngày giờ', 'Date & time', 'Đồng bộ tự động hoặc chỉnh tay', 'Automatic or manual', 'clock', 'ngay gio datetime'],
         drawerItem_user_guide: ['Cẩm nang', 'User guide', 'Hướng dẫn 14 chức năng thực địa', 'Guide to 14 field features', 'guide', 'huong dan guide'],
         drawerItem_about: ['Giới thiệu', 'About', 'Cài ứng dụng, 7 tham số BTNMT', 'Install the app, 7 official parameters', 'info', 'about pwa'],
         drawerItem_donate: ['Ủng hộ tác giả', 'Support the author', 'Tùy tâm tiếp sức phát triển', 'Help keep the app going', 'coffee', 'donate']
     };
-    // [tên nhóm vi, en, nút lọc vi, en, màu]
+    // [tên nhóm vi, en, nút lọc vi, en, màu, mô tả ngắn vi, mô tả ngắn en]
     const GROUP_META = {
-        drawerFolder1: ['Chuyển đổi tọa độ', 'Coordinate conversion', 'Chuyển đổi', 'Convert', 'sky'],
-        drawerFolder2: ['Bản đồ & thực địa', 'Map & field', 'Thực địa', 'Field', 'green'],
-        drawerFolder3: ['Sổ đo & dữ liệu', 'Field book & data', 'Dữ liệu', 'Data', 'violet'],
-        drawerFolder4: ['Tính toán & đồ họa', 'Calculations & drawing', 'Tính toán', 'Calc', 'amber'],
-        drawerFolder5: ['Hệ thống & trợ giúp', 'System & help', 'Hệ thống', 'System', 'slate']
+        drawerFolder1: ['Chuyển đổi tọa độ', 'Coordinate conversion', 'Chuyển đổi', 'Convert', 'sky', 'Bước 1 · Nhập & đổi WGS-84 ⇄ VN-2000', 'Step 1 · Convert WGS-84 ⇄ VN-2000'],
+        drawerFolder2: ['Bản đồ & thực địa', 'Map & field', 'Thực địa', 'Field', 'green', 'Bước 2 · Vệ tinh 3D, cắm mốc, GPS & dẫn đường', 'Step 2 · 3D map, stakeout, GPS & routes'],
+        drawerFolder3: ['Sổ đo & dữ liệu', 'Field book & data', 'Dữ liệu', 'Data', 'violet', 'Bước 3 · Lưu mốc, xuất CAD/GIS & đồng bộ', 'Step 3 · Store, export & sync'],
+        drawerFolder4: ['Tính toán & đồ họa', 'Calculations & drawing', 'Tính toán', 'Calc', 'amber', 'Bước 4 · Vẽ MiniCAD, in bản đồ, trắc dọc & giao hội', 'Step 4 · MiniCAD, layout, profile & resection'],
+        drawerFolder5: ['Hệ thống & trợ giúp', 'System & help', 'Hệ thống', 'System', 'slate', 'Trợ lý AI, cài đặt KTT, giao diện & cẩm nang', 'AI assistant, settings & guides']
     };
 
     /** Mục lục từ dữ liệu thô của menu ☰: [{id, name, items:[{id, name, sub}]}] → nhóm có tên gọn, biểu tượng, ★. */
     function indexModel(rawGroups, pinnedTargets, en) {
         const pinned = new Set(pinnedTargets || []);
         return rawGroups.map(g => {
-            const gm = GROUP_META[g.id] || [g.name, g.name, g.name, g.name, 'slate'];
+            const gm = GROUP_META[g.id] || [g.name, g.name, g.name, g.name, 'slate', '', ''];
             const items = g.items.map(it => {
                 const m = ITEM_META[it.id];
                 const name = m ? m[en ? 1 : 0] : stripNo(it.name);
@@ -114,7 +123,7 @@
                     text: fold([name, sub, it.name, it.sub, m ? m[0] + ' ' + m[1] + ' ' + m[2] + ' ' + m[5] : ''].join(' '))
                 };
             });
-            return { id: g.id, name: gm[en ? 1 : 0], chip: gm[en ? 3 : 2], color: gm[4], items };
+            return { id: g.id, name: gm[en ? 1 : 0], chip: gm[en ? 3 : 2], color: gm[4], desc: gm[en ? 6 : 5] || '', items };
         }).filter(g => g.items.length);
     }
 
@@ -146,7 +155,7 @@
         }
         if (proj && typeof AppState !== 'undefined') {
             const name = String(AppState.currentProject || '').replace(/\.[^/.]+$/, '');
-            proj.textContent = name ? `📁 ${name}` : '';
+            proj.textContent = name || '';
             proj.hidden = !name;
         }
     }
@@ -208,14 +217,15 @@
               `<span class="fi-icon">${svg(ICON.home, 20)}</span><span class="fi-text"><span class="fi-name">${en ? 'Home' : 'Trang chủ'}</span></span></button>` : '';
         const groups = shown.map(g => `<section class="fi-group" data-fi-color="${g.color}" aria-label="${esc(g.name)}">` +
             `<h3 class="fi-group-title"><span class="fi-dot" aria-hidden="true"></span>${esc(g.name)}<span class="fi-count">· ${g.items.length}</span></h3>` +
+            (g.desc ? `<p class="fi-group-sub">${esc(g.desc)}</p>` : '') +
             g.items.map(row).join('') + '</section>').join('');
         const empty = shown.length ? '' : `<p class="fi-empty">${en ? 'No matching feature.' : 'Không có chức năng nào khớp.'}</p>`;
         const legend = model.some(g => g.items.some(it => it.pinned))
             ? `<p class="fi-legend"><span class="fi-star">${svg(ICON.star, 14)}</span>${en ? 'On Home — change with Customize' : 'Đang hiện trên Trang chủ — đổi bằng nút Tùy chỉnh'}</p>` : '';
         const quickFooter = sc.home
             ? `<div class="fi-drawer-quickbar" role="group" aria-label="${en ? 'Quick system actions' : 'Thao tác hệ thống nhanh'}">` +
-              `<button type="button" class="fi-quick-btn" data-fi-action="settings">⚙️ <span>${en ? 'Settings' : 'Cài đặt hệ thống'}</span></button>` +
-              `<button type="button" class="fi-quick-btn" data-fi-action="theme">🌓 <span>${en ? 'Theme' : 'Sáng / Tối'}</span></button>` +
+              `<button type="button" class="fi-quick-btn" data-fi-action="settings">${svg(ICON.settings, 15)} <span>${en ? 'Settings' : 'Cài đặt hệ thống'}</span></button>` +
+              `<button type="button" class="fi-quick-btn" data-fi-action="theme">${svg(ICON.theme, 15)} <span>${en ? 'Theme' : 'Sáng / Tối'}</span></button>` +
               `</div>` : '';
         host.innerHTML = `<div class="fi-chips" role="group" aria-label="${en ? 'Filter by group' : 'Lọc theo nhóm'}">${chips}</div><div class="fi-list">${home}${groups}${empty}${legend}</div>${quickFooter}`;
         if (sc.count && byId(sc.count)) byId(sc.count).textContent = String(total);

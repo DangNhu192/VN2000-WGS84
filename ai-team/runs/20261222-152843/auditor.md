@@ -1,0 +1,13 @@
+# Auditor Report — Khảo sát kỹ thuật & AI nhận file
+- Bộ nhớ team.md đã đọc: **Có**
+- Đồng bộ phiên bản: **ĐẠT** (pkg=2.8.74, feat=2.8.74, sw=2.8.74, index=2.8.74)
+- Thứ tự CSS: **10** stylesheet, nạp cuối là `ui-mapfirst.css` (ĐẠT)
+- Cô lập UI (`AGENTS.md §2`): **ĐẠT (0 rò rỉ)**
+- Khoảng trống **AI nhận file + câu lệnh**:
+  - Số `<input type="file">` trong `assistant.js`: **1** (CHỈ có `aiLlmFile` (.gguf) — CHƯA có ô đính kèm file dữ liệu!)
+  - `src/ai/vn2000_mini_ai.js` có `extractCoordinates()`: **Có**
+  - `src/core/gis_io.js` đọc file GIS: **Có**
+  - `import-preview.js` xem trước bảng: **Có**
+  - Số mục tool trong `assistant-core.js` (ước lượng): **30**
+- Tệp đính kèm: Không có trong lần chạy này.
+- Git hiện tại: `main` @ `7131aa8 feat(ui): v2.8.74 tái thiết kế giao diện thân thiện, dịu mắt & hết nút cầu vồng (F-027)` (2 file chưa commit)

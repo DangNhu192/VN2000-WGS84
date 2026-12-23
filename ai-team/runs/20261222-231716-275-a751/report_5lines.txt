@@ -1,0 +1,5 @@
+1. Đã làm: Quét v2.8.76 (9 màn hình, AI đã có ô file dữ liệu + kéo thả thật + guard chống injection) với Scout/Checker v2 và 0 vòng sửa.
+2. Checker: 5/5 (PASS) — Auditor 5/5, Scout 5/5, Builder 5/5, test PASS 35/35.
+3. Đã gửi/lưu: Log & đặc tả đầy đủ tại ai-team/runs/20261222-231716-275-a751/ (chưa push GitHub, chưa bật lịch tự động).
+4. Cần bạn: Thử đính kèm file CSV/KML vào Trợ lý AI và duyệt đẩy GitHub (hoặc chọn tiếp mục P1 dọn emoji màn phụ).
+5. Tiếp theo: Mở rộng AI nhận .xlsx/.kmz/ảnh OCR hoặc dọn đồng bộ #screen-transform & #screen-profile theo thứ tự ưu tiên.

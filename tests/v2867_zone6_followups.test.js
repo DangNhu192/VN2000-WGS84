@@ -202,7 +202,7 @@ test('T2: góc tính từ ΔX, ΔY trên lưới ghi "Góc định hướng", kh
     [/Phương [Vv]ị \(Az\)/, /PHƯƠNG VỊ/, /Bắn Đỉnh Theo Cự Ly & Phương Vị/, /"Ph\.vị"/].forEach(re => {
         assert.ok(!re.test(APP_SRC) && !re.test(html), String(re));
     });
-    assert.ok(html.includes('📐 TÍNH CỰ LY &amp; GÓC ĐỊNH HƯỚNG') || html.includes('📐 TÍNH CỰ LY & GÓC ĐỊNH HƯỚNG'));
+    assert.ok(html.includes('Cự ly &amp; góc định hướng (A → B)') && html.includes('Tính cự ly &amp; góc định hướng'));
     assert.ok(APP_SRC.includes('"📐 TÍNH CỰ LY & GÓC ĐỊNH HƯỚNG": "📐 COMPUTE DISTANCE & GRID BEARING"'), 'khóa dịch đi cùng');
     assert.ok(APP_SRC.includes('Góc định hướng (α)'));
 });

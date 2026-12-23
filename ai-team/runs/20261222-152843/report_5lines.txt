@@ -1,0 +1,5 @@
+1. Đã làm: Quét v2.8.74 (9 màn hình, #aiPanel chỉ có .gguf, thiếu nhận file dữ liệu), lập bản thiết kế P0/P1/P2 và chạy 0 vòng sửa.
+2. Checker: 5/5 (PASS) — Auditor 5/5, Scout 5/5, Builder 5/5, test PASS 27/27.
+3. Đã gửi/lưu: Log & đặc tả đầy đủ tại ai-team/runs/20261222-152843/ (chưa sửa mã nguồn app, chưa push GitHub).
+4. Cần bạn: Duyệt triển khai P0 (nút nhận file + lệnh AI trong #aiPanel) hoặc chọn 1 ý tưởng v2 để nâng cấp đội.
+5. Tiếp theo: Áp dụng bản vá P0 trên nhánh an toàn, thêm test ai_file_intake + chụp ảnh Playwright Desktop/Mobile rồi chờ bạn duyệt đẩy.

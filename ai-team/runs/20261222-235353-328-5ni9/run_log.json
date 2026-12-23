@@ -1,0 +1,249 @@
+{
+  "runId": "20261222-235353-328-5ni9",
+  "timestamp": "2026-12-22T23:53:54.897Z",
+  "teamVersion": "2.0.0",
+  "task": "Nghiệm thu v2.8.77 (F-030) P1 dọn emoji & inline màu trên 6 màn hình còn lại",
+  "attachment": null,
+  "loopsUsed": 0,
+  "maxFixLoops": 2,
+  "passThreshold": 4,
+  "verdict": "PASS",
+  "scores": {
+    "Auditor": {
+      "score": 5,
+      "max": 5,
+      "passed": 4,
+      "total": 4
+    },
+    "Scout": {
+      "score": 5,
+      "max": 5,
+      "passed": 4,
+      "total": 4
+    },
+    "Builder": {
+      "score": 5,
+      "max": 5,
+      "passed": 4,
+      "total": 4
+    }
+  },
+  "avgScore": 5,
+  "testResult": {
+    "status": "PASS",
+    "pass": 35,
+    "fail": 0,
+    "suite": "targeted"
+  },
+  "auditor": {
+    "memoryLoaded": true,
+    "version": {
+      "pkg": "2.8.77",
+      "featureList": "2.8.77",
+      "sw": "2.8.77",
+      "index": "2.8.77",
+      "synced": true
+    },
+    "cssOrder": {
+      "totalLinks": 10,
+      "lastStylesheet": "ui-mapfirst.css",
+      "mapFirstIsLast": true
+    },
+    "isolation": {
+      "ok": true,
+      "leaks": []
+    },
+    "aiFileCapability": {
+      "aiFileInputsCount": 2,
+      "aiFileInputs": [
+        "<input type=\"file\" id=\"aiLlmFile\" accept=\".gguf\" hidden>",
+        "<input type=\"file\" id=\"aiDataFile\" accept=\".csv,.txt,.tsv,.json,.geojson,.kml,.kmz,.gpx,.wkt,.md,.xlsx,.xls,image/*\" aria-label=\"Đính kèm tệp dữ liệu cho trợ lý AI\" hidden>"
+      ],
+      "hasDataFileInputInAiPanel": true,
+      "hasRealDropZoneInAiPanel": true,
+      "dropZoneDetail": {
+        "hasCssDropClass": true,
+        "hasJsDropEvent": true,
+        "ok": true
+      },
+      "hasFileIntakeApi": true,
+      "hasInjectionGuardInApp": true,
+      "hasExtractCoordinates": true,
+      "hasGisRead": true,
+      "hasImportPreview": true,
+      "assistantToolEntriesApprox": 30
+    },
+    "attachment": null,
+    "git": {
+      "ok": true,
+      "branch": "main",
+      "head": "7131aa8 feat(ui): v2.8.74 tái thiết kế giao diện thân thiện, dịu mắt & hết nút cầu vồng (F-027)",
+      "dirtyCount": 16
+    }
+  },
+  "scout": {
+    "screenAudit": [
+      {
+        "id": "screen-menu",
+        "present": true,
+        "cardCount": 0,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-transform",
+        "present": true,
+        "cardCount": 10,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-datamgmt",
+        "present": true,
+        "cardCount": 3,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-profile",
+        "present": true,
+        "cardCount": 1,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-routing",
+        "present": true,
+        "cardCount": 0,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-stakeout",
+        "present": true,
+        "cardCount": 3,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-camera",
+        "present": true,
+        "cardCount": 5,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-geodesy",
+        "present": true,
+        "cardCount": 2,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      },
+      {
+        "id": "screen-about",
+        "present": true,
+        "cardCount": 5,
+        "emojiCount": 0,
+        "inlineStyleColorCount": 0
+      }
+    ],
+    "totalEmojis": 0,
+    "totalInlineColors": 0,
+    "hasFieldGuardInSylva": true,
+    "hasAiPanelDropZone": true,
+    "priorities": [
+      {
+        "priority": "P2",
+        "title": "Hoàn tất P0+P1 AI nhận file (.csv/.txt/.geojson/.kml/.kmz/.gpx/.wkt/.xlsx/ảnh OCR + thanh tiến trình)",
+        "files": [
+          "assistant.js",
+          "ui-assistant.css",
+          "src/ai/vn2000_mini_ai.js",
+          "src/core/gis_io.js",
+          "assistant-core.js"
+        ],
+        "reason": "Toàn bộ định dạng bảng, GIS nén KMZ, Excel và ảnh OCR đã tích hợp; bước kế tiếp là thêm nút Hoàn tác lần lưu cuối.",
+        "uxFlow": "Chọn/kéo thả file → thanh tiến trình #aiFileProgress → chip tên file + số điểm bóc tách → AI hỏi xác nhận trước khi lưu → thực thi an toàn."
+      },
+      {
+        "priority": "P1",
+        "title": "Dọn dần emoji hệ điều hành (0) & inline màu cứng (0) trên các màn hình phụ",
+        "files": [
+          "index.html (#screen-menu)",
+          "index.html (#screen-transform)",
+          "index.html (#screen-datamgmt)",
+          "index.html (#screen-profile)",
+          "ui-sylva.css"
+        ],
+        "reason": "Màn hình nặng nhất hiện là screen-menu (0 emoji, 0 inline màu/nền) và screen-transform (0 emoji, 0 inline màu/nền).",
+        "uxFlow": "Áp dụng cùng bộ token --sy-glass / --sy-primary / SVG mảnh từ v2.8.74–v2.8.76 sang các màn hình còn lại để liền mạch 100%."
+      },
+      {
+        "priority": "P2",
+        "title": "Thêm nút \"Hoàn tác lần lưu cuối\" & thống kê tuần trong ai-team",
+        "files": [
+          "assistant.js",
+          "ai-team/run_team.js"
+        ],
+        "reason": "Giúp người dùng yên tâm khi để AI hỗ trợ thao tác sổ đo và theo dõi tiến bộ của đội agent hàng tuần.",
+        "uxFlow": "Thẻ kết quả AI kèm nút mở nhanh & hoàn tác 1 chạm."
+      }
+    ]
+  },
+  "builder": {
+    "steps": [
+      {
+        "step": 1,
+        "id": "ai-file-intake-ui",
+        "title": "Thêm nút đính kèm file dữ liệu (#aiDataFile) & chip xem trước trong #aiPanel",
+        "files": [
+          "assistant.js",
+          "ui-assistant.css"
+        ],
+        "reuse": "Tái sử dụng pattern input file an toàn hiện có + toast lỗi tiếng Việt + đọc UTF-8 giới hạn kích thước.",
+        "detail": "Hỗ trợ .csv, .txt, .json, .geojson, .kml (sau đó mở rộng .kmz/.xlsx/.pdf). Hiển thị chip tên file + nút bỏ chọn ngay trên ô nhập câu lệnh."
+      },
+      {
+        "step": 2,
+        "id": "ai-file-router",
+        "title": "Kết nối file đính kèm → Bộ bóc tách ngoại tuyến → Lệnh AssistantCore",
+        "files": [
+          "assistant.js",
+          "assistant-core.js",
+          "src/ai/vn2000_mini_ai.js",
+          "src/core/gis_io.js"
+        ],
+        "reuse": "extractCoordinates()=true, GisIO.read()=true, ImportPreview=true.",
+        "detail": "Luồng: đọc file như dữ liệu thụ động → phát hiện GIS (GisIO) hoặc văn bản/bảng (Vn2000MiniAI.extractCoordinates) → kết hợp câu lệnh người dùng → hiện thẻ xác nhận trước khi lưu/ghi đè/xóa."
+      },
+      {
+        "step": 3,
+        "id": "cross-screen-consistency",
+        "title": "Đồng bộ hóa giao diện trên 3 màn nặng nhất (#screen-menu, #screen-transform, #screen-datamgmt)",
+        "files": [
+          "index.html",
+          "ui-sylva.css",
+          "ui-polish.css"
+        ],
+        "reuse": "Bộ token --sy-glass / --sy-primary / .btn-sm dịu mắt từ v2.8.74.",
+        "detail": "Thay dần emoji tiêu đề và màu nền cứng bằng token CSS + icon SVG mảnh, giữ nguyên :not(.field-mode) cho mọi quy tắc trong ui-sylva.css."
+      },
+      {
+        "step": 4,
+        "id": "tests-and-approval",
+        "title": "Kiểm thử hồi quy & Xin duyệt chủ sản phẩm trước khi sửa mã nguồn / đẩy GitHub",
+        "files": [
+          "tests/ai_file_intake.test.js",
+          "tests/ui_overhaul_2026.test.js",
+          "sw.js",
+          "feature_list.json"
+        ],
+        "reuse": "Bộ node --test + Playwright 18 kịch bản Sáng/Tối/Thực địa.",
+        "detail": "Không tự push GitHub hay nâng sw.js cho đến khi chủ sản phẩm duyệt rõ."
+      }
+    ],
+    "appliedToSource": false,
+    "fixInstruction": null
+  },
+  "handoffCount": 5
+}

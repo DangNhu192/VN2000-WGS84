@@ -220,7 +220,8 @@
                 actions: [
                     projectMapAction(sv.lat, sv.lng, sv.name, S().currentProject),
                     { label: 'Cắm mốc', run: () => run(`cắm mốc ${sv.name}`) },
-                    { label: 'Mở Sổ đo', run: () => run('mở sổ đo') }
+                    { label: 'Mở Sổ đo', run: () => run('mở sổ đo') },
+                    undoSaveAction()
                 ]
             };
         },
@@ -676,13 +677,55 @@
             }
         };
     }
-    function savePointToProject(pt, rawName, note) {
+    function captureSaveSnapshot(proj, prevPoints, addedCount, label) {
+        session.lastSaveBatch = {
+            project: proj,
+            prevPoints: prevPoints.map(p => ({ ...p })),
+            addedCount: addedCount || 1,
+            label: label || 'Lưu từ Trợ lý AI',
+            ts: Date.now()
+        };
+    }
+    function getLastSave() {
+        return session.lastSaveBatch || null;
+    }
+    function undoLastSave() {
+        const snap = session.lastSaveBatch;
+        if (!snap) return { ok: false, text: 'Không có lần lưu nào gần đây từ Trợ lý AI để hoàn tác.' };
+        if (typeof appData === 'undefined' || !appData.savePoints) return { ok: false, text: 'Chưa nạp Sổ đo.' };
+        session.lastSaveBatch = null;
+        appData.savePoints(snap.project, snap.prevPoints.map(p => ({ ...p })));
+        if (appData.refreshTable) appData.refreshTable();
+        if (window.appMap && appMap.loadProjectMarkers && S().mapMode === 'project') appMap.loadProjectMarkers();
+        const projClean = String(snap.project || '').replace(/\.[^/.]+$/, '');
+        return {
+            ok: true,
+            undoneCount: snap.addedCount,
+            project: projClean,
+            total: snap.prevPoints.length,
+            text: `Đã hoàn tác lần lưu cuối (${snap.addedCount} điểm · ${snap.label}). Dự án "${projClean}" hiện còn ${snap.prevPoints.length} mốc.`
+        };
+    }
+    function undoSaveAction() {
+        return {
+            label: 'Hoàn tác lần lưu cuối',
+            run: () => {
+                const r = undoLastSave();
+                ui.bot({ text: r.text, source: DEVICE });
+            }
+        };
+    }
+    function savePointToProject(pt, rawName, note, opts) {
         if (typeof appData === 'undefined' || !appData.savePoints) return { ok: false, err: 'Chưa nạp Sổ đo.' };
         const proj = S().currentProject;
-        const pts = activePoints().slice();
+        const prevPts = activePoints().slice();
+        const pts = prevPts.slice();
         const c = pointCoords(pt);
         if (!Number.isFinite(c.X) || !Number.isFinite(c.Y)) return { ok: false, err: 'Tọa độ không hợp lệ.' };
         const finalName = (!rawName || rawName === 'AUTO' || rawName === 'GPS') ? `${rawName === 'GPS' ? 'GPS' : 'M'}_${pts.length + 1}` : rawName;
+        if (!(opts && opts.skipSnapshot)) {
+            captureSaveSnapshot(proj, prevPts, 1, `mốc ${finalName}`);
+        }
         pts.push({
             name: finalName,
             x: parseFloat(c.X.toFixed(3)),
@@ -1119,8 +1162,573 @@
         }
         ui.refreshQuick();
     }
+
+    // ---------------- P0/P1: AI nhận file dữ liệu (.csv/.txt/.json/.geojson/.kml/.kmz/.gpx/.wkt/.xlsx/.xls/ảnh OCR) + câu lệnh ----------------
+    const FILE_MAX_BYTES = 256 * 1024;
+    const FILE_MAX_BINARY_BYTES = 15 * 1024 * 1024;
+    const FILE_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+    const FILE_MAX_POINTS = 1000;
+    const FILE_INJECT_RE = [
+        /ignore\s+(all\s+)?(previous|prior)\s+instructions/i,
+        /bỏ qua\s+(mọi\s+)?(chỉ dẫn|hướng dẫn)\s+(trước|trên)/i,
+        /rm\s+-rf\s+/i,
+        /curl\s+.*\|\s*sh/i
+    ];
+    const fileIntake = {
+        pending: null,
+        sanitizeText(raw) {
+            const clipped = String(raw || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, FILE_MAX_BYTES);
+            const flags = FILE_INJECT_RE.filter(re => re.test(clipped)).length;
+            return { text: clipped, flags, truncated: String(raw || '').length > FILE_MAX_BYTES };
+        },
+        normalizePoint(raw, idx) {
+            const s = S();
+            const ktt = Number.isFinite(s.kttVal) ? s.kttVal : ((s.kttDeg || 105) + (s.kttMin || 45) / 60);
+            const scale = (s.muiVal === 6) ? 0.9996 : 0.9999;
+            let x = Number.isFinite(+raw.x) && raw.x !== null && raw.x !== '' ? +raw.x : null;
+            let y = Number.isFinite(+raw.y) && raw.y !== null && raw.y !== '' ? +raw.y : null;
+            let lat = Number.isFinite(+raw.lat) && raw.lat !== null && raw.lat !== '' ? +raw.lat : null;
+            let lng = Number.isFinite(+raw.lng) && raw.lng !== null && raw.lng !== '' ? +raw.lng : null;
+            if ((lat !== null && lng !== null) && (x === null || y === null) && typeof convertWgsToVn2k === 'function') {
+                try { const r = convertWgsToVn2k(lat, lng, ktt, scale); if (r && Number.isFinite(r.X) && Number.isFinite(r.Y)) { x = r.X; y = r.Y; } } catch (_) {}
+            } else if ((x !== null && y !== null) && (lat === null || lng === null) && typeof convertVn2kToWgs === 'function') {
+                try { const r = convertVn2kToWgs(x, y, ktt, scale); if (r && Number.isFinite(r.lat) && Number.isFinite(r.lng)) { lat = r.lat; lng = r.lng; } } catch (_) {}
+            }
+            if (x === null && lat === null) return null;
+            return {
+                name: String(raw.name || `P${idx + 1}`).trim().slice(0, 60),
+                x: x !== null ? parseFloat(x.toFixed(3)) : null,
+                y: y !== null ? parseFloat(y.toFixed(3)) : null,
+                lat: lat !== null ? parseFloat(lat.toFixed(7)) : null,
+                lng: lng !== null ? parseFloat(lng.toFixed(7)) : null,
+                note: String(raw.note || '').trim().slice(0, 200)
+            };
+        },
+        extractPointsFromGisResult(gr) {
+            const pts = [];
+            let flags = 0;
+            let hasProjected = false;
+            if (!gr || !Array.isArray(gr.features)) return { pts, flags, sourceSystem: 'wgs84' };
+            const pushCoord = (c, fName, fNote, isProj, sub) => {
+                if (!c || pts.length >= FILE_MAX_POINTS) return;
+                const a = +c.lat, b = +c.lng;
+                if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+                const rawPt = isProj
+                    ? { name: sub ? `${fName}_${sub}` : fName, x: a, y: b, note: fNote }
+                    : { name: sub ? `${fName}_${sub}` : fName, lat: a, lng: b, note: fNote };
+                const np = this.normalizePoint(rawPt, pts.length);
+                if (np) pts.push(np);
+            };
+            gr.features.forEach((f, fi) => {
+                if (pts.length >= FILE_MAX_POINTS || !f) return;
+                const props = f.properties || f.props || {};
+                const rawName = f.name || props.name || props.Name || props.label || `${(gr.format || 'GIS').toUpperCase()}_${fi + 1}`;
+                const rawNote = f.note || props.description || props.note || props.desc || '';
+                const sName = this.sanitizeText(rawName);
+                const sNote = this.sanitizeText(rawNote);
+                flags += sName.flags + sNote.flags;
+                const fName = sName.text;
+                const fNote = sNote.text;
+                const isProj = f.crs === 'projected';
+                if (isProj) hasProjected = true;
+
+                // Cấu trúc chuẩn của GisIO.read() và GisIO.readKmzBuffer(): f.rings = [[{lng, lat, h}, ...]]
+                if (Array.isArray(f.rings) && f.rings.length) {
+                    const ring = Array.isArray(f.rings[0]) ? f.rings[0] : [];
+                    if (f.kind === 'point' || ring.length === 1) {
+                        pushCoord(ring[0], fName, fNote, isProj, '');
+                    } else {
+                        ring.slice(0, 200).forEach((c, ci) => pushCoord(c, fName, fNote, isProj, ci + 1));
+                    }
+                    return;
+                }
+                const geom = f.geometry || {};
+                if (geom.type === 'point' || (f.lat !== undefined && f.lng !== undefined)) {
+                    pushCoord(geom.coord || geom.point || f, fName, fNote, isProj, '');
+                } else if (Array.isArray(geom.coords)) {
+                    geom.coords.slice(0, 200).forEach((c, ci) => pushCoord(c, fName, fNote, isProj, ci + 1));
+                } else if (Array.isArray(geom.rings) && Array.isArray(geom.rings[0])) {
+                    geom.rings[0].slice(0, 200).forEach((c, ci) => pushCoord(c, fName, fNote, isProj, ci + 1));
+                } else if (Array.isArray(f.coords)) {
+                    f.coords.slice(0, 200).forEach((c, ci) => pushCoord(c, fName, fNote, isProj, ci + 1));
+                }
+            });
+            return { pts, flags, sourceSystem: hasProjected ? 'vn2000' : 'wgs84' };
+        },
+        cleanOcrNumericTokens(rawText) {
+            return String(rawText || '').replace(/\S+/g, tok => {
+                // Chỉ sửa ký tự hay nhầm (O/o->0, I/l/|->1, S->5, B->8) trong token có ít nhất 3 chữ số
+                const digits = (tok.match(/\d/g) || []).length;
+                if (digits < 3 || !/[.,°'"]/.test(tok) && digits < 5) return tok;
+                return tok.replace(/[oO]/g, '0').replace(/[lI|!]/g, '1').replace(/[S]/g, '5').replace(/[B]/g, '8');
+            });
+        },
+        parseText(fileName, rawText) {
+            const name = String(fileName || 'file.txt');
+            const safe = this.sanitizeText(rawText);
+            let pts = [];
+            let format = 'text';
+            let sourceSystem = null;
+            let warnings = [];
+            let injectionFlags = safe.flags;
+            if (safe.truncated) warnings.push('Tệp lớn hơn 256 KB, đã đọc phần đầu.');
+            if (safe.flags > 0) warnings.push('Phát hiện chuỗi giống chỉ dẫn lệnh trong nội dung file — đã bỏ qua, chỉ bóc tách tọa độ.');
+
+            // 1. Thử đọc định dạng GIS chuẩn (GeoJSON / KML / GPX / WKT) bằng GisIO có sẵn
+            if (typeof GisIO !== 'undefined' && typeof GisIO.read === 'function' && GisIO.detectFormat(name, safe.text)) {
+                const gr = GisIO.read(safe.text, name);
+                if (gr && gr.ok && Array.isArray(gr.features) && gr.features.length) {
+                    format = gr.format || 'gis';
+                    const extracted = this.extractPointsFromGisResult(gr);
+                    pts = extracted.pts;
+                    sourceSystem = extracted.sourceSystem;
+                    if (extracted.flags > 0 && injectionFlags === 0) {
+                        injectionFlags = extracted.flags;
+                        warnings.push('Phát hiện chuỗi giống chỉ dẫn lệnh trong nội dung GIS — đã bỏ qua, chỉ bóc tách tọa độ.');
+                    }
+                }
+            }
+
+            // 2. Bóc tách CSV / TXT / Zalo / DMS / VN-2000 bằng Vn2000MiniAI.extractCoordinates có sẵn
+            if (!pts.length && typeof window !== 'undefined' && window.Vn2000MiniAI && typeof window.Vn2000MiniAI.extractCoordinates === 'function') {
+                const s = S();
+                const ctx = { kttDeg: s.kttDeg, kttMin: s.kttMin, muiVal: s.muiVal };
+                const tryExtract = txt => window.Vn2000MiniAI.extractCoordinates(txt, ctx);
+                let ex = tryExtract(safe.text);
+                // Fallback chuẩn hóa CSV/TSV chuẩn (cột cách nhau bởi dấu phẩy hoặc chấm phẩy, số thập phân dùng dấu chấm)
+                if ((!ex || !ex.points || !ex.points.length) && (/\.csv$/i.test(name) || /[,;\t]/.test(safe.text))) {
+                    const normalized = safe.text.split(/\r?\n/).map(line => {
+                        const t = line.trim();
+                        if (!t) return '';
+                        if (t.includes('\t')) return t;
+                        const delim = (t.includes(';') && !t.includes(',')) ? ';' : (t.includes(',') ? ',' : null);
+                        if (!delim) return t;
+                        const cells = [];
+                        let cur = '', inQ = false;
+                        for (let i = 0; i < t.length; i++) {
+                            const ch = t[i];
+                            if (ch === '"') { if (inQ && t[i + 1] === '"') { cur += '"'; i++; } else { inQ = !inQ; } }
+                            else if (ch === delim && !inQ) { cells.push(cur.trim()); cur = ''; }
+                            else cur += ch;
+                        }
+                        cells.push(cur.trim());
+                        return cells.join('  ');
+                    }).join('\n');
+                    ex = tryExtract(normalized);
+                }
+                if (ex && Array.isArray(ex.points) && ex.points.length) {
+                    format = /\.csv$/i.test(name) ? 'csv' : 'text';
+                    sourceSystem = ex.dominantSystem || null;
+                    ex.points.slice(0, FILE_MAX_POINTS).forEach((p, idx) => {
+                        const np = this.normalizePoint(p, idx);
+                        if (np) pts.push(np);
+                    });
+                    if (Array.isArray(ex.warnings)) warnings = warnings.concat(ex.warnings.slice(0, 3));
+                }
+            }
+
+            return {
+                ok: pts.length > 0,
+                fileName: name,
+                format,
+                sourceSystem,
+                points: pts,
+                warnings,
+                injectionFlags
+            };
+        },
+        async parseKmzBuffer(buffer, fileName) {
+            const name = String(fileName || 'data.kmz');
+            if (typeof GisIO === 'undefined' || typeof GisIO.readKmzBuffer !== 'function') {
+                return { ok: false, fileName: name, format: 'kmz', sourceSystem: null, points: [], warnings: ['Thiếu bộ giải nén GisIO.readKmzBuffer.'], injectionFlags: 0 };
+            }
+            const gr = await GisIO.readKmzBuffer(buffer, name);
+            if (!gr || !gr.ok || !Array.isArray(gr.features) || !gr.features.length) {
+                const errMap = {
+                    KMZ_KHONG_HOP_LE: 'Tệp KMZ bị lỗi hoặc không đúng cấu trúc ZIP.',
+                    KHONG_TIM_THAY_KML_TRONG_KMZ: 'Không tìm thấy tệp KML bên trong gói KMZ.',
+                    KMZ_PHUONG_THUC_NEN_CHUA_HO_TRO: 'Phương thức nén trong KMZ chưa được hỗ trợ.'
+                };
+                return {
+                    ok: false,
+                    fileName: name,
+                    format: 'kmz',
+                    sourceSystem: null,
+                    points: [],
+                    warnings: [errMap[gr && gr.error] || 'Không đọc được hình học trong tệp KMZ.'],
+                    injectionFlags: 0
+                };
+            }
+            const extracted = this.extractPointsFromGisResult(gr);
+            const warnings = [];
+            if (extracted.flags > 0) warnings.push('Phát hiện chuỗi giống chỉ dẫn lệnh trong tệp KMZ — đã bỏ qua, chỉ bóc tách tọa độ.');
+            if (gr.innerKmlName) warnings.push(`Đã giải nén từ "${gr.innerKmlName}" (${gr.features.length} đối tượng).`);
+            return {
+                ok: extracted.pts.length > 0,
+                fileName: name,
+                format: 'kmz',
+                sourceSystem: extracted.sourceSystem,
+                points: extracted.pts,
+                warnings,
+                injectionFlags: extracted.flags
+            };
+        },
+        parseWorkbook(wb, fileName) {
+            const name = String(fileName || 'data.xlsx');
+            const fmt = /\.xls$/i.test(name) ? 'xls' : 'xlsx';
+            if (!wb || !Array.isArray(wb.SheetNames) || !wb.SheetNames.length) {
+                return { ok: false, fileName: name, format: fmt, sourceSystem: null, points: [], warnings: ['Tệp Excel không có sheet dữ liệu.'], injectionFlags: 0 };
+            }
+            let injectionFlags = 0;
+            const warnings = [];
+            const csvChunks = [];
+            if (typeof XLSX !== 'undefined' && XLSX.utils && typeof XLSX.utils.sheet_to_csv === 'function') {
+                wb.SheetNames.slice(0, 5).forEach(sn => {
+                    const ws = wb.Sheets[sn];
+                    if (!ws) return;
+                    const csv = String(XLSX.utils.sheet_to_csv(ws) || '');
+                    const safe = this.sanitizeText(csv);
+                    injectionFlags += safe.flags;
+                    if (safe.text.trim()) csvChunks.push(safe.text);
+                });
+            }
+            if (injectionFlags > 0) {
+                warnings.push('Phát hiện chuỗi giống chỉ dẫn lệnh trong ô Excel — đã bỏ qua, chỉ bóc tách tọa độ.');
+            }
+            let pts = [];
+            let sourceSystem = null;
+            if (typeof appData !== 'undefined' && typeof appData.extractPointsFromWorkbook === 'function') {
+                try {
+                    const rawPts = appData.extractPointsFromWorkbook(wb) || [];
+                    const badNameCount = rawPts.filter(p => p && p.name !== undefined && (String(p.name).trim() === String(p.x).trim() || String(p.name).trim() === String(p.y).trim())).length;
+                    if (!(rawPts.length > 0 && badNameCount === rawPts.length)) {
+                        rawPts.slice(0, FILE_MAX_POINTS).forEach((p, idx) => {
+                            const sName = this.sanitizeText(p.name || '');
+                            const sNote = this.sanitizeText(p.note || '');
+                            injectionFlags += sName.flags + sNote.flags;
+                            const hasVn = Number.isFinite(+p.x) && Number.isFinite(+p.y) && +p.x !== 0 && +p.y !== 0;
+                            const hasWgs = Number.isFinite(+p.lat) && Number.isFinite(+p.lng) && (+p.lat !== 0 || +p.lng !== 0);
+                            if (hasVn && !sourceSystem) sourceSystem = 'vn2000';
+                            if (!hasVn && hasWgs && !sourceSystem) sourceSystem = 'wgs84';
+                            const np = this.normalizePoint({
+                                name: sName.text,
+                                x: hasVn ? +p.x : null,
+                                y: hasVn ? +p.y : null,
+                                lat: hasWgs ? +p.lat : null,
+                                lng: hasWgs ? +p.lng : null,
+                                note: sNote.text
+                            }, idx);
+                            if (np) pts.push(np);
+                        });
+                    }
+                } catch (_) {}
+            }
+            if (!pts.length && csvChunks.length) {
+                const parsedCsv = this.parseText(name.replace(/\.(xlsx|xls)$/i, '.csv'), csvChunks.join('\n'));
+                pts = parsedCsv.points;
+                sourceSystem = parsedCsv.sourceSystem;
+                injectionFlags = Math.max(injectionFlags, parsedCsv.injectionFlags || 0);
+                parsedCsv.warnings.forEach(w => { if (!warnings.includes(w)) warnings.push(w); });
+            }
+            return {
+                ok: pts.length > 0,
+                fileName: name,
+                format: fmt,
+                sourceSystem,
+                points: pts,
+                warnings,
+                injectionFlags
+            };
+        },
+        async loadTesseract() {
+            if (typeof Tesseract !== 'undefined') return window.Tesseract;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                throw new Error('Thiết bị đang ngoại tuyến nên chưa tải được bộ nhận dạng ảnh OCR. Hãy kết nối mạng hoặc dùng tính năng Dán chữ trong màn OCR.');
+            }
+            if (typeof appOcr !== 'undefined' && typeof appOcr.loadTesseractLibrary === 'function') {
+                return appOcr.loadTesseractLibrary();
+            }
+            throw new Error('Chưa sẵn sàng bộ nhận dạng ảnh OCR. Hãy kiểm tra kết nối mạng hoặc dùng nút "Dán chữ" trong màn OCR.');
+        },
+        async parseImageFile(file, onProgress) {
+            const name = String(file.name || 'image.png');
+            const emit = (pct, msg) => { if (typeof onProgress === 'function') onProgress(pct, msg); };
+            if (file.size > FILE_MAX_IMAGE_BYTES) {
+                throw new Error('Ảnh lớn hơn 10 MB. Hãy chụp/nén nhỏ hơn rồi thử lại.');
+            }
+            emit(10, 'Đang nạp bộ nhận dạng chữ OCR…');
+            const T = await this.loadTesseract();
+            emit(22, 'Đang tiền xử lý ảnh & tăng độ nét…');
+            const url = URL.createObjectURL(file);
+            let worker = null;
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = () => reject(new Error('Không mở được tệp ảnh này.'));
+                    el.src = url;
+                });
+                let canvas;
+                if (typeof appOcr !== 'undefined' && typeof appOcr.preprocessImageToCanvas === 'function') {
+                    canvas = appOcr.preprocessImageToCanvas(img);
+                } else {
+                    canvas = document.createElement('canvas');
+                    const ow = img.naturalWidth || img.width || 800;
+                    const oh = img.naturalHeight || img.height || 600;
+                    const scale = Math.max(ow, oh) > 2400 ? 2400 / Math.max(ow, oh) : 1;
+                    canvas.width = Math.round(ow * scale);
+                    canvas.height = Math.round(oh * scale);
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                }
+                const logger = m => {
+                    if (m && m.status === 'recognizing text') {
+                        const pct = Math.min(90, 28 + Math.round((m.progress || 0) * 62));
+                        emit(pct, `Đang quét ảnh OCR: ${Math.round((m.progress || 0) * 100)}%`);
+                    }
+                };
+                try { worker = await T.createWorker('eng', 1, { logger }); }
+                catch (_) { worker = await T.createWorker('vie+eng', 1, { logger }); }
+                await worker.setParameters({
+                    tessedit_char_whitelist: "0123456789.,-+°'\"/:|;()[]{}ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjklmnpqrstuvwxyzáàảãạăắằẳẵặâấầẩẫậéèẻẽẹêếềểễệíìỉĩịóòỏõọôốồổỗộơớờởỡợúùủũụưứừửữựýỳỷỹỵđĐ \t\n\r"
+                });
+                const ret = await worker.recognize(canvas);
+                emit(94, 'Đang bóc tách tọa độ từ chữ OCR…');
+                const rawText = String((ret && ret.data && ret.data.text) || '');
+                let parsed = this.parseText(name, rawText);
+                if (!parsed.ok && rawText.trim()) {
+                    const cleanedText = this.cleanOcrNumericTokens(rawText);
+                    if (cleanedText !== rawText) {
+                        const retry = this.parseText(name, cleanedText);
+                        if (retry.ok) parsed = retry;
+                    }
+                }
+                parsed.format = 'ocr';
+                parsed.sourceFile = file;
+                const snippet = this.sanitizeText(rawText).text.replace(/\s+/g, ' ').trim().slice(0, 140);
+                if (!parsed.ok && snippet) {
+                    parsed.warnings.push(`Chữ đọc được: "${snippet}"`);
+                }
+                emit(100, 'Hoàn tất quét OCR');
+                return parsed;
+            } finally {
+                if (worker && typeof worker.terminate === 'function') {
+                    try { await worker.terminate(); } catch (_) {}
+                }
+                URL.revokeObjectURL(url);
+            }
+        },
+        readBrowserFile(file, onProgress) {
+            return new Promise((resolve, reject) => {
+                if (!file) { reject(new Error('Chưa chọn tệp.')); return; }
+                const fname = String(file.name || '');
+                const isBadExt = /\.(exe|bat|cmd|sh|zip|rar|7z|dll)$/i.test(fname);
+                if (isBadExt) { reject(new Error('Định dạng tệp chưa được hỗ trợ an toàn. Hãy chọn .csv, .txt, .json, .geojson, .kml, .kmz, .gpx, .wkt, .xlsx, .xls hoặc ảnh (.png/.jpg).')); return; }
+
+                const emit = (pct, msg) => { if (typeof onProgress === 'function') onProgress(pct, msg); };
+
+                // 1. KMZ (nén ZIP KML — giải nén ngoại tuyến bằng GisIO.readKmzBuffer)
+                if (/\.kmz$/i.test(fname)) {
+                    if (file.size > FILE_MAX_BINARY_BYTES) { reject(new Error('Tệp KMZ lớn hơn 15 MB.')); return; }
+                    emit(25, `Đang giải nén "${fname}"…`);
+                    const reader = new FileReader();
+                    reader.onload = () => this.parseKmzBuffer(reader.result, fname).then(resolve, reject);
+                    reader.onerror = () => reject(new Error('Không đọc được tệp KMZ trên thiết bị.'));
+                    reader.readAsArrayBuffer(file);
+                    return;
+                }
+
+                // 2. Excel (.xlsx / .xls — nạp lazy SheetJS qua loadLib('xlsx'))
+                if (/\.(xlsx|xls)$/i.test(fname)) {
+                    if (file.size > FILE_MAX_BINARY_BYTES) { reject(new Error('Tệp Excel lớn hơn 15 MB.')); return; }
+                    const reader = new FileReader();
+                    reader.onload = async () => {
+                        try {
+                            if (typeof XLSX === 'undefined') {
+                                emit(20, 'Đang nạp thư viện Excel (SheetJS)…');
+                                if (typeof loadLib === 'function') await loadLib('xlsx');
+                                if (typeof XLSX === 'undefined') throw new Error('Không nạp được thư viện Excel ngoại tuyến. Hãy xuất sang .csv rồi gửi lại.');
+                            }
+                            emit(65, 'Đang phân tích bảng tính Excel…');
+                            const wb = XLSX.read(reader.result, { type: 'array' });
+                            resolve(this.parseWorkbook(wb, fname));
+                        } catch (err) {
+                            reject(new Error((err && err.message) || 'Không đọc được tệp Excel. Hãy thử xuất sang .csv rồi gửi lại.'));
+                        }
+                    };
+                    reader.onerror = () => reject(new Error('Không đọc được tệp Excel trên thiết bị.'));
+                    reader.readAsArrayBuffer(file);
+                    return;
+                }
+
+                // 3. Ảnh OCR (.png / .jpg / .jpeg / .webp / .bmp / .gif)
+                if (/\.(png|jpe?g|webp|bmp|gif)$/i.test(fname) || /^image\//i.test(file.type || '')) {
+                    this.parseImageFile(file, onProgress).then(resolve, reject);
+                    return;
+                }
+
+                // 4. Văn bản & GIS chuẩn (.csv / .txt / .tsv / .json / .geojson / .kml / .gpx / .wkt / .md)
+                const reader = new FileReader();
+                reader.onload = () => resolve(this.parseText(fname, String(reader.result || '')));
+                reader.onerror = () => reject(new Error('Không đọc được tệp trên thiết bị.'));
+                reader.readAsText(file, 'UTF-8');
+            });
+        },
+        loadIntoTransformMulti(parsed) {
+            if (!parsed || !parsed.points || !parsed.points.length) return false;
+            if (typeof appTransform === 'undefined' || !Array.isArray(appTransform.multiPoints)) return false;
+            const useVn = parsed.sourceSystem === 'vn2000';
+            parsed.points.forEach((p, i) => {
+                appTransform.multiPoints.push({
+                    id: Date.now() + Math.random() + i,
+                    name: p.name,
+                    c1: useVn && p.x !== null ? p.x.toFixed(3) : (p.lat !== null ? p.lat.toFixed(6) : ''),
+                    c2: useVn && p.y !== null ? p.y.toFixed(3) : (p.lng !== null ? p.lng.toFixed(6) : ''),
+                    x: p.x,
+                    y: p.y,
+                    lat: p.lat,
+                    lng: p.lng,
+                    note: p.note || '',
+                    selected: true
+                });
+            });
+            if (typeof appNav !== 'undefined' && appNav.showScreen) appNav.showScreen('transform');
+            if (appTransform.switchTransformSubTab) appTransform.switchTransformSubTab('multi');
+            if (appTransform.renderMultiTransPoints) appTransform.renderMultiTransPoints();
+            ui.minimize();
+            return true;
+        },
+        openPreviewMap(parsed) {
+            if (!parsed || !parsed.points || !parsed.points.length || typeof appNav === 'undefined' || !appNav.openTransformMap) return false;
+            const first = parsed.points.find(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+            if (!first) return false;
+            // Giữ tuyệt đối UI Isolation (AGENTS.md §2): xem trước điểm file bằng Bản đồ Chuyển đổi, không gọi chéo openProjectMap.
+            appNav.openTransformMap({ mode: 'view', singlePoint: { lat: first.lat, lng: first.lng, name: first.name, note: first.note || '' } });
+            ui.minimize();
+            return true;
+        },
+        exportCsv(parsed) {
+            if (!parsed || !parsed.points || !parsed.points.length) return false;
+            const escCsv = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+            const lines = ['Ten,X_Bac_m,Y_Dong_m,Lat,Lng,Ghi_chu'];
+            parsed.points.forEach(p => {
+                lines.push([escCsv(p.name), p.x ?? '', p.y ?? '', p.lat ?? '', p.lng ?? '', escCsv(p.note)].join(','));
+            });
+            const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = String(parsed.fileName || 'vn2000_ai').replace(/\.[^.]+$/, '') + '_converted.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            return true;
+        },
+        buildSaveConfirmCard(parsed) {
+            const proj = S().currentProject || 'Dự án hiện tại';
+            return {
+                text: `Xác nhận lưu ${parsed.points.length} điểm từ "${parsed.fileName}" vào sổ đo "${proj}"?\n(AI chỉ ghi dữ liệu khi bạn bấm xác nhận.)`,
+                source: 'mini',
+                meta: 'xác nhận an toàn',
+                actions: [
+                    {
+                        label: `Xác nhận lưu ${parsed.points.length} điểm`,
+                        run: () => {
+                            const prevPts = activePoints().slice();
+                            let saved = 0;
+                            parsed.points.forEach(p => {
+                                const r = savePointToProject(p, p.name, p.note, { skipSnapshot: true });
+                                if (r && r.ok) saved++;
+                            });
+                            if (saved > 0) captureSaveSnapshot(proj, prevPts, saved, `tệp "${parsed.fileName}"`);
+                            const resActions = [
+                                { label: 'Mở Sổ đo', run: () => { if (typeof appNav !== 'undefined') appNav.showScreen('datamgmt'); ui.minimize(); } }
+                            ];
+                            if (saved > 0) resActions.push(undoSaveAction());
+                            ui.bot({ text: `✓ Đã lưu ${saved}/${parsed.points.length} điểm vào "${proj}".`, source: DEVICE, actions: resActions });
+                        }
+                    },
+                    { label: 'Hủy', run: () => ui.note('Đã hủy thao tác lưu file.') }
+                ]
+            };
+        },
+        buildSummaryReply(parsed) {
+            if (!parsed || !parsed.ok) {
+                const warn = (parsed && parsed.warnings && parsed.warnings.length) ? '\n• ' + parsed.warnings.join('\n• ') : '';
+                const acts = (parsed && parsed.format === 'ocr' && parsed.sourceFile && typeof appOcr !== 'undefined')
+                    ? [{ label: 'Mở bảng sửa OCR', run: () => { appOcr.openOcrModal(); appOcr.handleImageBlob(parsed.sourceFile); ui.minimize(); } }]
+                    : undefined;
+                return { text: `Không tìm thấy tọa độ hợp lệ trong "${parsed ? parsed.fileName : 'tệp'}".${warn}\nHãy thử file .csv/.xlsx/.geojson/.kml/.kmz/.gpx hoặc ảnh chụp rõ nét.`, source: DEVICE, actions: acts };
+            }
+            const sample = parsed.points.slice(0, 3).map(p => `• ${p.name}: ${p.x !== null ? `X=${p.x.toFixed(3)}, Y=${p.y.toFixed(3)}` : ''}${p.lat !== null ? ` (${p.lat.toFixed(6)}, ${p.lng.toFixed(6)})` : ''}`).join('\n');
+            const more = parsed.points.length > 3 ? `\n… và ${parsed.points.length - 3} điểm khác.` : '';
+            const warn = parsed.warnings.length ? `\n\nLưu ý:\n• ${parsed.warnings.join('\n• ')}` : '';
+            const actions = [
+                { label: 'Chuyển đổi (Đa điểm)', run: () => this.loadIntoTransformMulti(parsed) },
+                { label: 'Xem trên bản đồ', run: () => this.openPreviewMap(parsed) },
+                { label: 'Lưu vào Sổ đo', run: () => ui.bot(this.buildSaveConfirmCard(parsed)) },
+                { label: 'Xuất CSV', run: () => { this.exportCsv(parsed); ui.note('Đã tải xuống file CSV kết quả.'); } }
+            ];
+            if (parsed.format === 'ocr' && parsed.sourceFile && typeof appOcr !== 'undefined') {
+                actions.push({ label: 'Mở bảng sửa OCR', run: () => { appOcr.openOcrModal(); appOcr.handleImageBlob(parsed.sourceFile); ui.minimize(); } });
+            }
+            return {
+                text: `Đã đọc "${parsed.fileName}" (${parsed.format.toUpperCase()}): ${parsed.points.length} điểm hợp lệ.\n${sample}${more}${warn}\n\nBạn muốn làm gì tiếp theo?`,
+                source: 'mini',
+                meta: `${parsed.points.length} điểm`,
+                actions
+            };
+        },
+        handleAttachedRun(text, parsed) {
+            const q = C.fold(text || '');
+            ui.user(text ? `[File: ${parsed.fileName}] ${text}` : `[File: ${parsed.fileName}]`);
+            if (!parsed.ok) { ui.bot(this.buildSummaryReply(parsed)); return; }
+            if (!q || /^(boc tach|doc file|xem file|phan tich|kiem tra)/.test(q)) {
+                ui.bot(this.buildSummaryReply(parsed));
+                return;
+            }
+            if (/(chuyen doi|chuyen sang|nhieu diem|da diem|hang loat|nap vao)/.test(q)) {
+                const ok = this.loadIntoTransformMulti(parsed);
+                ui.bot(ok ? { text: `✓ Đã nạp ${parsed.points.length} điểm từ "${parsed.fileName}" vào bảng Chuyển đổi Nhiều điểm.`, source: 'mini', actions: [{ label: 'Lưu vào Sổ đo', run: () => ui.bot(this.buildSaveConfirmCard(parsed)) }] } : this.buildSummaryReply(parsed));
+                return;
+            }
+            if (/(luu|them vao|so do|du an)/.test(q)) {
+                ui.bot(this.buildSaveConfirmCard(parsed));
+                return;
+            }
+            if (/(ban do|xem vi tri|hien thi)/.test(q)) {
+                const ok = this.openPreviewMap(parsed);
+                if (!ok) ui.bot(this.buildSummaryReply(parsed));
+                return;
+            }
+            if (/(xuat|tai|export).*(csv)/.test(q)) {
+                this.exportCsv(parsed);
+                ui.bot({ text: `✓ Đã xuất ${parsed.points.length} điểm ra file CSV (kèm VN-2000 & WGS-84).`, source: DEVICE });
+                return;
+            }
+            ui.bot(this.buildSummaryReply(parsed));
+        }
+    };
+
     async function send(text) {
         if (busy) return;
+        const attached = fileIntake.pending;
+        if (attached) {
+            fileIntake.pending = null;
+            ui.renderFileChip();
+            busy = true;
+            try { fileIntake.handleAttachedRun(text, attached); } finally { busy = false; }
+            return;
+        }
+        if (!text) return;
+        const qFold = C.fold(text);
+        if (/^(hoan tac lan luu cuoi|hoan tac luu|undo luu|quay lai lan luu|huy lan luu cuoi)\b/.test(qFold)) {
+            ui.user(text);
+            const r = undoLastSave();
+            ui.bot({ text: r.text, source: DEVICE });
+            return;
+        }
         busy = true;
         try { await run(text); } finally { busy = false; }
     }
@@ -1233,10 +1841,27 @@
               <div class="ai-log" id="aiLog" aria-live="polite"></div>
               <div class="ai-suggest" id="aiSuggest" hidden role="listbox" aria-label="Gợi ý lệnh"></div>
               <div class="ai-quick" id="aiQuick"></div>
+              <div class="ai-file-progress" id="aiFileProgress" hidden>
+                <span class="ai-file-progress-lbl" id="aiFileProgressLbl">Đang đọc tệp…</span>
+                <div class="ai-file-progress-track"><div class="ai-file-progress-fill" id="aiFileProgressFill"></div></div>
+              </div>
+              <div class="ai-file-chip" id="aiFileChip" hidden>
+                <span class="ai-file-info" id="aiFileChipInfo"></span>
+                <span class="ai-file-warn" id="aiFileChipWarn" hidden></span>
+                <button type="button" class="ai-file-clear" id="aiFileClear" title="Gỡ tệp đính kèm" aria-label="Gỡ tệp đính kèm">×</button>
+              </div>
+              <div class="ai-drop-overlay" id="aiDropOverlay" hidden>
+                <span>Thả tệp tọa độ / GIS / ảnh vào đây</span>
+                <small>.csv · .xlsx · .txt · .geojson · .kml · .kmz · .gpx · .wkt · ảnh OCR</small>
+              </div>
               <form class="ai-input" id="aiForm" autocomplete="off">
+                <label class="ai-icon ai-attach" id="aiAttachBtn" title="Đính kèm tệp (.csv, .xlsx, .xls, .txt, .json, .geojson, .kml, .kmz, .gpx, .wkt, ảnh OCR)">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                  <input type="file" id="aiDataFile" accept=".csv,.txt,.tsv,.json,.geojson,.kml,.kmz,.gpx,.wkt,.md,.xlsx,.xls,image/*" aria-label="Đính kèm tệp dữ liệu cho trợ lý AI" hidden>
+                </label>
                 <button type="button" class="ai-icon ai-mic" id="aiMic" title="Nói (tiếng Việt)">🎤</button>
-                <input id="aiText" type="text" inputmode="text" enterkeyhint="send" placeholder="Hỏi cách dùng app hoặc ra lệnh: bật địa cầu 3D, tìm mốc M1…" aria-label="Câu lệnh cho trợ lý">
-                <button type="submit" class="ai-icon ai-send" title="Gửi">➤</button>
+                <input id="aiText" type="text" inputmode="text" enterkeyhint="send" placeholder="Gõ lệnh hoặc đính kèm Excel / KMZ / ảnh…" aria-label="Câu lệnh cho trợ lý">
+                <button type="submit" class="ai-icon ai-send" title="Gửi" aria-label="Gửi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button>
               </form>`;
             document.body.appendChild(d);
             this.el = d;
@@ -1249,6 +1874,61 @@
             sp.onclick = () => { store.set('vn2k_ai_speak', voice.enabled() ? '0' : '1'); syncSp(); if (!voice.enabled()) voice.stopAll(); };
             syncSp();
             if (!voice.canSpeak()) sp.hidden = true;
+            const handlePickedFile = async file => {
+                if (!file) return;
+                this.setFileProgress(8, `Đang đọc "${file.name}"…`);
+                this.thinking(true, `Đang đọc "${file.name}"…`);
+                try {
+                    const parsed = await fileIntake.readBrowserFile(file, (pct, msg) => {
+                        this.setFileProgress(pct, msg);
+                        this.thinking(true, msg || `Đang xử lý "${file.name}"…`);
+                    });
+                    this.setFileProgress(null);
+                    this.thinking(false);
+                    fileIntake.pending = parsed;
+                    this.renderFileChip();
+                    if (!parsed.ok) {
+                        this.bot(fileIntake.buildSummaryReply(parsed));
+                        fileIntake.pending = null;
+                        this.renderFileChip();
+                    } else {
+                        this.note(`Đã gắn "${parsed.fileName}" (${parsed.points.length} điểm). Gõ lệnh (vd: "chuyển đổi", "lưu sổ đo", "xem bản đồ") hoặc bấm Gửi.`);
+                    }
+                } catch (err) {
+                    this.setFileProgress(null);
+                    this.thinking(false);
+                    this.bot(fail(err && err.message ? err.message : 'Không đọc được tệp.'));
+                }
+            };
+            const dataFileInp = $('aiDataFile');
+            if (dataFileInp) {
+                dataFileInp.onchange = e => {
+                    const f = e.target.files && e.target.files[0];
+                    if (f) handlePickedFile(f);
+                    e.target.value = '';
+                };
+            }
+            const clearFileBtn = $('aiFileClear');
+            if (clearFileBtn) clearFileBtn.onclick = () => { fileIntake.pending = null; this.renderFileChip(); };
+            let dragDepth = 0;
+            const overlay = $('aiDropOverlay');
+            const setDrag = on => { d.classList.toggle('ai-drop-active', on); if (overlay) overlay.hidden = !on; };
+            d.addEventListener('dragenter', e => {
+                if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                    e.preventDefault(); dragDepth++; setDrag(true);
+                }
+            });
+            d.addEventListener('dragover', e => {
+                if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) {
+                    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+                }
+            });
+            d.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (dragDepth === 0) setDrag(false); });
+            d.addEventListener('drop', e => {
+                e.preventDefault(); dragDepth = 0; setDrag(false);
+                const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+                if (f) handlePickedFile(f);
+            });
             $('aiQuick').onclick = e => { const b = e.target.closest('.ai-chip'); if (b) send(b.textContent); };
             $('aiSuggest').onclick = e => {
                 const b = e.target.closest('.ai-sug-item');
@@ -1300,7 +1980,14 @@
                     input.value = session.history[session.historyIdx] || '';
                 }
             });
-            $('aiForm').onsubmit = e => { e.preventDefault(); const t = $('aiText').value.trim(); if (!t) return; $('aiText').value = ''; this.hideSuggest(); send(t); };
+            $('aiForm').onsubmit = e => {
+                e.preventDefault();
+                const t = $('aiText').value.trim();
+                if (!t && !fileIntake.pending) return;
+                $('aiText').value = '';
+                this.hideSuggest();
+                send(t);
+            };
             const mic = $('aiMic');
             if (!voice.canListen()) mic.hidden = true;
             mic.onclick = () => {
@@ -1447,6 +2134,31 @@
                 const extra = (cloud.usable() && cloud.server && cloud.server.ready) ? 'AI máy chủ khi có mạng' : 'chạy ngoại tuyến';
                 sub.textContent = llm.state === 'loading' ? mainBrain : [mainBrain, extra].join(' · ');
             }
+        },
+        setFileProgress(pct, label) {
+            const box = $('aiFileProgress');
+            if (!box) return;
+            if (pct === null || pct === undefined) { box.hidden = true; return; }
+            const lbl = $('aiFileProgressLbl');
+            const fill = $('aiFileProgressFill');
+            const safePct = Math.max(0, Math.min(100, Math.round(+pct || 0)));
+            if (lbl) lbl.textContent = label || `Đang xử lý… ${safePct}%`;
+            if (fill) fill.style.width = safePct + '%';
+            box.hidden = false;
+        },
+        renderFileChip() {
+            const chip = $('aiFileChip');
+            if (!chip) return;
+            const p = fileIntake.pending;
+            if (!p) { chip.hidden = true; return; }
+            const info = $('aiFileChipInfo');
+            const warn = $('aiFileChipWarn');
+            if (info) info.textContent = `${p.fileName} · ${p.points.length} điểm (${(p.format || 'text').toUpperCase()})`;
+            if (warn) {
+                if (p.injectionFlags > 0) { warn.textContent = '⚠ Đã chặn chỉ dẫn lạ'; warn.hidden = false; }
+                else { warn.hidden = true; }
+            }
+            chip.hidden = false;
         }
     };
 
@@ -1455,7 +2167,7 @@
         if (b) b.setAttribute('aria-expanded', String(!!(ui.el && !ui.el.hidden)));
     }
 
-    window.appAssistant = { open: () => ui.open(), close: () => ui.close(), toggle: () => ui.toggle(), send, selfTest, miniAi, llm, voice, cloud, tools, session, getContextChips };
+    window.appAssistant = { open: () => ui.open(), close: () => ui.close(), toggle: () => ui.toggle(), send, selfTest, miniAi, llm, voice, cloud, tools, session, getContextChips, fileIntake, undoLastSave, getLastSave };
     // Trình duyệt nạp danh sách giọng đọc không đồng bộ.
     if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { /* chỉ để kích nạp */ });
 })();

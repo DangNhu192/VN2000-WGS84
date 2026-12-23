@@ -122,7 +122,7 @@ test('3. Đổi tên thống nhất "Camera Đóng dấu" → "GPS live shots" t
     assert.ok(html.includes('>5. GPS live shots<'));
     assert.ok(html.includes('>2.3 GPS live shots<'));
     assert.ok(html.includes('>4. GPS LIVE SHOTS<'));
-    assert.ok(html.includes('>6. GPS live shots<'));
+    assert.ok(html.includes('>06</div>') && html.includes('>GPS live shots<'));
     assert.ok(html.includes('title="Hướng dẫn GPS live shots"'));
     assert.ok(!html.includes('>5. Camera Đóng Dấu Tọa Độ Hiện Trường<'));
     assert.ok(!html.includes('>2.3 Camera thực địa đóng dấu thủy ấn<'));

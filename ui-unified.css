@@ -110,7 +110,9 @@
 .fi-chip:focus-visible { outline: 2px solid var(--border-focus, #93cc9c); outline-offset: 2px; }
 .fi-list { display: flex; flex-direction: column; }
 .fi-group { margin-top: 14px; }
-.fi-group-title { margin: 0 8px 4px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--u-muted); }
+.fi-group-title { margin: 0 8px 2px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--u-muted); }
+.fi-group-sub { margin: 0 8px 6px 24px; font-size: 11.5px; font-weight: 500; line-height: 1.35; color: var(--u-muted); opacity: 0.85; }
+.fi-quick-btn svg { flex: none; stroke: currentColor; }
 .fi-count { font-weight: 600; letter-spacing: 0; text-transform: none; }
 .fi-dot { flex: 0 0 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--fi-c); }
 .fi-row { width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border: 0; border-radius: 12px; background: transparent; color: var(--u-ink); font: inherit; text-align: left; cursor: pointer; }

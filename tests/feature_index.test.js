@@ -25,14 +25,20 @@ test('mọi mục menu ☰ có tên gọn, mô tả, biểu tượng nét (vi + 
     const raw = menuFromHtml();
     assert.equal(raw.length, 5);
     const ids = raw.flatMap(g => g.items.map(it => it.id));
-    assert.equal(ids.length, 21);
+    assert.equal(ids.length, 25);
     for (const id of ids) {
         const m = S.ITEM_META[id];
         assert.ok(m, `Thiếu tên gọn cho ${id}`);
         assert.ok(m[0] && m[1] && m[2] && m[3] && S.ICON[m[4]], id);
         assert.ok(!/^\d+\.\d+/.test(m[0]), `Không đánh số: ${m[0]}`);
     }
-    for (const g of raw) assert.ok(S.GROUP_META[g.id], g.id);
+    for (const id of ['drawerItem_export', 'drawerItem_map_layout', 'drawerItem_ai', 'drawerItem_settings_all']) {
+        assert.ok(ids.includes(id), `Phải liên thông mục ${id} vào menu`);
+    }
+    for (const g of raw) {
+        assert.ok(S.GROUP_META[g.id], g.id);
+        assert.ok(S.GROUP_META[g.id][5] && S.GROUP_META[g.id][6], `Thiếu mô tả luồng công việc cho ${g.id}`);
+    }
 });
 
 test('mô hình mục lục: ★ cho chức năng trên Trang chủ, mục đang mở, tên tiếng Anh', () => {
@@ -43,6 +49,7 @@ test('mô hình mục lục: ★ cho chức năng trên Trang chủ, mục đang
     assert.deepEqual(all.filter(it => it.pinned).map(it => it.name), ['Chuyển đổi đơn điểm', 'Bản đồ dự án']);
     assert.deepEqual(all.filter(it => it.current).map(it => it.name), ['Cắm mốc']);
     assert.deepEqual(vi.map(g => g.chip), ['Chuyển đổi', 'Thực địa', 'Dữ liệu', 'Tính toán', 'Hệ thống']);
+    assert.ok(vi[0].desc.includes('Bước 1'));
     const en = S.indexModel(raw, [], true);
     assert.equal(en[1].items[1].name, 'Stakeout');
     assert.equal(en[0].name, 'Coordinate conversion');
@@ -51,10 +58,13 @@ test('mô hình mục lục: ★ cho chức năng trên Trang chủ, mục đang
 test('tìm không dấu theo tên mới, tên cũ, mô tả và từ khóa; lọc theo nhóm', () => {
     const model = S.indexModel(menuFromHtml(), [], false);
     const names = (q, g) => S.filterModel(model, q, g).flatMap(x => x.items.map(it => it.name));
-    assert.deepEqual(names('dwg'), ['Sổ đo & dự án', 'MiniCAD']);
+    assert.deepEqual(names('dwg'), ['Sổ đo & dự án', 'Xuất file CAD / GIS / Excel', 'MiniCAD']);
     assert.deepEqual(names('cam moc'), ['Cắm mốc']);
     assert.ok(names('stakeout').includes('Cắm mốc'), 'Tìm được theo tên tiếng Anh');
     assert.ok(names('radar stakeout').includes('Cắm mốc'), 'Tìm được theo tên cũ "(Radar Stakeout)"');
+    assert.ok(names('in pdf').includes('Trình bày bản đồ & in PDF'));
+    assert.ok(names('hoan tac').includes('Trợ lý AI nhận file & lệnh'));
+    assert.ok(names('dong dau').includes('Cài đặt hệ thống'));
     assert.equal(names('', 'drawerFolder2').length, 6);
     assert.deepEqual(names('dwg', 'drawerFolder4'), ['MiniCAD']);
     assert.deepEqual(names('khong co gi ca'), []);
