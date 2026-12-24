@@ -36,6 +36,57 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // Endpoint Xác thực Google & phiên HMAC (tương thích Vercel /api/auth)
+    if (req.url === '/api/auth' || req.url.startsWith('/api/auth?')) {
+        try {
+            const authHandler = require('./api/auth.js');
+            Promise.resolve(authHandler(req, res)).catch((err) => {
+                if (!res.headersSent) {
+                    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                    res.end(JSON.stringify({ ok: false, error: err && err.message ? err.message : 'auth_error' }));
+                }
+            });
+        } catch (err) {
+            res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ ok: false, error: 'not_configured' }));
+        }
+        return;
+    }
+
+    // Endpoint Thống kê lượt truy cập & khu vực (tương thích Vercel /api/analytics)
+    if (req.url === '/api/analytics' || req.url.startsWith('/api/analytics?')) {
+        try {
+            const analyticsHandler = require('./api/analytics.js');
+            Promise.resolve(analyticsHandler(req, res)).catch((err) => {
+                if (!res.headersSent) {
+                    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                    res.end(JSON.stringify({ ok: false, error: err && err.message ? err.message : 'analytics_error' }));
+                }
+            });
+        } catch (err) {
+            res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ ok: false, error: 'not_configured' }));
+        }
+        return;
+    }
+
+    // Endpoint Quản trị Admin (tương thích Vercel /api/admin)
+    if (req.url === '/api/admin' || req.url.startsWith('/api/admin?')) {
+        try {
+            const adminHandler = require('./api/admin.js');
+            Promise.resolve(adminHandler(req, res)).catch((err) => {
+                if (!res.headersSent) {
+                    res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+                    res.end(JSON.stringify({ ok: false, error: err && err.message ? err.message : 'admin_error' }));
+                }
+            });
+        } catch (err) {
+            res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ ok: false, error: 'not_configured' }));
+        }
+        return;
+    }
+
     // Endpoint proxy tile bản đồ cho việc xuất PDF / PNG Canvas an toàn CORS
     if (req.url.startsWith('/api/tile-proxy?') || req.url.startsWith('/api/proxy-tile?')) {
         const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);

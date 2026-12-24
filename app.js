@@ -1319,6 +1319,24 @@ function triggerHaptic(type = 'light') {
     }
 }
 
+// ================= 2B. PHÂN QUYỀN KHÁCH / THÀNH VIÊN (GUEST GATING v2.9.0) =================
+function canUseFeature(key) {
+    return (typeof window !== 'undefined' && window.appAuth && typeof window.appAuth.canUse === 'function')
+        ? window.appAuth.canUse(key)
+        : true;
+}
+
+function guardFeature(key, label) {
+    if (canUseFeature(key)) return true;
+    const msg = label ? `${label} yêu cầu đăng nhập tài khoản.` : 'Tính năng này yêu cầu đăng nhập tài khoản.';
+    if (typeof window !== 'undefined' && window.appAuthUi && typeof window.appAuthUi.promptUpgrade === 'function') {
+        window.appAuthUi.promptUpgrade(label || key);
+    } else if (typeof showToast === 'function') {
+        showToast(msg, true);
+    }
+    return false;
+}
+
 // ================= 3. ĐIỀU HƯỚNG MÀN HÌNH (NAVIGATION) =================
 const appNav = window.appNav = {
     lastHeaderInfo: null,
@@ -1367,12 +1385,28 @@ const appNav = window.appNav = {
     },
 
     showScreen(screenName) {
+        const SCREEN_GATES = {
+            'transform-map': ['transform_map', 'Bản đồ chuyển đổi tọa độ'],
+            'transform_map': ['transform_map', 'Bản đồ chuyển đổi tọa độ'],
+            gps: ['gps', 'GPS thực địa'],
+            stakeout: ['stakeout', 'Cắm mốc thực địa'],
+            camera: ['camera', 'GPS live shots'],
+            datamgmt: ['datamgmt', 'Sổ đo & dự án'],
+            geodesy: ['geodesy', 'Bài toán trắc địa'],
+            profile: ['profile_volume', 'Trắc dọc & đào đắp'],
+            routing: ['routing', 'Lộ trình & chỉ đường'],
+            map: ['map', 'Bản đồ dự án'],
+            cad: ['cad_tool', 'MiniCAD']
+        };
+        const screenGate = SCREEN_GATES[screenName];
+        if (screenGate && !guardFeature(screenGate[0], screenGate[1])) return;
         triggerHaptic('light');
         if (AppState.isTreeDrawerOpen) {
             appNav.closeTreeMenu();
         }
         // Cài đặt là cửa sổ hộp thoại hợp nhất: không ẩn màn hình hiện tại để tránh màn hình trắng
         if (screenName === 'settings') {
+            if (!guardFeature('settings_general', 'Cài đặt hệ thống')) return;
             if (typeof appModal !== 'undefined' && typeof appModal.openUnifiedSettings === 'function') {
                 appModal.openUnifiedSettings();
             }
@@ -2053,8 +2087,48 @@ const appNav = window.appNav = {
     },
 
     navigateTo(action, param) {
-        const isModalAction = ['settings_ktt', 'settings_storage', 'settings_rtk', 'settings_resection', 'settings_general', 'export_modal', 'ai_assistant'].includes(action);
+        const isModalAction = ['settings_ktt', 'settings_storage', 'settings_rtk', 'settings_resection', 'settings_general', 'export_modal', 'ai_assistant', 'datetime', 'donate'].includes(action);
         appNav.closeTreeMenu(isModalAction);
+
+        if (action === 'admin') {
+            if (typeof window !== 'undefined' && window.appAdmin && typeof window.appAdmin.open === 'function') {
+                window.appAdmin.open();
+            } else {
+                guardFeature('admin_dashboard', 'Trang quản trị Admin');
+            }
+            return;
+        }
+
+        const NAV_GATES = {
+            batch_import: ['transform_multi', 'Chuyển đổi hàng loạt'],
+            rezone: ['rezone', 'Đổi KTT / múi chiếu'],
+            transform_map: ['transform_map', 'Chấm tọa độ trên bản đồ'],
+            map: ['map', 'Bản đồ dự án'],
+            stakeout: ['stakeout', 'Cắm mốc thực địa'],
+            camera: ['camera', 'GPS live shots'],
+            settings_rtk: ['settings_rtk', 'Máy RTK ngoài'],
+            routing: ['routing', 'Lộ trình & chỉ đường'],
+            datamgmt: ['datamgmt', 'Sổ đo & dự án'],
+            export_modal: ['export_modal', 'Xuất file CAD / GIS / Excel'],
+            export_dwg: ['export_modal', 'Xuất file CAD / DXF'],
+            export_kml: ['export_modal', 'Xuất file KML'],
+            export_csv: ['export_modal', 'Xuất file CSV'],
+            settings_storage: ['settings_storage', 'Google Sheets / Cloud'],
+            geodesy: ['geodesy', 'Bài toán trắc địa'],
+            settings_resection: ['settings_resection', 'Giao hội trắc địa'],
+            profile_volume: ['profile_volume', 'Trắc dọc & đào đắp'],
+            profile: ['profile_volume', 'Trắc dọc & đào đắp'],
+            cad_tool: ['cad_tool', 'MiniCAD'],
+            map_layout: ['map_layout', 'Trình bày bản đồ & in PDF'],
+            settings_general: ['settings_general', 'Cài đặt hệ thống'],
+            datetime: ['datetime', 'Ngày giờ'],
+            measure_distance: ['map', 'Đo khoảng cách'],
+            measure_polygon: ['map', 'Đo diện tích đa giác'],
+            gps_toggle: ['gps', 'GPS & sai số']
+        };
+        const gate = NAV_GATES[action];
+        if (gate && !guardFeature(gate[0], gate[1])) return;
+
         if (action === 'menu') {
             appNav.goToMenu();
         } else if (action === 'transform') {
@@ -2085,9 +2159,21 @@ const appNav = window.appNav = {
         } else if (action === 'datamgmt') {
             appNav.showScreen('datamgmt');
             appNav.setActiveMenuItem('drawerItem_datamgmt');
+        } else if (action === 'geodesy') {
+            appNav.showScreen('geodesy');
+            appNav.setActiveMenuItem('drawerItem_geodesy');
         } else if (action === 'about') {
             appNav.showScreen('about');
             appNav.setActiveMenuItem('drawerItem_about');
+        } else if (action === 'user_guide') {
+            appNav.setActiveMenuItem('drawerItem_user_guide');
+            if (typeof window !== 'undefined' && typeof window.open === 'function') window.open('user-guide.html', '_blank');
+        } else if (action === 'donate') {
+            appNav.setActiveMenuItem('drawerItem_donate');
+            if (typeof appDonate !== 'undefined' && appDonate.openModal) appDonate.openModal();
+        } else if (action === 'datetime') {
+            appNav.setActiveMenuItem('drawerItem_datetime');
+            if (typeof appModal !== 'undefined' && appModal.openDateTimeSettings) appModal.openDateTimeSettings();
         } else if (action === 'measure_distance') {
             appNav.setActiveMenuItem('drawerItem_measure_distance');
             appNav.openProjectMap(); // Mở bản đồ mới sạch theo yêu cầu
@@ -2303,6 +2389,7 @@ const appNav = window.appNav = {
     },
 
     openTransformMap(options = { mode: 'pick' }) {
+        if (!guardFeature('transform_map', 'Bản đồ chuyển đổi tọa độ')) return;
         AppState.prevScreen = (AppState.currentScreen && AppState.currentScreen !== 'transform_map') ? AppState.currentScreen : 'transform';
         AppState.currentScreen = 'transform_map';
         AppState.mapMode = 'transform_map';
@@ -2341,6 +2428,7 @@ const appNav = window.appNav = {
 
 
     openProjectMap(options = {}) {
+        if (!guardFeature('map', 'Bản đồ dự án & Mốc')) return;
         AppState.prevScreen = (AppState.currentScreen && AppState.currentScreen !== 'map') ? AppState.currentScreen : 'menu';
         AppState.currentScreen = 'map';
         AppState.mapMode = 'project';
@@ -2423,6 +2511,7 @@ const appNav = window.appNav = {
     },
 
     openCadMap(options = {}) { // openCadMap()
+        if (!guardFeature('cad_tool', 'MiniCAD')) return;
         AppState.prevScreen = (AppState.currentScreen && AppState.currentScreen !== 'map') ? AppState.currentScreen : 'menu';
         AppState.currentScreen = 'map';
         AppState.mapMode = 'cad';
@@ -3696,6 +3785,7 @@ const appTransform = {
     },
 
     openPickOnMap() {
+        if (!guardFeature('single_pick_map', 'Chấm tọa độ trên bản đồ')) return;
         let initLat = 0;
         let initLng = 0;
         const strLat = document.getElementById('txtWgsLat').value.trim();
@@ -3738,6 +3828,7 @@ const appTransform = {
     },
 
     toggleSingleAiExtract(show) {
+        if (show !== false && !guardFeature('single_ai_extract', 'Tách tọa độ bằng AI')) return;
         const box = document.getElementById('boxSingleAiExtract');
         if (!box) return;
         const nextOpen = (show === undefined) ? (box.style.display === 'none' || !box.style.display) : !!show;
@@ -3776,6 +3867,7 @@ const appTransform = {
     },
 
     runSingleAiExtract(rawOverride) {
+        if (!guardFeature('single_ai_extract', 'AI bóc tách tọa độ')) return null;
         const ta = document.getElementById('txtSingleAiExtract');
         const statusEl = document.getElementById('singleAiExtractStatus');
         const raw = (typeof rawOverride === 'string') ? rawOverride : (ta ? ta.value.trim() : '');
@@ -3990,6 +4082,9 @@ const appTransform = {
     },
 
     switchTransformSubTab(tab) {
+        if (tab === 'multi' && !guardFeature('transform_multi', 'Chuyển đổi hàng loạt')) return;
+        if (tab === 'rezone' && !guardFeature('rezone', 'Đổi KTT / múi chiếu')) return;
+        if (tab === 'livemap' && !guardFeature('transform_map', 'Bản đồ trực tiếp')) return;
         const btnSingle = document.getElementById('tabTransSingle');
         const btnMulti = document.getElementById('tabTransMulti');
         const btnLiveMap = document.getElementById('tabTransLiveMap');
@@ -4475,6 +4570,7 @@ const appTransform = {
     },
 
     sendSingleToMulti() {
+        if (!guardFeature('single_to_multi', 'Chuyển sang danh sách đa điểm')) return;
         const resX = document.getElementById('resVn2kX');
         const resY = document.getElementById('resVn2kY');
         const resLat = document.getElementById('resWgsLat');
@@ -5272,6 +5368,7 @@ const appTransform = {
     },
 
     savePointToCsv() {
+        if (!guardFeature('single_save', 'Lưu điểm vào CSV')) return;
         const strX = document.getElementById('txtVn2kX').value.trim();
         const strY = document.getElementById('txtVn2kY').value.trim();
         const strLat = document.getElementById('txtWgsLat').value.trim();
@@ -5359,6 +5456,7 @@ const appTransform = {
 
 
     viewConvertedOnMap() {
+        if (!guardFeature('transform_map', 'Xem vị trí điểm trên bản đồ')) return;
         let pt = AppState.lastConvertedPoint;
         if (!pt) {
             const strLat = document.getElementById('txtWgsLat').value.trim();
@@ -5405,6 +5503,7 @@ const appTransform = {
     },
 
     openExportSingleModal() {
+        if (!guardFeature('single_export', 'Xuất tệp đơn điểm')) return;
         let pt = AppState.lastConvertedPoint;
         if (!pt) {
             const strLat = document.getElementById('txtWgsLat')?.value.trim();
@@ -5607,6 +5706,7 @@ const appTransform = {
     },
 
     saveConvertedToProject(direct = false) {
+        if (!guardFeature('single_save', 'Lưu mốc vào dự án')) return;
         if (!direct && typeof document !== 'undefined' && document.getElementById('modalSingleSavePoints')) {
             this.openSaveSingleModal();
             return;
@@ -6208,6 +6308,7 @@ const appTransform = {
 
 
     openFullConvertedMap() {
+        if (!guardFeature('transform_map', 'Bản đồ chuyển đổi toàn màn hình')) return;
         appNav.openTransformMap({ mode: 'view' });
     }
 };
@@ -6994,6 +7095,7 @@ const appTransformMap = {
     },
 
     saveConvertedToProject() {
+        if (!guardFeature('single_save', 'Lưu mốc vào dự án')) return;
         const p = AppState.lastConvertedPoint;
         if (!p) {
             showToast("⚠️ Chưa có mốc chuyển đổi để lưu!", true);
@@ -7815,6 +7917,7 @@ const appGps = {
     },
 
     toggleTracking() {
+        if (!guardFeature('gps', 'GPS & theo dõi sai số')) return;
         triggerHaptic('medium');
         const btn = document.getElementById('btnHeaderGpsToggle');
         if (btn && btn.classList.contains('gps-error')) {
@@ -14570,6 +14673,7 @@ const appModal = {
     },
 
     openDateTimeSettings() {
+        if (!guardFeature('datetime', 'Cài đặt ngày giờ')) return;
         triggerHaptic('light');
         appModal.openUnifiedSettings('datetime');
     },
@@ -41895,14 +41999,51 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    // Hỗ trợ PWA Quick Action Shortcuts & Deep Linking (?screen=transform/map/stakeout/datamgmt/cad_tool)
+    // Khởi tạo Auth, Analytics & Auth UI (v2.9.0) an toàn, không lỗi khi chạy offline/kiểm thử
+    const syncGuestBodyClass = () => {
+        try {
+            if (typeof document !== 'undefined' && document.body) {
+                const isAuth = (typeof window !== 'undefined' && window.appAuth && typeof window.appAuth.isAuthenticated === 'function')
+                    ? window.appAuth.isAuthenticated()
+                    : true;
+                document.body.classList.toggle('is-guest', !isAuth);
+            }
+        } catch (_) {}
+    };
+    try {
+        if (typeof window !== 'undefined' && window.appAuth && typeof window.appAuth.init === 'function') {
+            Promise.resolve(window.appAuth.init()).then(syncGuestBodyClass).catch(() => syncGuestBodyClass());
+            if (typeof window.appAuth.onChange === 'function') {
+                window.appAuth.onChange(() => syncGuestBodyClass());
+            }
+            syncGuestBodyClass();
+        }
+    } catch (_) {}
+    try {
+        if (typeof window !== 'undefined' && window.appAnalytics && typeof window.appAnalytics.init === 'function') {
+            window.appAnalytics.init();
+        }
+    } catch (_) {}
+    try {
+        if (typeof window !== 'undefined' && window.appAuthUi && typeof window.appAuthUi.init === 'function') {
+            window.appAuthUi.init();
+        }
+    } catch (_) {}
+
+    // Hỗ trợ PWA Quick Action Shortcuts & Deep Linking (?screen=transform/map/stakeout/datamgmt/cad_tool/admin)
     try {
         if (typeof window !== 'undefined' && window.location && window.location.search) {
             const urlParams = new URLSearchParams(window.location.search);
             const targetScreen = urlParams.get('screen');
             if (targetScreen) {
                 setTimeout(() => {
-                    if (typeof appNav !== 'undefined' && typeof appNav.navigateTo === 'function') {
+                    if (targetScreen === 'admin') {
+                        if (typeof window !== 'undefined' && window.appAdmin && typeof window.appAdmin.open === 'function') {
+                            window.appAdmin.open();
+                        } else {
+                            guardFeature('admin_dashboard', 'Trang quản trị Admin');
+                        }
+                    } else if (typeof appNav !== 'undefined' && typeof appNav.navigateTo === 'function') {
                         appNav.navigateTo(targetScreen);
                     }
                 }, 120);

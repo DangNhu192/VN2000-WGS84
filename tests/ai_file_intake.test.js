@@ -111,7 +111,8 @@ test('5. P1 Cleanup: ALL 9/9 main screens (including #screen-menu) have 0 OS emo
   const aboutChunk = extractBalancedSection(html, 'screen-about');
   assert.ok(!profChunk.includes('$\\alpha$'), '#screen-profile must not leak raw LaTeX math');
   assert.ok(!aboutChunk.includes('$\\alpha$') && !aboutChunk.includes('$\\Delta H$'), '#screen-about must not leak raw LaTeX math');
-  assert.ok(aboutChunk.includes('2.8.79 Pro'), '#screen-about version must match 2.8.79 Pro');
+  const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+  assert.ok(aboutChunk.includes(`${pkgVersion} Pro`), `#screen-about version must match ${pkgVersion} Pro`);
 
   assert.ok(sylvaCss.includes('body:not(.field-mode) #screen-transform .tf-ai-box'), 'ui-sylva.css must style .tf-ai-box with Field Mode guard');
   assert.ok(sylvaCss.includes('body:not(.field-mode) #screen-profile .prof-kpi-box'), 'ui-sylva.css must style .prof-kpi-box with Field Mode guard');

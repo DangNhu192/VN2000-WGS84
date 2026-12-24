@@ -29,6 +29,92 @@
         historyIdx: -1
     };
 
+    // ---------------- Phân quyền & chế độ Landing AI ----------------
+    let landingMode = false;
+    const GUEST_ALLOWED_INTENTS = new Set([
+        'wgs2vn', 'vn2wgs', 'kttOf', 'kttInfo',
+        'help', 'identity', 'time', 'date', 'stop', 'theme', 'miniGuide'
+    ]);
+    const GUEST_ALLOWED_OPEN_TARGETS = new Set([
+        'transform', 'drawerItem_transform', 'single', 'drawerItem_single', 'drawerItem_transform_single',
+        'ktt', 'settings_ktt', 'drawerItem_ktt', 'drawerItem_settings_ktt',
+        'about', 'drawerItem_about', 'user_guide', 'drawerItem_user_guide', 'drawerItem_guide',
+        'donate', 'drawerItem_donate'
+    ]);
+    const GATED_TOOL_LABELS = {
+        cadAction: 'điều khiển MiniCAD',
+        cadSummary: 'thống kê MiniCAD',
+        earthView: 'Địa cầu 3D & ảnh vệ tinh lịch sử',
+        routeProject: 'tối ưu lộ trình',
+        stakeoutPoint: 'cắm mốc thực địa',
+        project: 'quản lý dự án & sổ đo',
+        switchProject: 'chuyển/tạo dự án',
+        savePoint: 'lưu mốc vào dự án',
+        findPoint: 'tìm mốc trong sổ đo',
+        checkData: 'kiểm tra số liệu dự án',
+        exportDrawing: 'xuất bản vẽ CAD/PDF/GIS',
+        distance: 'đo khoảng cách nâng cao',
+        distancePoints: 'đo khoảng cách giữa các mốc',
+        calcArea: 'tính diện tích đa giác',
+        rezone: 'quy đổi KTT/múi hàng loạt',
+        setProvince: 'đổi cài đặt KTT tỉnh',
+        setMui: 'đổi cài đặt múi chiếu',
+        mapLayer: 'điều khiển lớp bản đồ nâng cao',
+        gps: 'theo dõi GPS thực địa',
+        whereAmI: 'định vị GPS trực tiếp',
+        settings: 'cài đặt hệ thống',
+        appMode: 'chế độ ứng dụng',
+        selftest: 'tự kiểm thử hệ thống',
+        open: 'mở chức năng nâng cao'
+    };
+    const isAuthLoaded = () => !!(window.appAuth && typeof window.appAuth.canUse === 'function');
+    const isAuthenticatedUser = () => !!(window.appAuth && typeof window.appAuth.isAuthenticated === 'function' && window.appAuth.isAuthenticated());
+    const isAdminUser = () => !!(window.appAuth && typeof window.appAuth.isAdmin === 'function' && window.appAuth.isAdmin());
+    const isGuestUser = () => isAuthLoaded() && !isAuthenticatedUser();
+    function canUseFeature(key) {
+        if (!isAuthLoaded()) return true;
+        return !!window.appAuth.canUse(key);
+    }
+    function isIntentAllowedForGuest(intent, args) {
+        if (!isGuestUser()) return true;
+        if (GUEST_ALLOWED_INTENTS.has(intent)) return true;
+        if (intent === 'open') {
+            const target = args && args.target ? String(args.target) : '';
+            if (!target) return false;
+            return GUEST_ALLOWED_OPEN_TARGETS.has(target);
+        }
+        return false;
+    }
+    function openAuthModal(mode, featureLabel) {
+        if (window.appAuthUi && typeof window.appAuthUi.openModal === 'function') {
+            window.appAuthUi.openModal(mode || 'login');
+        } else if (window.appAuthUi && typeof window.appAuthUi.promptUpgrade === 'function') {
+            window.appAuthUi.promptUpgrade(featureLabel || '');
+        }
+    }
+    function openSinglePointTransform() {
+        if (ui && ui.isLanding && ui.isLanding()) {
+            ui.closeLanding('transform');
+            return;
+        }
+        if (typeof appNav !== 'undefined') {
+            if (typeof appNav.openTransformCoordScreen === 'function') appNav.openTransformCoordScreen('single');
+            else if (typeof appNav.showScreen === 'function') appNav.showScreen('transform');
+        }
+    }
+    function guestGateReply(featureLabel) {
+        const label = featureLabel || 'tính năng nâng cao này';
+        return {
+            text: `Khách chưa đăng nhập chỉ sử dụng được chuyển đổi tọa độ đơn điểm và hỏi đáp cơ bản.\nĐể sử dụng ${label}, vui lòng đăng nhập bằng Google hoặc tạo tài khoản miễn phí.`,
+            source: DEVICE,
+            speak: 'Tính năng này cần đăng nhập hoặc tạo tài khoản.',
+            actions: [
+                { label: 'Đăng nhập Google / Tạo tài khoản', run: () => openAuthModal('login', label) },
+                { label: 'Chuyển đổi đơn điểm', run: () => openSinglePointTransform() }
+            ]
+        };
+    }
+
     // ---------------- Trạng thái app (đọc an toàn) ----------------
     const S = () => (typeof AppState !== 'undefined' ? AppState : {});
     function ktt() {
@@ -100,16 +186,21 @@
             if (typeof convertWgsToVn2k !== 'function') return fail('Chưa nạp xong thuật toán chuyển đổi.');
             const r = convertWgsToVn2k(lat, lng, k.val, k.k0);
             const pt = { lat, lng, X: r.X, Y: r.Y, name: saveAs || 'Điểm từ trợ lý', source: 'transform' };
+            const guest = isGuestUser();
             let text = `WGS-84 ${C.fmtDeg(lat)}, ${C.fmtDeg(lng)}\n→ VN-2000: X = ${C.fmtM(r.X)} m; Y = ${C.fmtM(r.Y)} m\n${kttLabel(k)}`;
-            if (saveAs) {
+            if (saveAs && !guest) {
                 const sv = savePointToProject(pt, saveAs, saveNote || 'Lưu từ Trợ lý');
                 if (sv.ok) text += `\n✅ Đã lưu mốc "${sv.name}" vào dự án ${sv.project}.`;
+            } else if (saveAs && guest) {
+                text += '\nℹ️ Đăng nhập hoặc tạo tài khoản để lưu mốc vào dự án.';
             }
-            const acts = [mapAction(lat, lng, pt.name)];
-            if (!saveAs) acts.push({ label: 'Lưu vào dự án', run: () => run('lưu điểm vừa chuyển vào dự án') });
-            acts.push({ label: 'Cắm mốc', run: () => openStakeoutForPoint(pt) });
+            const acts = guest
+                ? [{ label: 'Đăng nhập Google / Tạo tài khoản', run: () => openAuthModal('login', 'lưu mốc & xem bản đồ') }]
+                : [mapAction(lat, lng, pt.name)];
+            if (!guest && !saveAs) acts.push({ label: 'Lưu vào dự án', run: () => run('lưu điểm vừa chuyển vào dự án') });
+            if (!guest) acts.push({ label: 'Cắm mốc', run: () => openStakeoutForPoint(pt) });
             const out = { text, source: DEVICE, point: pt, copy: `${r.X.toFixed(3)}\t${r.Y.toFixed(3)}`, speak: `X bằng ${Math.round(r.X)} mét, Y bằng ${Math.round(r.Y)} mét.`, actions: acts };
-            if (showOnMap) out.after = () => mapAction(lat, lng, pt.name).run();
+            if (showOnMap && !guest) out.after = () => mapAction(lat, lng, pt.name).run();
             return out;
         },
         vn2wgs({ X, Y, showOnMap, saveAs, saveNote }) {
@@ -117,18 +208,23 @@
             if (typeof convertVn2kToWgs !== 'function') return fail('Chưa nạp xong thuật toán chuyển đổi.');
             const r = convertVn2kToWgs(X, Y, k.val, k.k0);
             const ok = r.lat > 7 && r.lat < 24.5 && r.lng > 101 && r.lng < 118;
+            const guest = isGuestUser();
             const pt = ok ? { lat: r.lat, lng: r.lng, X, Y, name: saveAs || 'Điểm từ trợ lý', source: 'transform' } : null;
             let text = `VN-2000 X = ${C.fmtM(X)} m; Y = ${C.fmtM(Y)} m (${kttLabel(k)})\n→ WGS-84: ${C.fmtDeg(r.lat)}, ${C.fmtDeg(r.lng)}` +
                 (ok ? '' : '\n⚠️ Kết quả nằm ngoài lãnh thổ Việt Nam — kiểm tra lại KTT hoặc thứ tự X, Y.');
-            if (saveAs && pt) {
+            if (saveAs && pt && !guest) {
                 const sv = savePointToProject(pt, saveAs, saveNote || 'Lưu từ Trợ lý');
                 if (sv.ok) text += `\n✅ Đã lưu mốc "${sv.name}" vào dự án ${sv.project}.`;
+            } else if (saveAs && guest) {
+                text += '\nℹ️ Đăng nhập hoặc tạo tài khoản để lưu mốc vào dự án.';
             }
-            const acts = ok ? [mapAction(r.lat, r.lng, pt.name)] : [];
-            if (ok && !saveAs) acts.push({ label: 'Lưu vào dự án', run: () => run('lưu điểm vừa chuyển vào dự án') });
-            if (ok) acts.push({ label: 'Cắm mốc', run: () => openStakeoutForPoint(pt) });
+            const acts = guest
+                ? [{ label: 'Đăng nhập Google / Tạo tài khoản', run: () => openAuthModal('login', 'lưu mốc & xem bản đồ') }]
+                : (ok ? [mapAction(r.lat, r.lng, pt.name)] : []);
+            if (!guest && ok && !saveAs) acts.push({ label: 'Lưu vào dự án', run: () => run('lưu điểm vừa chuyển vào dự án') });
+            if (!guest && ok) acts.push({ label: 'Cắm mốc', run: () => openStakeoutForPoint(pt) });
             const out = { text, source: DEVICE, point: pt, copy: `${r.lat.toFixed(7)}, ${r.lng.toFixed(7)}`, speak: 'Đã chuyển sang WGS 84.', actions: acts };
-            if (showOnMap && ok) out.after = () => mapAction(r.lat, r.lng, pt.name).run();
+            if (showOnMap && ok && !guest) out.after = () => mapAction(r.lat, r.lng, pt.name).run();
             return out;
         },
         distance({ p1, p2 }) {
@@ -1065,6 +1161,10 @@
                 (/(xem|mo|hien).*(diem do|diem vua|diem nay|toa do do|toa do vua).*(ban do)/.test(fp))
             );
             if (asksViewLastOnMap) {
+                if (isGuestUser()) {
+                    ui.bot(guestGateReply('xem điểm trên bản đồ'));
+                    continue;
+                }
                 if (lastPoint.source === 'project') {
                     projectMapAction(lastPoint.lat, lastPoint.lng, lastPoint.name || 'Mốc dự án', lastPoint.project).run();
                     ui.bot({ text: `Đã mở Bản đồ dự án tại mốc "${lastPoint.name || 'vừa tìm'}".`, source: DEVICE });
@@ -1144,6 +1244,9 @@
                     actions: sugActs,
                     speak: 'Xin lỗi, tôi chưa hiểu chắc. Bạn thử chọn gợi ý hoặc hỏi về chức năng trong ứng dụng nhé.'
                 };
+            } else if (!isIntentAllowedForGuest(r.intent, r.args)) {
+                res = guestGateReply(GATED_TOOL_LABELS[r.intent] || 'tính năng nâng cao này');
+                session.lastIntent = r.intent;
             } else {
                 try { res = await tools[r.intent](r.args || {}); } catch (e) { res = fail('Lỗi khi thực hiện: ' + e.message); }
                 if (viaAi === 'mini') {
@@ -1681,6 +1784,11 @@
             };
         },
         handleAttachedRun(text, parsed) {
+            if (isGuestUser()) {
+                ui.user(text ? `[File: ${parsed && parsed.fileName ? parsed.fileName : 'tệp'}]` + ` ${text}` : `[File: ${parsed && parsed.fileName ? parsed.fileName : 'tệp'}]`);
+                ui.bot(guestGateReply('nhập & xử lý tệp dữ liệu hàng loạt (CSV, Excel, KMZ, ảnh OCR)'));
+                return;
+            }
             const q = C.fold(text || '');
             ui.user(text ? `[File: ${parsed.fileName}] ${text}` : `[File: ${parsed.fileName}]`);
             if (!parsed.ok) { ui.bot(this.buildSummaryReply(parsed)); return; }
@@ -1725,6 +1833,10 @@
         const qFold = C.fold(text);
         if (/^(hoan tac lan luu cuoi|hoan tac luu|undo luu|quay lai lan luu|huy lan luu cuoi)\b/.test(qFold)) {
             ui.user(text);
+            if (isGuestUser()) {
+                ui.bot(guestGateReply('hoàn tác lưu sổ đo dự án'));
+                return;
+            }
             const r = undoLastSave();
             ui.bot({ text: r.text, source: DEVICE });
             return;
@@ -1735,27 +1847,41 @@
 
     // ---------------- Giao diện thông minh theo ngữ cảnh màn hình ----------------
     function getContextChips() {
+        if (isGuestUser()) {
+            return [
+                'Chuyển đổi đơn điểm',
+                'Đăng nhập Google / Tạo tài khoản',
+                'WGS-84 → VN-2000',
+                'VN-2000 → WGS-84',
+                'Giúp'
+            ];
+        }
         const s = S();
         const scr = s.currentScreen || 'menu';
         const mode = s.mapMode || '';
         const pts = activePoints();
         const firstPt = pts[0] && pts[0].name ? pts[0].name : 'M1';
+        let chips;
         if (scr === 'map' && mode === 'cad') {
-            return ['Mở trình bày bản đồ', 'Thống kê MiniCAD', 'Mở bảng kê MiniCAD', 'Xuất PDF A3', 'Zoom toàn cảnh bản vẽ', 'Bật quy hoạch'];
+            chips = ['Mở trình bày bản đồ', 'Thống kê MiniCAD', 'Mở bảng kê MiniCAD', 'Xuất PDF A3', 'Zoom toàn cảnh bản vẽ', 'Bật quy hoạch'];
+        } else if (scr === 'map' && mode === 'project') {
+            chips = ['Bật địa cầu 3D', 'Mở ảnh vệ tinh lịch sử', 'Bật quy hoạch', 'Đổi nền địa hình', `Tìm mốc ${firstPt}`, 'Tối ưu lộ trình'];
+        } else if (scr === 'stakeout') {
+            chips = ['Vị trí của tôi', 'Bật GPS', `Cắm mốc ${firstPt}`, 'Bật chế độ thực địa', 'Kiểm tra số liệu'];
+        } else if (scr === 'routing') {
+            chips = ['Tối ưu lộ trình xe máy', 'Tối ưu lộ trình ô tô', 'Tối ưu lộ trình từ vị trí hiện tại', 'Bật GPS'];
+        } else if (scr === 'datamgmt') {
+            chips = ['Kiểm tra số liệu', 'Xuất PDF A3', 'Tối ưu lộ trình', 'Danh sách dự án', 'Kiểm thử'];
+        } else {
+            chips = ['Bật địa cầu 3D', 'Làm sao xuất file AutoCAD?', 'Kiểm tra số liệu', 'Vị trí của tôi', 'Mở trình bày bản đồ', 'Bật quy hoạch', 'Kiểm thử', 'Giúp'];
         }
-        if (scr === 'map' && mode === 'project') {
-            return ['Bật địa cầu 3D', 'Mở ảnh vệ tinh lịch sử', 'Bật quy hoạch', 'Đổi nền địa hình', `Tìm mốc ${firstPt}`, 'Tối ưu lộ trình'];
+        if (isAuthenticatedUser()) {
+            chips.unshift('Mở Menu chức năng');
         }
-        if (scr === 'stakeout') {
-            return ['Vị trí của tôi', 'Bật GPS', `Cắm mốc ${firstPt}`, 'Bật chế độ thực địa', 'Kiểm tra số liệu'];
+        if (isAdminUser()) {
+            chips.unshift('Quản trị Admin');
         }
-        if (scr === 'routing') {
-            return ['Tối ưu lộ trình xe máy', 'Tối ưu lộ trình ô tô', 'Tối ưu lộ trình từ vị trí hiện tại', 'Bật GPS'];
-        }
-        if (scr === 'datamgmt') {
-            return ['Kiểm tra số liệu', 'Xuất PDF A3', 'Tối ưu lộ trình', 'Danh sách dự án', 'Kiểm thử'];
-        }
-        return ['Bật địa cầu 3D', 'Làm sao xuất file AutoCAD?', 'Kiểm tra số liệu', 'Vị trí của tôi', 'Mở trình bày bản đồ', 'Bật quy hoạch', 'Kiểm thử', 'Giúp'];
+        return chips;
     }
 
     /** Gợi ý trực tiếp khi đang gõ (kết hợp tên mốc dự án thực tế + mẫu lệnh). */
@@ -1866,7 +1992,7 @@
             document.body.appendChild(d);
             this.el = d;
             this.refreshQuick();
-            $('aiCloseBtn').onclick = () => this.close();
+            $('aiCloseBtn').onclick = () => { if (this.isLanding()) this.closeLanding(); else this.close(); };
             $('aiClearBtn').onclick = () => this.clearChat();
             $('aiCfgBtn').onclick = () => { $('aiCfg').hidden = !$('aiCfg').hidden; this.refreshLlm(); };
             const sp = $('aiSpeakBtn');
@@ -1876,6 +2002,13 @@
             if (!voice.canSpeak()) sp.hidden = true;
             const handlePickedFile = async file => {
                 if (!file) return;
+                if (isGuestUser()) {
+                    fileIntake.pending = null;
+                    this.renderFileChip();
+                    this.user(`[File: ${file.name}]`);
+                    this.bot(guestGateReply('nhập & xử lý tệp dữ liệu hàng loạt (CSV, Excel, KMZ, ảnh OCR)'));
+                    return;
+                }
                 this.setFileProgress(8, `Đang đọc "${file.name}"…`);
                 this.thinking(true, `Đang đọc "${file.name}"…`);
                 try {
@@ -1929,7 +2062,22 @@
                 const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
                 if (f) handlePickedFile(f);
             });
-            $('aiQuick').onclick = e => { const b = e.target.closest('.ai-chip'); if (b) send(b.textContent); };
+            $('aiQuick').onclick = e => {
+                const b = e.target.closest('.ai-chip');
+                if (!b) return;
+                const label = (b.textContent || '').trim();
+                if (label === 'Chuyển đổi đơn điểm') { openSinglePointTransform(); return; }
+                if (label === 'Đăng nhập Google / Tạo tài khoản') { openAuthModal('login'); return; }
+                if (label === 'WGS-84 → VN-2000') { send('10.7769 106.7009'); return; }
+                if (label === 'VN-2000 → WGS-84') { send('1191942.305 603797.261'); return; }
+                if (label === 'Mở Menu chức năng') { this.closeLanding('menu'); return; }
+                if (label === 'Quản trị Admin') {
+                    if (this.isLanding()) this.closeLanding('none');
+                    if (window.appAdmin && typeof window.appAdmin.open === 'function') window.appAdmin.open();
+                    return;
+                }
+                send(label);
+            };
             $('aiSuggest').onclick = e => {
                 const b = e.target.closest('.ai-sug-item');
                 if (!b) return;
@@ -2040,13 +2188,33 @@
                 try { const a = await cloud.ask('mở bản đồ dự án'); st.textContent = a && a.call ? `✓ Kết nối được — máy chủ hiểu câu thử thành lệnh "${a.call.intent}".` : '⚠️ Kết nối được nhưng máy chủ không trả về lệnh của app (mô hình có hỗ trợ tool calling không?).'; }
                 catch (e) { st.textContent = '⚠️ ' + (e.message === 'not_configured' ? 'Máy chủ chung chưa cấu hình khóa AI (AI Mini trên máy vẫn đang hoạt động bình thường).' : e.message); }
             };
-            document.addEventListener('keydown', e => { if (e.key === 'Escape' && !d.hidden) this.close(); });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape' && !d.hidden) {
+                    if (this.isLanding()) return; // Không đóng AI landing thành màn hình trống
+                    this.close();
+                }
+            });
             this.welcome();
             this.refreshLlm();
+            bindAuthListener();
             return d;
         },
         welcome() {
             const ready = miniAi.ready() && miniAi.enabled();
+            if (isGuestUser()) {
+                const guestIntro = ready
+                    ? 'Xin chào! Tôi là **Trợ lý AI Mini VN2000** (chạy trực tiếp trên máy không cần mạng). Bạn đang dùng chế độ **Khách** — có thể chuyển đổi tọa độ đơn điểm ngay tại đây hoặc nhấn **Chuyển đổi đơn điểm**.'
+                    : 'Xin chào! Bạn đang dùng chế độ **Khách** — có thể chuyển đổi tọa độ đơn điểm ngay tại đây.';
+                this.bot({
+                    text: guestIntro + '\n• Gõ tọa độ WGS-84 → VN-2000: "10.7769 106.7009"\n• Gõ tọa độ VN-2000 → WGS-84: "1191942.305 603797.261"\n• Tra cứu KTT: "KTT TP.HCM" · Đăng nhập Google hoặc tạo tài khoản để mở toàn bộ MiniCAD, Bản đồ dự án, nhập file & xuất bản vẽ.',
+                    source: ready ? 'mini_guide' : DEVICE,
+                    actions: [
+                        { label: 'Chuyển đổi đơn điểm', run: () => openSinglePointTransform() },
+                        { label: 'Đăng nhập Google / Tạo tài khoản', run: () => openAuthModal('login') }
+                    ]
+                });
+                return;
+            }
             const intro = ready
                 ? 'Xin chào! Tôi là **Trợ lý AI Mini VN2000** (đã huấn luyện riêng cho app, chạy trực tiếp trên máy không cần mạng). Bạn có thể ra lệnh tự nhiên hoặc hỏi cách dùng bất kỳ tính năng nào:'
                 : 'Xin chào! Tôi chạy ngay trên máy này, không cần mạng. Thử gõ hoặc nói:';
@@ -2065,7 +2233,13 @@
         refreshQuick() {
             const q = $('aiQuick');
             if (!q) return;
-            q.innerHTML = getContextChips().map(c => `<button type="button" class="ai-chip">${esc(c)}</button>`).join('');
+            q.innerHTML = getContextChips().map(c => {
+                const cls = c === 'Chuyển đổi đơn điểm' ? 'ai-chip is-primary'
+                    : c === 'Đăng nhập Google / Tạo tài khoản' ? 'ai-chip is-auth'
+                    : c === 'Quản trị Admin' ? 'ai-chip is-admin'
+                    : 'ai-chip';
+                return `<button type="button" class="${cls}">${esc(c)}</button>`;
+            }).join('');
         },
         updateSuggest(val) {
             const box = $('aiSuggest');
@@ -2081,10 +2255,66 @@
             this.sugIdx = -1;
             if (box) { box.hidden = true; box.innerHTML = ''; }
         },
-        open() { this.build(); this.refreshQuick(); this.refreshLlm(); cloud.probe().then(() => this.refreshLlm()); this.el.hidden = false; document.body.classList.add('ai-open'); this.el.classList.remove('is-min'); setTimeout(() => { const i = $('aiText'); if (i && matchMedia('(pointer: fine)').matches) i.focus(); }, 50); syncBtn(); },
-        close() { if (!this.el) return; this.hideSuggest(); this.el.hidden = true; document.body.classList.remove('ai-open'); voice.stopAll(); syncBtn(); },
-        toggle() { if (!this.el || this.el.hidden) this.open(); else this.close(); },
-        minimize() { if (this.el && matchMedia('(max-width: 767px)').matches) this.close(); },
+        isLanding() {
+            return !!(landingMode && this.el && !this.el.hidden && this.el.classList.contains('is-landing'));
+        },
+        setLandingMode(on) {
+            const flag = Boolean(on);
+            if (flag) this.build();
+            landingMode = flag;
+            if (this.el) this.el.classList.toggle('is-landing', flag);
+            if (document.body) document.body.classList.toggle('ai-landing', flag);
+            const closeBtn = $('aiCloseBtn');
+            if (closeBtn) {
+                const label = flag ? (isGuestUser() ? 'Chuyển đổi đơn điểm' : 'Mở Menu chức năng') : 'Đóng';
+                closeBtn.setAttribute('title', label);
+                closeBtn.setAttribute('aria-label', label);
+            }
+            this.refreshQuick();
+        },
+        openLanding() {
+            this.build();
+            this.setLandingMode(true);
+            this.refreshLlm();
+            cloud.probe().then(() => this.refreshLlm());
+            this.el.hidden = false;
+            document.body.classList.add('ai-open');
+            this.el.classList.remove('is-min');
+            setTimeout(() => {
+                const i = $('aiText');
+                if (i && typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches) i.focus();
+            }, 50);
+            syncBtn();
+        },
+        closeLanding(target) {
+            landingMode = false;
+            if (this.el) {
+                this.el.classList.remove('is-landing');
+                this.el.hidden = true;
+            }
+            if (document.body) {
+                document.body.classList.remove('ai-landing');
+                document.body.classList.remove('ai-open');
+            }
+            this.hideSuggest();
+            voice.stopAll();
+            syncBtn();
+            if (target === 'none') return;
+            const dest = target || (isGuestUser() ? 'transform' : 'menu');
+            if (dest === 'transform' && typeof appNav !== 'undefined') {
+                if (typeof appNav.openTransformCoordScreen === 'function') appNav.openTransformCoordScreen('single');
+                else if (typeof appNav.showScreen === 'function') appNav.showScreen('transform');
+            } else if (dest === 'menu' && typeof appNav !== 'undefined') {
+                if (typeof appNav.goToMenu === 'function') appNav.goToMenu();
+                else if (typeof appNav.showScreen === 'function') appNav.showScreen('menu');
+            } else if (dest === 'admin' && window.appAdmin && typeof window.appAdmin.open === 'function') {
+                window.appAdmin.open();
+            }
+        },
+        open() { this.build(); this.setLandingMode(false); this.refreshQuick(); this.refreshLlm(); cloud.probe().then(() => this.refreshLlm()); this.el.hidden = false; document.body.classList.add('ai-open'); this.el.classList.remove('is-min'); setTimeout(() => { const i = $('aiText'); if (i && matchMedia('(pointer: fine)').matches) i.focus(); }, 50); syncBtn(); },
+        close() { if (!this.el) return; this.hideSuggest(); this.el.classList.remove('is-landing'); landingMode = false; this.el.hidden = true; document.body.classList.remove('ai-open'); document.body.classList.remove('ai-landing'); voice.stopAll(); syncBtn(); },
+        toggle() { if (!this.el || this.el.hidden) this.open(); else if (this.isLanding()) this.closeLanding(); else this.close(); },
+        minimize() { if (this.isLanding()) return; if (this.el && matchMedia('(max-width: 767px)').matches) this.close(); },
         push(html, cls) {
             const log = $('aiLog');
             const row = document.createElement('div');
@@ -2162,12 +2392,63 @@
         }
     };
 
+    let authListenerBound = false;
+    function bindAuthListener() {
+        if (authListenerBound) return;
+        if (window.appAuth && typeof window.appAuth.onChange === 'function') {
+            authListenerBound = true;
+            window.appAuth.onChange(() => {
+                if (ui.el) {
+                    ui.refreshQuick();
+                    const closeBtn = $('aiCloseBtn');
+                    if (closeBtn && ui.isLanding()) {
+                        const label = isGuestUser() ? 'Chuyển đổi đơn điểm' : 'Mở Menu chức năng';
+                        closeBtn.setAttribute('title', label);
+                        closeBtn.setAttribute('aria-label', label);
+                    }
+                    const log = $('aiLog');
+                    if (log && log.children.length <= 1) {
+                        log.innerHTML = '';
+                        ui.welcome();
+                    }
+                }
+            });
+        }
+    }
+
+    function maybeAutoOpenLanding() {
+        bindAuthListener();
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            if (params.get('screen')) return false;
+            ui.openLanding();
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
     function syncBtn() {
         const b = $('btnHeaderAssistant');
         if (b) b.setAttribute('aria-expanded', String(!!(ui.el && !ui.el.hidden)));
     }
 
-    window.appAssistant = { open: () => ui.open(), close: () => ui.close(), toggle: () => ui.toggle(), send, selfTest, miniAi, llm, voice, cloud, tools, session, getContextChips, fileIntake, undoLastSave, getLastSave };
+    window.appAssistant = {
+        open: () => ui.open(),
+        close: () => ui.close(),
+        toggle: () => ui.toggle(),
+        openLanding: () => ui.openLanding(),
+        closeLanding: target => ui.closeLanding(target),
+        setLandingMode: on => ui.setLandingMode(on),
+        isLanding: () => ui.isLanding(),
+        send, selfTest, miniAi, llm, voice, cloud, tools, session, getContextChips, fileIntake, undoLastSave, getLastSave
+    };
+    bindAuthListener();
+    if (document.readyState !== 'loading') {
+        maybeAutoOpenLanding();
+    } else if (document.addEventListener) {
+        document.addEventListener('DOMContentLoaded', maybeAutoOpenLanding, { once: true });
+    }
     // Trình duyệt nạp danh sách giọng đọc không đồng bộ.
     if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => { /* chỉ để kích nạp */ });
 })();

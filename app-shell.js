@@ -207,11 +207,32 @@
         const total = model.reduce((n, g) => n + g.items.length, 0);
         const chips = [{ id: 'all', chip: en ? 'All' : 'Tất cả' }].concat(model)
             .map(g => `<button type="button" class="fi-chip" data-fi-chip="${g.id}" aria-pressed="${sc.group === g.id}">${esc(g.chip)}</button>`).join('');
-        const row = it => `<button type="button" class="fi-row" data-fi-target="${it.id}"${it.current ? ' aria-current="page"' : ''}>` +
-            `<span class="fi-icon">${svg(it.icon, 20)}</span>` +
-            `<span class="fi-text"><span class="fi-name">${esc(it.name)}</span><span class="fi-sub">${esc(it.sub)}</span></span>` +
-            (it.pinned ? `<span class="fi-end fi-star">${svg(ICON.star, 18, 'role="img" aria-label="' + (en ? 'On Home' : 'Đang hiện trên Trang chủ') + '"')}</span>`
-                : `<span class="fi-end">${svg(ICON.chevron, 18)}</span>`) + '</button>';
+        const GUEST_ITEM_ALLOW = new Set([
+            'drawerItem_home',
+            'drawerItem_transform',
+            'drawerItem_settings_ktt',
+            'drawerItem_user_guide',
+            'drawerItem_about',
+            'drawerItem_donate',
+            'drawerItem_ai'
+        ]);
+        const isGuestMode = () => {
+            if (typeof document === 'undefined' || !document.body) return false;
+            if (document.body.classList.contains('is-guest')) return true;
+            if (typeof root !== 'undefined' && root.appAuth && typeof root.appAuth.isAuthenticated === 'function') {
+                return !root.appAuth.isAuthenticated();
+            }
+            return false;
+        };
+        const guestLocked = isGuestMode();
+        const row = it => {
+            const locked = guestLocked && !GUEST_ITEM_ALLOW.has(it.id);
+            return `<button type="button" class="fi-row${locked ? ' is-guest-locked' : ''}" data-fi-target="${it.id}"${it.current ? ' aria-current="page"' : ''}${locked ? ' data-guest-locked="1"' : ''}>` +
+                `<span class="fi-icon">${svg(it.icon, 20)}</span>` +
+                `<span class="fi-text"><span class="fi-name">${esc(it.name)}</span><span class="fi-sub">${esc(it.sub)}</span></span>` +
+                (it.pinned ? `<span class="fi-end fi-star">${svg(ICON.star, 18, 'role="img" aria-label="' + (en ? 'On Home' : 'Đang hiện trên Trang chủ') + '"')}</span>`
+                    : `<span class="fi-end">${svg(ICON.chevron, 18)}</span>`) + '</button>';
+        };
         const home = sc.home && !fold(q).trim() && sc.group === 'all'
             ? `<button type="button" class="fi-row fi-home" data-fi-target="drawerItem_home"${(typeof AppState !== 'undefined' && AppState.currentScreen === 'menu') ? ' aria-current="page"' : ''}>` +
               `<span class="fi-icon">${svg(ICON.home, 20)}</span><span class="fi-text"><span class="fi-name">${en ? 'Home' : 'Trang chủ'}</span></span></button>` : '';

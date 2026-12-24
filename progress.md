@@ -3,11 +3,30 @@
 ## Thông tin dự án
 - **Dự án**: VN2000-PWA (WGS84 - VN2000 Pro Geodetic Survey App)
 - **Kiến trúc Harness**: Harness-Kit + Antigravity-Harness (L3 Architecture Factory)
-- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 801/801 bài test đạt 100%.
+- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 875/875 bài test đạt 100%.
 
 ---
 
 ## Nhật ký tiến độ gần nhất
+
+### [2026-12-23] WP-V290-AI-AUTH-ADMIN: AI-First Landing, Google/Local Auth, Guest Gating, Thống Kê Truy Cập & Admin Dashboard (v2.9.0 — F-033)
+- **Yêu cầu từ người dùng**: Vào app là trò chuyện AI ngay; đăng nhập Google hoặc tạo tài khoản cục bộ; khách chưa đăng nhập chỉ dùng chuyển đổi đơn điểm; thanh thống kê lượt đã/đang truy cập & khu vực (VN / quốc gia khác); trang thống kê & quản lý chuyên nghiệp cho admin `dnpn.ttqt@gmail.com` (Google Sign-In).
+- **Đã triển khai**:
+  1. **AI-first landing (`assistant.js`, `ui-assistant.css`)**: Tự động mở `#aiPanel` ở chế độ landing khi không có `?screen=` (`maybeAutoOpenLanding`, `openLanding`, `closeLanding`, `isLanding`); khóa `Escape` khi ở landing mode; tách riêng khỏi 9 màn hình chính (`AGENTS.md §2`).
+  2. **Auth & Google Sign-In (`api/auth.js`, `src/core/auth_service.js`, `src/ui/auth_admin_ui.js`, `src/ui/auth_admin.css`)**: Xác thực Google ID token (`oauth2.googleapis.com/tokeninfo`, cookie HMAC-SHA256 `vn2k_session`), đăng ký/đăng nhập cục bộ PBKDF2 (`SHA-256`, 100.000 vòng + salt ngẫu nhiên); chống giả mạo admin qua tài khoản cục bộ (`dnpn.ttqt@gmail.com` bắt buộc `provider === 'google' && verified === true && role === 'admin'`).
+  3. **Guest single-point gating & Remediation R2 (`app.js`, `app-shell.js`, `assistant.js`)**: Chỉ mở 12 key public/đơn điểm cho khách; bổ sung `guardFeature` cho `appGps.toggleTracking()`, `appModal.openDateTimeSettings()`, `appTransform.toggleSingleAiExtract()`, `openTransformMap()`, `openProjectMap()`, `openCadMap()` và alias `SCREEN_GATES['transform_map']`; thay regex lỏng `/transform|single/` trong `assistant.js` bằng allowlist nghiêm ngặt `GUEST_ALLOWED_OPEN_TARGETS` (chặn `drawerItem_transform_map`).
+  4. **Visitor/region analytics bar (`api/analytics.js`, `src/core/analytics_service.js`)**: Hiển thị lượt đã/đang truy cập và khu vực (`VN` / `OTHER` / `UNKNOWN`) trung thực, không hardcode số giả; dán nhãn rõ phạm vi `global` / `server-memory` / `local`.
+  5. **Admin Dashboard (`api/admin.js`, `src/ui/admin_dashboard.js`, `src/ui/admin_dashboard.css`)**: Mount `#screen-admin` trực tiếp trên `document.body` (ngoài 9 màn hình chính), chỉ truy cập được bởi Google Admin `dnpn.ttqt@gmail.com`.
+  6. **Service Worker bypass & semver tests (`sw.js`, 4 test files)**: Bypass exact `/api` và `/api/*` cùng các host auth/analytics động trong `sw.js`; nâng cấp 4 file test cũ (`audit_remediation_regression`, `planning_map_integration`, `pwa_production_optimization`, `route_optimization`) sang so sánh semver `[major, minor, patch]` thay vì regex cứng `v2.8.x`.
+- **Kiểm thử & Xác thực**:
+  - Targeted Remediation R2 (9 file: `audit_remediation_regression`, `planning_map_integration`, `pwa_production_optimization`, `route_optimization`, `ai_landing_mode`, `guest_gating_unit`, `e2e_v290_auth_ai_admin`, `sw_update_flow`, `js_syntax_all`): **103/103 PASS (0 fail, 4.3s)**.
+  - Kiểm tra 6 điểm đối kháng Challenger 2 (guard `toggleTracking`, `openDateTimeSettings`, `toggleSingleAiExtract`, `openTransformMap`/`openProjectMap`/`openCadMap`, allowlist `assistant.js`, bypass exact `/api` ở `sw.js`): **PASS**.
+  - Đồng bộ kiểm thử API Service Worker: `tests/auth_analytics_api.test.js:491` được cập nhật khớp chính xác với biểu thức đã siết chặt trong `sw.js:119` (`(url.pathname === '/api' || url.pathname.startsWith('/api/'))`).
+  - **`reviewer_gen2`**: `node --test tests/*.test.js` → **875/875 PASS**, 0 fail, 0 skipped, 0 cancelled, 0 todo, exit code `0`, duration `139.64 s`.
+  - **`auditor_gen2`**: **CLEAN** (khớp chính xác sửa đổi 1 dòng, không nới lỏng/bypass, không có thay đổi ngoài phạm vi).
+  - **Các cổng R2/Iter1 trước đó**: `auditor_1`: **CLEAN**, `auditor_1_r2`: **CLEAN** (67/67), `reviewer_2`: **APPROVE**, `challenger_1`: **APPROVE**, `challenger_2_r2`: **APPROVE** (21/21).
+
+---
 
 ### [2026-12-23] WP-P2-UNDO-MENU-V2879: P2 "Hoàn Tác Lần Lưu Cuối" `#aiPanel` & Liên Thông + Tái Cấu Trúc Menu Chức Năng (v2.8.79 — F-032)
 - **Yêu cầu từ người dùng**: `Làm P2 — thêm nút "Hoàn tác lần lưu cuối" trong #aiPanel. kiểm tra các chức năng chưa được tạo liên thông phù hợp, tái cấu trúc lại menu chức năng do người dùng phản ánh hiện tại khó sử dụng và chưa hiểu được cách bố trí các chức năng`.

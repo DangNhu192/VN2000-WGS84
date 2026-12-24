@@ -33,7 +33,11 @@ test('=== 2. KIỂM THỬ CHIẾN LƯỢC SERVICE WORKER (SW.JS) VÀ CACHE OFFLI
     assert.ok(fs.existsSync(swPath), 'Tệp sw.js phải tồn tại');
 
     const swContent = fs.readFileSync(swPath, 'utf8');
-    assert.ok(/CACHE_NAME = 'vn2000-pro-v2\.8\.\d+'/.test(swContent), 'CACHE_NAME phải nâng cấp lên v2.8.x');
+    const swVerMatch = swContent.match(/CACHE_NAME = 'vn2000-pro-v(\d+)\.(\d+)\.(\d+)'/);
+    assert.ok(swVerMatch, 'CACHE_NAME phải có định dạng semver vn2000-pro-vX.Y.Z');
+    const [swMaj, swMin, swPat] = swVerMatch.slice(1).map(Number);
+    const swAtLeast280 = swMaj > 2 || (swMaj === 2 && (swMin > 8 || (swMin === 8 && swPat >= 0)));
+    assert.ok(swAtLeast280, `CACHE_NAME phải tối thiểu v2.8.0 (hiện tại: ${swMaj}.${swMin}.${swPat})`);
     assert.ok(swContent.includes('!req.url.startsWith(\'http\')'), 'Phải có guard kiểm tra http/https tránh lỗi protocol ngoại vi');
     assert.ok(swContent.includes('caches.open(CACHE_NAME)'), 'Phải mở đúng CACHE_NAME');
     assert.ok(swContent.includes('self.skipWaiting()'), 'Phải kích hoạt skipWaiting để cài đặt nhanh');
@@ -90,8 +94,14 @@ test('=== 4. KIỂM THỬ ĐỒNG BỘ PHIÊN BẢN VÀ META TAGS TRONG INDEX.HT
     const html = fs.readFileSync(htmlPath, 'utf8');
 
     assert.ok(html.includes('<meta name="theme-color" content="#171615">'), 'Theme-color trong index.html phải là #171615');
-    assert.ok(/style\.css\?v=2\.8\.\d+/.test(html) || html.includes('style.css?v=2.8.0'), 'index.html phải nạp stylesheet style.css?v=2.8.x');
-    assert.ok(/app\.js\?v=2\.8\.\d+/.test(html) || html.includes('app.js?v=2.8.0'), 'index.html phải nạp script app.js?v=2.8.x');
+    const styleVerMatch = html.match(/style\.css\?v=(\d+)\.(\d+)\.(\d+)/);
+    assert.ok(styleVerMatch, 'index.html phải nạp stylesheet style.css?v=X.Y.Z');
+    const [stMaj, stMin, stPat] = styleVerMatch.slice(1).map(Number);
+    assert.ok(stMaj > 2 || (stMaj === 2 && (stMin > 8 || (stMin === 8 && stPat >= 0))), `style.css version phải >= 2.8.0 (hiện tại: ${stMaj}.${stMin}.${stPat})`);
+    const appVerMatch = html.match(/app\.js\?v=(\d+)\.(\d+)\.(\d+)/);
+    assert.ok(appVerMatch, 'index.html phải nạp script app.js?v=X.Y.Z');
+    const [apMaj, apMin, apPat] = appVerMatch.slice(1).map(Number);
+    assert.ok(apMaj > 2 || (apMaj === 2 && (apMin > 8 || (apMin === 8 && apPat >= 0))), `app.js version phải >= 2.8.0 (hiện tại: ${apMaj}.${apMin}.${apPat})`);
     assert.ok(fs.existsSync(path.join(ROOT_DIR, 'style.css')), 'Tệp style.css phải tồn tại trong thư mục gốc');
 
     const appPath = path.join(ROOT_DIR, 'app.js');

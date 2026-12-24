@@ -14,17 +14,17 @@ const earthGlassCss = fs.readFileSync(path.join(ROOT, 'src/ui/earth_glass.css'),
 const AssistantCore = require(path.join(ROOT, 'assistant-core.js'));
 const assistantJs = fs.readFileSync(path.join(ROOT, 'assistant.js'), 'utf8');
 
-test('1. Version sync v2.8.79 across sw.js, index.html, package.json, feature_list.json', () => {
-  const expected = '2.8.79';
-  assert.equal(pkg.version, expected, 'package.json version must be 2.8.79');
-  assert.equal(feat.version, expected, 'feature_list.json version must be 2.8.79');
-  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.8\.79['"]/, 'sw.js CACHE_NAME must match v2.8.79');
-  assert.ok(html.includes('style.css?v=2.8.79'), 'index.html style.css must use ?v=2.8.79');
-  assert.ok(html.includes('app.js?v=2.8.79'), 'index.html app.js must use ?v=2.8.79');
-  assert.ok(html.includes('src/core/earth_3d.js?v=2.8.79'), 'index.html earth_3d.js must use ?v=2.8.79');
-  assert.ok(html.includes('src/core/map_layout.js?v=2.8.79'), 'index.html map_layout.js must use ?v=2.8.79');
-  assert.ok(html.includes('src/ai/vn2000_mini_ai.js?v=2.8.79'), 'index.html vn2000_mini_ai.js must use ?v=2.8.79');
-  assert.ok(!html.includes('?v=2.8.78'), 'No stale ?v=2.8.78 query strings should remain in index.html');
+test('1. Version sync v2.9.0 across sw.js, index.html, package.json, feature_list.json', () => {
+  const expected = '2.9.0';
+  assert.equal(pkg.version, expected, 'package.json version must be 2.9.0');
+  assert.equal(feat.version, expected, 'feature_list.json version must be 2.9.0');
+  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.0['"]/, 'sw.js CACHE_NAME must match v2.9.0');
+  assert.ok(html.includes('style.css?v=2.9.0'), 'index.html style.css must use ?v=2.9.0');
+  assert.ok(html.includes('app.js?v=2.9.0'), 'index.html app.js must use ?v=2.9.0');
+  assert.ok(html.includes('src/core/earth_3d.js?v=2.9.0'), 'index.html earth_3d.js must use ?v=2.9.0');
+  assert.ok(html.includes('src/core/map_layout.js?v=2.9.0'), 'index.html map_layout.js must use ?v=2.9.0');
+  assert.ok(html.includes('src/ai/vn2000_mini_ai.js?v=2.9.0'), 'index.html vn2000_mini_ai.js must use ?v=2.9.0');
+  assert.ok(!html.includes('?v=2.8.79'), 'No stale ?v=2.8.79 query strings should remain in index.html');
 });
 
 test('2. A11y 100%: zero unlabelled visible form controls & zero duplicate IDs in index.html', () => {

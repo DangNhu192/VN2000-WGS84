@@ -173,7 +173,11 @@ test('=== NHÓM 4: KIỂM TRA ĐĂNG KÝ GIAO DIỆN & DOM TRONG INDEX.HTML ==='
 
 test('=== NHÓM 5: ĐỒNG BỘ PHIÊN BẢN & BỘ NHỚ ĐỆM SERVICE WORKER ===', async (t) => {
     await t.test('5.1 CACHE_NAME trong sw.js đã nâng cấp lên tối thiểu v2.8.41', () => {
-        assert.ok(/CACHE_NAME = 'vn2000-pro-v2\.8\.(4[1-9]|[5-9]\d|\d{3,})'/.test(swJsContent), 'CACHE_NAME phải tối thiểu v2.8.41');
+        const m = swJsContent.match(/CACHE_NAME = 'vn2000-pro-v(\d+)\.(\d+)\.(\d+)'/);
+        assert.ok(m, 'CACHE_NAME phải có định dạng semver vn2000-pro-vX.Y.Z');
+        const [maj, min, pat] = m.slice(1).map(Number);
+        const isAtLeast2841 = maj > 2 || (maj === 2 && (min > 8 || (min === 8 && pat >= 41)));
+        assert.ok(isAtLeast2841, `CACHE_NAME phải tối thiểu v2.8.41 (hiện tại: ${maj}.${min}.${pat})`);
     });
 
     await t.test('5.2 planning_map.js có trong danh mục ASSETS_TO_CACHE của sw.js', () => {

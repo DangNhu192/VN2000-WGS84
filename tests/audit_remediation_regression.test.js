@@ -61,7 +61,11 @@ test('=== 3. KIỂM THỬ VÒNG 3: TIỆN ÍCH LƯU TRỮ AN TOÀN SAFESTORAGE &
     );
 
     // 3.3 sw.js cache name được cập nhật lên tối thiểu v2.8.1
-    assert.ok(/const CACHE_NAME = 'vn2000-pro-v2\.8\.[1-9]\d*';/.test(swContent), 'sw.js CACHE_NAME phải là vn2000-pro-v2.8.x (>= v2.8.1)');
+    const swVerMatch = swContent.match(/const CACHE_NAME = 'vn2000-pro-v(\d+)\.(\d+)\.(\d+)';/);
+    assert.ok(swVerMatch, 'sw.js CACHE_NAME phải có định dạng semver vn2000-pro-vX.Y.Z');
+    const [maj, min, pat] = swVerMatch.slice(1).map(Number);
+    const isAtLeast281 = maj > 2 || (maj === 2 && (min > 8 || (min === 8 && pat >= 1)));
+    assert.ok(isAtLeast281, `sw.js CACHE_NAME phải >= v2.8.1 (hiện tại: ${maj}.${min}.${pat})`);
 
     // 3.4 Tất cả tệp trong ASSETS_TO_CACHE phải tồn tại thực tế trên ổ đĩa
     const assetsMatch = swContent.match(/const\s+ASSETS_TO_CACHE\s*=\s*\[([\s\S]*?)\];/);

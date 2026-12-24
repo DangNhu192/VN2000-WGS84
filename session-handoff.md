@@ -1,6 +1,25 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-23: P2 "HOÀN TÁC LẦN LƯU CUỐI" `#aiPanel` & LIÊN THÔNG + TÁI CẤU TRÚC MENU (v2.8.79 — F-032)
+## Phiên hiện tại — 2026-12-23: AI-FIRST LANDING, AUTH GOOGLE/CỤC BỘ, GUEST GATING, THỐNG KÊ TRUY CẬP & ADMIN DASHBOARD (v2.9.0 — F-033)
+- **Yêu cầu**: Vào app là trò chuyện AI ngay; đăng nhập Google hoặc tạo tài khoản; khách chưa đăng nhập chỉ dùng chuyển đổi đơn điểm; thanh thống kê lượt đã/đang truy cập & khu vực (VN / quốc gia khác); trang thống kê & quản lý chuyên nghiệp cho admin `dnpn.ttqt@gmail.com`.
+- **Đã làm**:
+  - `assistant.js`, `ui-assistant.css`: mở `#aiPanel` chế độ landing ngay khi không có `?screen=`, khóa `Escape` ở landing mode; siết chặt guest `open` gate bằng allowlist nghiêm ngặt `GUEST_ALLOWED_OPEN_TARGETS` (loại bỏ regex lỏng `/transform|single/` từng khớp nhầm `drawerItem_transform_map`).
+  - `api/auth.js`, `src/core/auth_service.js`, `src/ui/auth_admin_ui.js`, `src/ui/auth_admin.css`: Google Sign-In (`oauth2.googleapis.com/tokeninfo` + cookie HMAC-SHA256) và tài khoản cục bộ PBKDF2 (`SHA-256`, 100.000 vòng); khóa admin chặt (`provider === 'google' && verified === true && role === 'admin' && email === 'dnpn.ttqt@gmail.com'`).
+  - `app.js`, `app-shell.js`: khóa guest chỉ dùng đơn điểm & mục public; R2 bổ sung `guardFeature` trực tiếp trong `appGps.toggleTracking()`, `appModal.openDateTimeSettings()`, `appTransform.toggleSingleAiExtract()`, `openTransformMap()`, `openProjectMap()`, `openCadMap()` và alias `SCREEN_GATES['transform_map']`.
+  - `api/analytics.js`, `src/core/analytics_service.js`, `api/admin.js`, `src/ui/admin_dashboard.js`, `src/ui/admin_dashboard.css`: thanh thống kê lượt truy cập & khu vực (`VN` / `OTHER` / `UNKNOWN`, không số giả) và Admin Dashboard mount trực tiếp trên `document.body` (tuân thủ `AGENTS.md §2`).
+  - `sw.js`: bypass mạng trực tiếp cho `url.pathname === '/api' || url.pathname.startsWith('/api/')` cùng các host auth/analytics động.
+  - Cập nhật 4 file test cũ (`audit_remediation_regression.test.js`, `planning_map_integration.test.js`, `pwa_production_optimization.test.js`, `route_optimization.test.js`) sang so sánh semver `[major, minor, patch]` thay vì regex cứng `v2.8.x`.
+- **Kiểm thử**:
+  - `tests/auth_analytics_api.test.js:491` được cập nhật khớp với `sw.js:119` (`(url.pathname === '/api' || url.pathname.startsWith('/api/'))`).
+  - `reviewer_gen2`: `node --test tests/*.test.js` → **875/875 PASS**, 0 fail, 0 skipped, 0 cancelled, 0 todo, exit code `0`, duration `139.64 s`.
+  - `auditor_gen2`: **CLEAN** (1-line edit exact match, không nới lỏng/bypass, không có thay đổi ngoài phạm vi).
+  - Các cổng R2/Iter1 trước đó: `auditor_1`: **CLEAN**, `auditor_1_r2`: **CLEAN** (67/67), `reviewer_2`: **APPROVE**, `challenger_1`: **APPROVE**, `challenger_2_r2`: **APPROVE** (21/21).
+  - Targeted R2 (9 file): **103/103 PASS (0 fail, 4.3s)**; kiểm tra 6 điểm Challenger 2: **PASS**.
+- **Ghi chú vận hành**: Khi triển khai Vercel production đa instance, cần đặt biến môi trường `AUTH_SESSION_SECRET` và `GOOGLE_CLIENT_ID`.
+
+---
+
+## Phiên trước — 2026-12-23: P2 "HOÀN TÁC LẦN LƯU CUỐI" `#aiPanel` & LIÊN THÔNG + TÁI CẤU TRÚC MENU (v2.8.79 — F-032)
 - **Yêu cầu**: Thêm nút `"Hoàn tác lần lưu cuối"` trong `#aiPanel`; kiểm tra các chức năng chưa liên thông và tái cấu trúc menu chức năng cho dễ hiểu.
 - **Đã làm**:
   - `assistant.js`: thêm `captureSaveSnapshot()`, `getLastSave()`, `undoLastSave()`, `undoSaveAction()`; gắn nút `Hoàn tác lần lưu cuối` cho cả lưu file hàng loạt (`{ skipSnapshot: true }`) lẫn lưu đơn điểm; hỗ trợ lệnh chat `"hoàn tác lần lưu cuối"`; xuất `undoLastSave, getLastSave` trên `window.appAssistant`.

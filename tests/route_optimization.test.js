@@ -79,8 +79,9 @@ test('=== 2. KIỂM THỬ ĐỊNH KIỂU CSS & ĐỒNG BỘ PHIÊN BẢN (UI-POL
     assert.strictEqual(swVer, styleVer, 'sw.js và style.css phải cùng version');
     assert.strictEqual(swVer, appVer, 'sw.js và app.js phải cùng version');
     assert.strictEqual(swVer, polishVer, 'sw.js và ui-polish.css phải cùng version');
-    const verNum = parseInt(swVer.split('.')[2] || '0', 10);
-    assert.ok(verNum >= 24, `Phiên bản mới nhất phải tối thiểu 2.8.24 (hiện tại: ${swVer})`);
+    const [maj, min, pat] = swVer.split('.').map(n => parseInt(n || '0', 10));
+    const isAtLeast2824 = maj > 2 || (maj === 2 && (min > 8 || (min === 8 && pat >= 24)));
+    assert.ok(isAtLeast2824, `Phiên bản mới nhất phải tối thiểu 2.8.24 (hiện tại: ${swVer})`);
 });
 
 test('=== 3. KIỂM THỬ LOGIC JAVASCRIPT APPROUTING (APP.JS) ===', () => {
