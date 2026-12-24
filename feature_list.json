@@ -1,7 +1,7 @@
 {
   "project": "VN2000-PWA",
-  "version": "2.9.0",
-  "active_feature": "F-033",
+  "version": "2.9.1",
+  "active_feature": "F-034",
   "features": [
     {
       "id": "F-001",
@@ -288,6 +288,14 @@
       "name": "Mở app trò chuyện AI ngay, Đăng nhập Google/Tài khoản cục bộ, Thanh thống kê truy cập & Trang quản trị Admin (v2.9.0)",
       "description": "Chế độ màn hình chào AI toàn màn hình khi truy cập app (giữ nguyên deep link ?screen=); đăng nhập Google Identity Services xác thực phía máy chủ (/api/auth) hoặc tạo/đăng nhập tài khoản cục bộ mã hóa Web Crypto PBKDF2; phân quyền khách chỉ dùng chuyển đổi đơn điểm và AI cơ bản (appNav.navigateTo, appNav.showScreen, appTransform.switchTransformSubTab, nút phụ trong #panelTransSingle, app-shell.js); thanh thống kê lượt đã/đang truy cập & khu vực (VN / quốc tế qua x-vercel-ip-country hoặc Intl timezone cục bộ, /api/analytics); trang quản trị thống kê & cấu hình chuyên biệt cho admin dnpn.ttqt@gmail.com (/api/admin, ?screen=admin). Đồng bộ v2.9.0.",
       "category": "AI Landing, Auth, Analytics & Admin",
+      "status": "done",
+      "phase": "PHASE_6"
+    },
+    {
+      "id": "F-034",
+      "name": "Đồng bộ hiển thị MiniCAD & xuất tệp đa định dạng (KML, KMZ, GeoJSON, DXF, DGN, PDF/SVG/PNG, GPX, WKT, TXT) + bảo mật XSS & tương phản Thực địa (v2.9.1)",
+      "description": "Khắc phục triệt để sai lệch hình học và kiểu dáng giữa màn hình MiniCAD và tệp xuất (lọc lớp ẩn, giữ ghi chú/màu/độ mờ/nét đứt/kiểu đỉnh/góc xoay nhãn/tất cả 7 loại chú thích trên KML/KMZ/GeoJSON/DXF/DGN/PDF/SVG/PNG/GPX/WKT/TXT; hợp nhất xuất KMZ qua GisIO.toKmlText + writeKmz; sửa double-scale LTYPE DXF & hợp thửa >=3 đỉnh chung; phòng chống XSS trong divIcon; hoàn thiện tương phản body.field-mode cho modal xuất và Map Layout; bổ sung meta description & chuẩn 1 thẻ h1).",
+      "category": "MiniCAD & Xuất File Đa Định Dạng",
       "status": "done",
       "phase": "PHASE_6"
     }

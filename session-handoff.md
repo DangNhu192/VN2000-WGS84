@@ -1,6 +1,21 @@
 # Session Handoff — VN2000-PWA
 
-## Phiên hiện tại — 2026-12-23: AI-FIRST LANDING, AUTH GOOGLE/CỤC BỘ, GUEST GATING, THỐNG KÊ TRUY CẬP & ADMIN DASHBOARD (v2.9.0 — F-033)
+## Phiên hiện tại — 2026-12-24: ĐỒNG BỘ HIỂN THỊ MINICAD & XUẤT FILE ĐA ĐỊNH DẠNG, BẢO MẬT XSS & TƯƠNG PHẢN THỰC ĐỊA (v2.9.1 — F-034)
+- **Yêu cầu**: Kiểm tra toàn diện ứng dụng, sửa lỗi MiniCAD và xuất file `.kml`, `.kmz`, `.geojson`, `.dxf`, `.dgn`, `.pdf`/`.svg`/`.png`, `.gpx`, `.wkt`, `.txt` để tệp xuất giữ nguyên hiển thị như trên MiniCAD.
+- **Đã làm**:
+  - **M1 (`src/core/gis_io.js`, `app.js`, `tests/m1_export_bridge_fidelity.test.js`)**: `_getAllExportShapes()` lọc lớp ẩn & giữ đủ style/metadata (`note`, `fillColor`, `weight`, `fillOpacity`, `dashArray`, vertex/label styles, `labelRotationDeg`); `appGis.featuresFromShapes()` xuất simplestyle GeoJSON; `appGis.featuresFromAnnotations()` hỗ trợ cả 7 loại chú thích; `GisIO.hexToKmlColor()` + `GisIO.toKmlText()` xuất `<Style>` động khử trùng lặp trước `<Folder>`/`<Placemark>`, bỏ `<extrude>` và PNG ngoài Google; hợp nhất `exportKmz()` & `exportKmzFile()` qua `GisIO.toKmlText` + `writeKmz`; hoãn `URL.revokeObjectURL` 60s.
+  - **M2 (`src/core/cad_geometry.js`, `app.js`, `tests/m2_cad_export_parity.test.js`)**: bỏ double-scale `LTYPE` DXF & dọn `mergePolygons()` (≥3 đỉnh chung, kiểm tra tự cắt/diện tích); `collectExportLayers()` ưu tiên màu `layersTable`; `exportDwg()` xuất ACI `62`/TrueColor `420`, `DASHED`, đảo dấu xoay CCW cho nhãn tâm & polyline, mũi tên 2 đầu, tem động an toàn `null`/giữ `0`, `dim_angle` đúng CCW; `exportPdf()` dùng đúng màu/`fillOpacity`/nét đứt/`lColor`/xoay nhãn/tem động/fallback `radiusM = 10`; `exportDgn()` truyền `style: 2/0`; `escapeHtml()` chống XSS; vá `renderAnnotations()` (`null`/số `0` ở tem & `R = 10m` trên bản đồ); `shapesFromTaggedPoints()` giữ metadata; `appData.getExportGeometry()` & `_cadExportPayload()` lọc lớp ẩn (+ nạp chú thích trong `getExportGeometry()`); `executeSplit()`/`executeMerge()`/`_snapshotHistory()`/`calculateAreaAndPerimeter()`/`setLayerColor()`/`resetMapChrome()`.
+  - **M3 (`ui-polish.css`, `src/ui/map_layout.css`, `field-workspace.css`, `ui-sylva.css`, `index.html`, `tests/export_visual_fidelity.test.js`)**: sửa lỗi specificity Light+Field `#modalExportData`, bổ sung tương phản đen/vàng `#ffdf00` cho `#modalExportData`, `#modalCadExportConfig`, `.modal-footer`, `<details>/<summary>`, `#mapCadToolbar`, `#cadProfileBridgeBanner` và toàn bộ control Map Layout; giữ nền tối sắc nét cho nhãn chú thích MiniCAD trên ảnh vệ tinh ở Light/Field; thêm `<meta name="description">`, đổi `#fwTitle` sang `<h2>` (duy nhất 1 `<h1>`).
+  - **Đồng bộ `v2.9.1` (`F-034`)**: `sw.js`, `package.json`, `feature_list.json`, `index.html`, `api/admin.js`, `src/ui/admin_dashboard.js`, `PROJECT.md`, 4 file test version-sync (`full_app_audit_v2867`, `guest_gating_unit`, `e2e_v290_auth_ai_admin`, `auth_analytics_api`).
+- **Kiểm thử & Xác thực**:
+  - `node --test tests/export_visual_fidelity.test.js`: **9/9 PASS** (`421 ms`); `tests/m1_export_bridge_fidelity.test.js` + `tests/m2_cad_export_parity.test.js`: **22/22 PASS**; `auditor_m2`: **CLEAN**.
+  - Playwright E2E thật (`verify_v291_minicad_export.py`): **0 lỗi JS, 0 lỗi console, 0 tràn ngang** (`1366×820` & `390×844`), `xssTriggered: false`, pass toàn bộ kiểm tra KML/KMZ/GeoJSON/DXF/DGN/PDF/GPX/WKT; đã xem trực quan 7 ảnh chụp sau khi vá triệt để `null`/số `0`/`R = undefinedm`, vệt trắng footer/`<details>`/`<summary>`, nhãn chú thích Light/Field và khối ẩn `QUY_HOACH` trong preview `#modalExportData`.
+  - **Full suite `node --test tests/*.test.js` (`task-4185`)**: **906/906 PASS (10 suites, 0 fail, 0 cancelled, 0 skipped, 0 todo, `141.3s`, exit code `0`)**.
+- **Trạng thái Git**: Chưa commit / chưa `git push` — chờ người dùng xác nhận (loại trừ `.agents/teamwork/`).
+
+---
+
+## Phiên trước — 2026-12-23: AI-FIRST LANDING, AUTH GOOGLE/CỤC BỘ, GUEST GATING, THỐNG KÊ TRUY CẬP & ADMIN DASHBOARD (v2.9.0 — F-033)
 - **Yêu cầu**: Vào app là trò chuyện AI ngay; đăng nhập Google hoặc tạo tài khoản; khách chưa đăng nhập chỉ dùng chuyển đổi đơn điểm; thanh thống kê lượt đã/đang truy cập & khu vực (VN / quốc gia khác); trang thống kê & quản lý chuyên nghiệp cho admin `dnpn.ttqt@gmail.com`.
 - **Đã làm**:
   - `assistant.js`, `ui-assistant.css`: mở `#aiPanel` chế độ landing ngay khi không có `?screen=`, khóa `Escape` ở landing mode; siết chặt guest `open` gate bằng allowlist nghiêm ngặt `GUEST_ALLOWED_OPEN_TARGETS` (loại bỏ regex lỏng `/transform|single/` từng khớp nhầm `drawerItem_transform_map`).

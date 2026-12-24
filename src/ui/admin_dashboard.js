@@ -213,7 +213,7 @@
       flags: normalizeFlags(localFlags),
       announcement: localAnnouncement,
       config: {
-        version: (typeof root.APP_VERSION === 'string' && root.APP_VERSION) || '2.9.0',
+        version: (typeof root.APP_VERSION === 'string' && root.APP_VERSION) || '2.9.1',
         adminEmail: getAdminEmail(),
         googleConfigured: serverCfg.googleConfigured === true ? true : (serverCfg.googleConfigured === false ? false : null),
         redisConfigured: serverCfg.persistenceMode === 'redis' ? true : (serverCfg.persistenceMode === 'local' ? false : null),
@@ -485,7 +485,7 @@
     var cfg = snap.config || {};
     var adminEmail = cfg.adminEmail || getAdminEmail();
     var scopeLabel = getScopeLabel(snap.scope);
-    var swVersion = cfg.version || '2.9.0';
+    var swVersion = cfg.version || '2.9.1';
 
     var statusClass = state.statusTone === 'ok'
       ? 'adm-status-ok'
@@ -962,7 +962,7 @@
     var snap = state.overview || getLocalFallbackSnapshot();
     return {
       exportedAt: new Date().toISOString(),
-      version: (snap.config && snap.config.version) || '2.9.0',
+      version: (snap.config && snap.config.version) || '2.9.1',
       adminEmail: (snap.config && snap.config.adminEmail) || getAdminEmail(),
       scope: snap.scope || 'local',
       stats: snap.stats || { totalVisits: 0, activeUsers: 0, regions: { VN: 0, other: 0, countries: {} } },

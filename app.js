@@ -2380,6 +2380,9 @@ const appNav = window.appNav = {
             const el = document.getElementById(id);
             if (el) el.style.display = 'none';
         });
+        if (typeof document !== 'undefined' && document.body && document.body.classList) {
+            document.body.classList.remove('cad-mode');
+        }
         if (typeof appMapLayout !== 'undefined' && appMapLayout && typeof appMapLayout.close === 'function') {
             appMapLayout.close(true);
         }
@@ -12791,6 +12794,12 @@ function doGet(e) {
         const curProj = AppState.currentProject || 'DuAn';
         let shapes = [];
         try { shapes = appCadTool.shapesFromTaggedPoints(pts.map(p => Object.assign({}, p)), curProj) || []; } catch (e) { shapes = []; }
+        if (typeof appCadTool.getLayerById === 'function' && typeof appCadTool.getShapeLayerId === 'function') {
+            shapes = shapes.filter(sh => {
+                const layerDef = appCadTool.getLayerById(appCadTool.getShapeLayerId(sh));
+                return !(layerDef && layerDef.visible === false);
+            });
+        }
         if (!shapes.length) return null;
         shapes.forEach((sh, i) => { sh.selected = true; if (!sh.symbol) sh.symbol = cadParcelNumber(sh, i); });
         const paperKey = String(o.paperSize || 'A4-L').replace(/-L$/, '');
@@ -12902,7 +12911,7 @@ function doGet(e) {
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
         showToast(`✓ Đã xuất tệp dữ liệu Vector GeoJSON: ${filename}${geo.joinNote ? '\n' + geo.joinNote : ''}`, !!geo.joinNote);
     },
 
@@ -12946,7 +12955,18 @@ function doGet(e) {
             && typeof appGis !== 'undefined' && typeof appGis.featuresFromShapes === 'function') {
             let shapes = [];
             try { shapes = appCadTool.shapesFromTaggedPoints(tagged.map(p => Object.assign({}, p)), AppState.currentProject || 'DuAn') || []; } catch (e) { shapes = []; }
-            appGis.featuresFromShapes(shapes.filter(sh => sh.mode !== 'point')).forEach(f => geometry.push(f));
+            const visibleShapes = shapes.filter(sh => {
+                if (sh.mode === 'point') return false;
+                if (typeof appCadTool.getLayerById === 'function' && typeof appCadTool.getShapeLayerId === 'function') {
+                    const ly = appCadTool.getLayerById(appCadTool.getShapeLayerId(sh));
+                    if (ly && ly.visible === false) return false;
+                }
+                return true;
+            });
+            appGis.featuresFromShapes(visibleShapes).forEach(f => geometry.push(f));
+        }
+        if (typeof appCadTool !== 'undefined' && typeof appCadTool._annotationExportFeatures === 'function' && Array.isArray(appCadTool.annotations) && appCadTool.annotations.length > 0) {
+            appCadTool._annotationExportFeatures().forEach(f => geometry.push(f));
         }
         // Người dùng chọn rõ "nối mốc thành ranh": các mốc CHƯA gắn thửa nối theo thứ tự sổ đo thành 1 đa giác khép kín.
         let joinNote = '';
@@ -13082,6 +13102,85 @@ function doGet(e) {
     // Khắc phục triệt để lỗi "Missing symbol table" - Chuẩn 100% Autodesk AC1015
     exportDwgFile() { return this._exportDrawing('dwg', 'bản vẽ AutoCAD (.dxf)'); },
 
+    _buildProjectKml(pts, geo, projName) {
+        const seenPt = new Set();
+        const validPts = (pts || []).filter(p => {
+            const lat = parseFloat(p.lat);
+            const lng = parseFloat(p.lng);
+            if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) return false;
+            const k = (p.name || '') + '|' + lat.toFixed(8) + '|' + lng.toFixed(8);
+            if (seenPt.has(k)) return false;
+            seenPt.add(k);
+            return true;
+        });
+
+        const xy = (v) => (typeof v === 'number' ? v.toFixed(3) : escapeXml(v));
+        const pointFeatures = validPts.map(p => {
+            const lat = parseFloat(p.lat);
+            const lng = parseFloat(p.lng);
+            const h = parseFloat(p.h) || 0;
+            const desc =
+                `<div><b>Dự án:</b> ${escapeXml(projName)}</div>` +
+                `<div><b>VN-2000 X:</b> ${xy(p.x)} m</div>` +
+                `<div><b>VN-2000 Y:</b> ${xy(p.y)} m</div>` +
+                `<div><b>KTT:</b> ${escapeXml(p.ktt || '')} · Múi ${escapeXml(p.mui || '')}°</div>` +
+                `<div><b>WGS-84:</b> ${lat.toFixed(8)}, ${lng.toFixed(8)}</div>` +
+                (p.note ? `<div><b>Ghi chú:</b> ${escapeXml(p.note)}</div>` : '');
+            return {
+                kind: 'point',
+                name: p.name || 'Moc',
+                note: p.note || '',
+                description: desc,
+                descriptionIsHtml: true,
+                crs: 'wgs84',
+                rings: [[{ lng, lat, h }]],
+                properties: {
+                    point_style: p.pointStyle || p.style || '',
+                    point_color: p.pointColor || p.color || '#22c55e',
+                    cad_layer: 'MOC_TOADO'
+                }
+            };
+        });
+
+        const geomFeatures = ((geo && geo.geometry) || []).map(f => Object.assign({}, f, {
+            description: f.kind === 'polygon'
+                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
+                : `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m`
+        }));
+
+        if (typeof GisIO !== 'undefined' && typeof GisIO.toKmlText === 'function') {
+            return GisIO.toKmlText(pointFeatures.concat(geomFeatures), { name: projName });
+        }
+
+        // Fallback khi GisIO chưa nạp: mọi <Style> bắt buộc nằm TRƯỚC <Placemark>, không có <PolyStyle> trong lineStyle
+        let kml = `<?xml version="1.0" encoding="UTF-8"?>\r\n<kml xmlns="http://www.opengis.net/kml/2.2">\r\n<Document>\r\n<name>${escapeXml(projName)}</name>\r\n`;
+        kml += `<Style id="pointStyle"><IconStyle><color>ff5ec522</color><scale>1.1</scale></IconStyle></Style>\r\n`;
+        kml += `<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle></Style>\r\n`;
+        kml += `<Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>2e00aaff</color></PolyStyle></Style>\r\n`;
+        pointFeatures.forEach(f => {
+            const p = f.rings[0][0];
+            kml += `<Placemark>\r\n<name>${escapeXml(f.name)}</name>\r\n<description><![CDATA[${String(f.description || '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/\]\]>/g, ']]]]><![CDATA[>')}]]></description>\r\n<styleUrl>#pointStyle</styleUrl>\r\n`;
+            kml += `<Point><coordinates>${p.lng.toFixed(8)},${p.lat.toFixed(8)},${p.h.toFixed(3)}</coordinates></Point>\r\n</Placemark>\r\n`;
+        });
+        geomFeatures.forEach(f => {
+            const rings = (f.rings || []).filter(r => r && r.length);
+            if (!rings.length) return;
+            const c = p => `${Number(p.lng).toFixed(8)},${Number(p.lat).toFixed(8)},${(Number(p.h) || 0).toFixed(3)}`;
+            const desc = String(f.description || '').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/\]\]>/g, ']]]]><![CDATA[>');
+            if (f.kind === 'polygon') {
+                const pts = rings[0].slice();
+                if (pts.length && (Number(pts[0].lng) !== Number(pts[pts.length - 1].lng) || Number(pts[0].lat) !== Number(pts[pts.length - 1].lat))) pts.push(pts[0]);
+                kml += `<Placemark>\r\n<name>${escapeXml(f.name)}</name>\r\n<description><![CDATA[${desc}]]></description>\r\n<styleUrl>#polyStyle</styleUrl>\r\n`;
+                kml += `<Polygon><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${pts.map(c).join(' ')}</coordinates></LinearRing></outerBoundaryIs></Polygon>\r\n</Placemark>\r\n`;
+            } else {
+                kml += `<Placemark>\r\n<name>${escapeXml(f.name)}</name>\r\n<description><![CDATA[${desc}]]></description>\r\n<styleUrl>#lineStyle</styleUrl>\r\n`;
+                kml += `<LineString><altitudeMode>clampToGround</altitudeMode><coordinates>${rings[0].map(c).join(' ')}</coordinates></LineString>\r\n</Placemark>\r\n`;
+            }
+        });
+        kml += `</Document>\r\n</kml>`;
+        return kml;
+    },
+
     exportKmlFile() {
         const pts = (this.getExportPoints ? this.getExportPoints() : null) || appData.getPoints(AppState.currentProject) || [];
         if (!pts || pts.length === 0) {
@@ -13090,40 +13189,9 @@ function doGet(e) {
         }
 
         const projName = (AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "SoDoMoc");
-        let kml = `<?xml version="1.0" encoding="UTF-8"?>\r\n<kml xmlns="http://www.opengis.net/kml/2.2">\r\n<Document>\r\n<name>${escapeXml(projName)}</name>\r\n`;
-        kml += `<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\r\n`;
-        kml += `<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle><PolyStyle><color>4000ffff</color></PolyStyle></Style>\r\n`;
-
-        const seenPt = new Set();
-        pts.filter(p => { const k = (p.name || '') + '|' + (parseFloat(p.lat) || 0).toFixed(8) + '|' + (parseFloat(p.lng) || 0).toFixed(8); if (seenPt.has(k)) return false; seenPt.add(k); return true; }).forEach(p => {
-            const lat = parseFloat(p.lat) || 0;
-            const lng = parseFloat(p.lng) || 0;
-            const cleanName = escapeXml(p.name || 'Moc');
-            // Nội dung mô tả để trong CDATA nhưng vẫn thoát ký tự để không vỡ khi có "]]>" hoặc thẻ HTML lạ.
-            const xy = (v) => (typeof v === 'number' ? v.toFixed(3) : escapeXml(v));
-            kml += `<Placemark>\r\n<name>${cleanName}</name>\r\n<description><![CDATA[`;
-            kml += `<div><b>Dự án:</b> ${escapeXml(projName)}</div>`;
-            kml += `<div><b>VN-2000 X:</b> ${xy(p.x)} m</div>`;
-            kml += `<div><b>VN-2000 Y:</b> ${xy(p.y)} m</div>`;
-            kml += `<div><b>KTT:</b> ${escapeXml(p.ktt || '')} · Múi ${escapeXml(p.mui || '')}°</div>`;
-            kml += `<div><b>WGS-84:</b> ${lat.toFixed(8)}, ${lng.toFixed(8)}</div>`;
-            if (p.note) kml += `<div><b>Ghi chú:</b> ${escapeXml(p.note)}</div>`;
-            kml += `]]></description>\r\n<styleUrl>#pointStyle</styleUrl>\r\n`;
-            kml += `<Point><coordinates>${lng.toFixed(8)},${lat.toFixed(8)},${(parseFloat(p.h) || 0).toFixed(3)}</coordinates></Point>\r\n</Placemark>\r\n`;
-        });
-
         // Ranh / tuyến: đúng từng khối đã gắn mã (Polygon / LineString), không tự nối mọi mốc thành một ranh
         const geo = this.getExportGeometry();
-        if (geo.geometry.length && typeof GisIO !== 'undefined' && GisIO.toKmlPlacemarks) {
-            kml += `<Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>\r\n`;
-            kml += GisIO.toKmlPlacemarks(geo.geometry.map(f => Object.assign({}, f, {
-                description: f.kind === 'polygon'
-                    ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m`
-                    : `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m`
-            })));
-        }
-
-        kml += `</Document>\r\n</kml>`;
+        const kml = this._buildProjectKml(pts, geo, projName);
 
         const filename = projName + ".kml";
         if (typeof saveBlobFile === 'function') {
@@ -13137,7 +13205,7 @@ function doGet(e) {
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
         }
         showToast(`✓ Đã xuất file Google Earth: ${filename}${geo.joinNote ? '\n' + geo.joinNote : ''}`, !!geo.joinNote);
     },
@@ -13148,39 +13216,29 @@ function doGet(e) {
             showToast("⚠️ Chưa có mốc hoặc điểm tọa độ nào để xuất file KMZ! Vui lòng nạp mốc trước.", true);
             return;
         }
-        if (typeof GisIO === 'undefined' || typeof GisIO.writeKmz !== 'function') {
+        if (typeof GisIO === 'undefined' || typeof GisIO.writeKmz !== 'function' || typeof GisIO.toKmlText !== 'function') {
             showToast('❌ Thiếu bộ đóng gói KMZ (src/core/gis_io.js)!', true);
             return;
         }
         const projName = (AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "SoDoMoc");
-        let kml = `<?xml version="1.0" encoding="UTF-8"?>\r\n<kml xmlns="http://www.opengis.net/kml/2.2">\r\n<Document>\r\n<name>${escapeXml(projName)}</name>\r\n`;
-        kml += `<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\r\n`;
-        kml += `<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle><PolyStyle><color>4000ffff</color></PolyStyle></Style>\r\n`;
-        pts.forEach(p => {
-            const lat = parseFloat(p.lat) || 0;
-            const lng = parseFloat(p.lng) || 0;
-            const cleanName = escapeXml(p.name || 'Moc');
-            const xy = (v) => (typeof v === 'number' ? v.toFixed(3) : escapeXml(v));
-            kml += `<Placemark>\r\n<name>${cleanName}</name>\r\n<description><![CDATA[<div><b>Dự án:</b> ${escapeXml(projName)}</div><div><b>VN-2000 X:</b> ${xy(p.x)} m • <b>Y:</b> ${xy(p.y)} m</div><div><b>WGS-84:</b> ${lat.toFixed(8)}, ${lng.toFixed(8)}</div>${p.note ? `<div><b>Ghi chú:</b> ${escapeXml(p.note)}</div>` : ''}]]></description>\r\n<styleUrl>#pointStyle</styleUrl>\r\n<Point><coordinates>${lng.toFixed(8)},${lat.toFixed(8)},${(parseFloat(p.h) || 0).toFixed(3)}</coordinates></Point>\r\n</Placemark>\r\n`;
-        });
-        if (pts.length >= 2) {
-            kml += `<Placemark>\r\n<name>Ranh: ${escapeXml(projName)}</name>\r\n<styleUrl>#lineStyle</styleUrl>\r\n`;
-            if (pts.length >= 3) {
-                kml += `<Polygon><outerBoundaryIs><LinearRing><coordinates>\r\n`;
-                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
-                kml += `${pts[0].lng},${pts[0].lat},0\r\n</coordinates></LinearRing></outerBoundaryIs></Polygon>\r\n`;
-            } else {
-                kml += `<LineString><coordinates>\r\n`;
-                pts.forEach(p => { kml += `${p.lng},${p.lat},0\r\n`; });
-                kml += `</coordinates></LineString>\r\n`;
-            }
-            kml += `</Placemark>\r\n`;
-        }
-        kml += `</Document>\r\n</kml>`;
+        const geo = this.getExportGeometry();
+        const kml = this._buildProjectKml(pts, geo, projName);
         const bytes = GisIO.writeKmz(kml, { entryName: 'doc.kml' });
         const filename = projName + ".kmz";
-        saveBlobFile(bytes, filename, 'application/vnd.google-earth.kmz');
-        showToast(`✓ Đã xuất gói Google Earth KMZ: ${filename}`);
+        if (typeof saveBlobFile === 'function') {
+            saveBlobFile(bytes, filename, 'application/vnd.google-earth.kmz');
+        } else {
+            const blob = new Blob([bytes], { type: 'application/vnd.google-earth.kmz' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', filename);
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+        }
+        showToast(`✓ Đã xuất gói Google Earth KMZ: ${filename}${geo.joinNote ? '\n' + geo.joinNote : ''}`, !!geo.joinNote);
     },
 
     downloadSampleCsv() {
@@ -20631,25 +20689,49 @@ const appGis = {
         (shapes || []).forEach((s) => {
             const verts = (s.vertices || []).filter(v => isFinite(v.lat) && isFinite(v.lng) && Number(v.lat) !== 0 && Number(v.lng) !== 0);
             if (!verts.length) return;
+            const layerId = s.layer || 'RANH_THUA';
+            const shapeColor = s.color || s.layer_color || '';
+            const layerColor = s.layer_color || shapeColor || '';
             if ((s.mode || 'polygon') === 'point') {
                 verts.forEach((v, i) => out.push({
                     kind: 'point',
                     name: v.name || `${s.name || 'Diem'}_${i + 1}`,
-                    note: v.note || '',
+                    note: v.note || s.note || '',
                     crs: 'wgs84',
                     rings: [[{ lng: Number(v.lng), lat: Number(v.lat), h: Number(v.h) || 0 }]],
                     properties: {
                         block: s.name || '',
+                        note: v.note || s.note || '',
+                        cad_layer: layerId,
+                        layer_color: layerColor,
+                        color: v.color || shapeColor || '',
                         x_vn2000: Number(v.x) || 0,
                         y_vn2000: Number(v.y) || 0,
-                        point_style: v.style || s.style || 'circle',
-                        point_color: v.color || s.color || ''
+                        point_style: v.style || s.vertexStyle || s.style || 'circle',
+                        point_color: v.color || s.vertexColor || shapeColor || '',
+                        point_size: v.size || s.vertexSize || s.vSize || '',
+                        lPos: v.lPos || s.lPos || '',
+                        lSize: Number.isFinite(Number(v.lSize || s.lSize)) ? Number(v.lSize || s.lSize) : 0,
+                        lColor: v.lColor || s.lColor || ''
                     }
                 }));
                 return;
             }
+            const isLine = s.mode === 'polyline';
+            const strokeColor = shapeColor || '#10b981';
+            const fillColor = s.fillColor || strokeColor;
+            const fillOpacity = (s.fillOpacity !== undefined && s.fillOpacity !== null && Number.isFinite(Number(s.fillOpacity)))
+                ? Number(s.fillOpacity)
+                : (isLine ? 0 : 0.18);
+            const weight = (s.weight !== undefined && s.weight !== null && Number.isFinite(Number(s.weight)))
+                ? Number(s.weight)
+                : 2.5;
+            const dashArray = s.dashArray !== undefined ? s.dashArray : (isLine ? '4, 4' : '');
+            const labelRot = (s.labelRotationDeg !== undefined && s.labelRotationDeg !== null && Number.isFinite(Number(s.labelRotationDeg)))
+                ? Number(s.labelRotationDeg)
+                : 0;
             out.push({
-                kind: s.mode === 'polyline' ? 'line' : 'polygon',
+                kind: isLine ? 'line' : 'polygon',
                 name: s.name || 'Khoi',
                 note: s.note || '',
                 crs: 'wgs84',
@@ -20657,12 +20739,332 @@ const appGis = {
                 properties: {
                     block: s.name || '',
                     note: s.note || '',
-                    cad_layer: s.layer || 'RANH_THUA',
+                    cad_layer: layerId,
+                    layer_color: layerColor || strokeColor,
+                    color: strokeColor,
+                    fillColor: fillColor,
+                    fillOpacity: fillOpacity,
+                    weight: weight,
+                    dashArray: dashArray,
+                    symbol: s.symbol || '',
+                    labelRotationDeg: labelRot,
+                    stroke: strokeColor,
+                    'stroke-width': weight,
+                    fill: fillColor,
+                    'fill-opacity': fillOpacity,
+                    point_style: s.vertexStyle || s.style || '',
+                    point_color: s.vertexColor || strokeColor,
+                    point_size: s.vertexSize || s.vSize || '',
+                    lPos: s.lPos || '',
+                    lSize: Number.isFinite(Number(s.lSize)) ? Number(s.lSize) : 0,
+                    lColor: s.lColor || '',
                     vertices_count: verts.length,
                     area_m2: Number((Number((s.stats || {}).area) || 0).toFixed(2)),
                     perimeter_m: Number((Number((s.stats || {}).perimeter) || 0).toFixed(2))
                 }
             });
+        });
+        return out;
+    },
+
+    featuresFromAnnotations(annotations, opts = {}) {
+        const out = [];
+        const isPos = (lat, lng) => Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Number(lat) !== 0 && Number(lng) !== 0;
+        const tessellateCircle = (lat, lng, radiusM, segments = 64) => {
+            const R = 6378137;
+            const dLat = (radiusM / R) * (180 / Math.PI);
+            const dLng = dLat / Math.max(Math.cos(lat * Math.PI / 180), 1e-6);
+            const ring = [];
+            for (let i = 0; i <= segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                ring.push({ lng: lng + dLng * Math.cos(a), lat: lat + dLat * Math.sin(a), h: 0 });
+            }
+            return ring;
+        };
+
+        (annotations || []).forEach((ann) => {
+            if (!ann || !ann.type) return;
+            switch (ann.type) {
+                case 'arrow': {
+                    if (!isPos(ann.startLat, ann.startLng) || !isPos(ann.endLat, ann.endLng)) break;
+                    const color = ann.color || '#38bdf8';
+                    const isDouble = ann.arrowType === 'double';
+                    const labelText = ann.arrowText || '';
+                    out.push({
+                        kind: 'line',
+                        name: labelText || (isDouble ? 'Kích thước' : 'Mũi tên'),
+                        note: labelText,
+                        crs: 'wgs84',
+                        rings: [[
+                            { lng: Number(ann.startLng), lat: Number(ann.startLat), h: 0 },
+                            { lng: Number(ann.endLng), lat: Number(ann.endLat), h: 0 }
+                        ]],
+                        properties: {
+                            cad_layer: 'GHI_CHU',
+                            annotation_type: 'arrow',
+                            arrowType: isDouble ? 'double' : 'single',
+                            color,
+                            stroke: color,
+                            'stroke-width': 2,
+                            weight: 2,
+                            fontSize: Number(ann.fontSize) || 12,
+                            labelRotationDeg: Number.isFinite(Number(ann.labelRotationDeg)) ? Number(ann.labelRotationDeg) : 0
+                        }
+                    });
+                    if (labelText) {
+                        const lLat = isDouble ? (ann.labelLat || (Number(ann.startLat) + Number(ann.endLat)) / 2) : Number(ann.endLat);
+                        const lLng = isDouble ? (ann.labelLng || (Number(ann.startLng) + Number(ann.endLng)) / 2) : Number(ann.endLng);
+                        if (isPos(lLat, lLng)) {
+                            out.push({
+                                kind: 'point',
+                                name: labelText,
+                                note: labelText,
+                                crs: 'wgs84',
+                                rings: [[{ lng: Number(lLng), lat: Number(lLat), h: 0 }]],
+                                properties: {
+                                    cad_layer: 'GHI_CHU',
+                                    annotation_type: 'arrow_label',
+                                    color,
+                                    point_color: color,
+                                    label_color: color,
+                                    fontSize: Number(ann.fontSize) || 12,
+                                    labelRotationDeg: Number.isFinite(Number(ann.labelRotationDeg)) ? Number(ann.labelRotationDeg) : 0,
+                                    isLabelOnly: true
+                                }
+                            });
+                        }
+                    }
+                    break;
+                }
+
+                case 'rect': {
+                    const color = ann.color || '#ec4899';
+                    const name = ann.rectName || 'Khối nhà';
+                    const corners = Array.isArray(ann.corners)
+                        ? ann.corners.filter(c => Array.isArray(c) && isPos(c[0], c[1]))
+                        : [];
+                    if (corners.length >= 3) {
+                        const ring = corners.map(c => ({ lng: Number(c[1]), lat: Number(c[0]), h: 0 }));
+                        out.push({
+                            kind: 'polygon',
+                            name,
+                            note: `${ann.widthM || 0}x${ann.lengthM || 0}m (${ann.rectArea || 0}m²)`,
+                            crs: 'wgs84',
+                            rings: [ring],
+                            properties: {
+                                cad_layer: 'GHI_CHU',
+                                annotation_type: 'rect',
+                                color,
+                                fillColor: color,
+                                fillOpacity: 0.25,
+                                weight: 2,
+                                stroke: color,
+                                'stroke-width': 2,
+                                fill: color,
+                                'fill-opacity': 0.25,
+                                symbol: name,
+                                widthM: Number(ann.widthM) || 0,
+                                lengthM: Number(ann.lengthM) || 0,
+                                area_m2: Number(ann.rectArea) || 0,
+                                labelRotationDeg: Number.isFinite(Number(ann.labelRotationDeg)) ? Number(ann.labelRotationDeg) : (Number(ann.rotationDeg) || 0)
+                            }
+                        });
+                    } else if (isPos(ann.lat, ann.lng)) {
+                        out.push({
+                            kind: 'point',
+                            name,
+                            note: `${ann.widthM || 0}x${ann.lengthM || 0}m (${ann.rectArea || 0}m²)`,
+                            crs: 'wgs84',
+                            rings: [[{ lng: Number(ann.lng), lat: Number(ann.lat), h: 0 }]],
+                            properties: {
+                                cad_layer: 'GHI_CHU',
+                                annotation_type: 'rect',
+                                color,
+                                point_color: color
+                            }
+                        });
+                    }
+                    break;
+                }
+
+                case 'circle': {
+                    if (!isPos(ann.lat, ann.lng)) break;
+                    const color = ann.color || '#10b981';
+                    const hasRadius = ann.radiusM !== undefined && ann.radiusM !== null && ann.radiusM !== '' && Number.isFinite(Number(ann.radiusM));
+                    const radiusM = hasRadius ? Number(ann.radiusM) : 10;
+                    if (radiusM <= 0) break;
+                    const name = ann.circleName || 'Vùng bảo vệ';
+                    const ring = tessellateCircle(Number(ann.lat), Number(ann.lng), radiusM, 64);
+                    out.push({
+                        kind: 'polygon',
+                        name,
+                        note: `R = ${radiusM} m`,
+                        crs: 'wgs84',
+                        rings: [ring],
+                        properties: {
+                            cad_layer: 'GHI_CHU',
+                            annotation_type: 'circle',
+                            color,
+                            fillColor: color,
+                            fillOpacity: 0.15,
+                            weight: 2,
+                            dashArray: '5,5',
+                            stroke: color,
+                            'stroke-width': 2,
+                            fill: color,
+                            'fill-opacity': 0.15,
+                            symbol: `${name} (R=${radiusM}m)`,
+                            radiusM
+                        }
+                    });
+                    break;
+                }
+
+                case 'stamp': {
+                    if (!isPos(ann.lat, ann.lng)) break;
+                    const color = ann.color || '#38bdf8';
+                    const title = ann.title || ann.drawTitle || 'THÔNG TIN BẢN VẼ';
+                    const fields = (Array.isArray(ann.fields) && ann.fields.length
+                        ? ann.fields
+                        : [
+                            ann.owner ? { key: 'Chủ đầu tư', val: ann.owner } : null,
+                            ann.area ? { key: 'Diện tích', val: ann.area } : null,
+                            ann.drawScale ? { key: 'Tỷ lệ', val: ann.drawScale } : null,
+                            ann.drawAuthor ? { key: 'Người đo vẽ', val: ann.drawAuthor } : null,
+                            ann.landType ? { key: 'Hạng mục', val: ann.landType } : null,
+                            ann.parcelNo ? { key: 'Ký hiệu/Mã', val: ann.parcelNo } : null,
+                            ann.sheetNo ? { key: 'Tờ bản đồ', val: ann.sheetNo } : null
+                        ]).filter(f => f && typeof f === 'object');
+                    const note = fields.map(f => `${f.key}: ${(f.val !== undefined && f.val !== null && f.val !== '') ? f.val : '--'}`).join('\n');
+                    out.push({
+                        kind: 'point',
+                        name: title,
+                        note,
+                        crs: 'wgs84',
+                        rings: [[{ lng: Number(ann.lng), lat: Number(ann.lat), h: 0 }]],
+                        properties: {
+                            cad_layer: 'GHI_CHU',
+                            annotation_type: 'stamp',
+                            title,
+                            fields: fields.map(f => ({ key: f.key, val: f.val })),
+                            color,
+                            point_color: color,
+                            label_color: color,
+                            labelRotationDeg: Number.isFinite(Number(ann.labelRotationDeg)) ? Number(ann.labelRotationDeg) : 0
+                        }
+                    });
+                    break;
+                }
+
+                case 'dim_linear': {
+                    const color = ann.color || '#facc15';
+                    let linePts = null;
+                    let labelText = ann.text || '';
+                    let isRadius = false;
+                    if (typeof opts.computeDimLinearGeom === 'function' && typeof opts.latLngFromMetric === 'function') {
+                        const g = opts.computeDimLinearGeom(ann);
+                        if (g && g.d1 && g.d2) {
+                            const p1 = opts.latLngFromMetric(g.d1.x, g.d1.y);
+                            const p2 = opts.latLngFromMetric(g.d2.x, g.d2.y);
+                            if (p1 && p2) {
+                                linePts = [
+                                    { lng: Number(p1[1]), lat: Number(p1[0]), h: 0 },
+                                    { lng: Number(p2[1]), lat: Number(p2[0]), h: 0 }
+                                ];
+                            }
+                            isRadius = Boolean(g.isRadius);
+                            if (typeof opts.dimLabelText === 'function') {
+                                labelText = opts.dimLabelText(ann, g, false);
+                            }
+                        }
+                    } else if (isPos(ann.startLat, ann.startLng) && isPos(ann.endLat, ann.endLng)) {
+                        linePts = [
+                            { lng: Number(ann.startLng), lat: Number(ann.startLat), h: 0 },
+                            { lng: Number(ann.endLng), lat: Number(ann.endLat), h: 0 }
+                        ];
+                    }
+                    if (!linePts) break;
+                    out.push({
+                        kind: 'line',
+                        name: (isRadius ? 'R ' : '') + (labelText || 'Kích thước'),
+                        note: labelText,
+                        crs: 'wgs84',
+                        rings: [linePts],
+                        properties: {
+                            cad_layer: 'GHI_CHU',
+                            annotation_type: isRadius ? 'dim_radius' : 'dim_linear',
+                            color,
+                            stroke: color,
+                            'stroke-width': 1.6,
+                            weight: 1.6,
+                            fontSize: Number(ann.fontSize) || 12
+                        }
+                    });
+                    break;
+                }
+
+                case 'dim_angle': {
+                    const color = ann.color || '#facc15';
+                    let arcPts = null;
+                    let labelText = ann.text || '';
+                    if (typeof opts.computeDimAngleGeom === 'function' && typeof opts.latLngFromMetric === 'function') {
+                        const g = opts.computeDimAngleGeom(ann);
+                        if (g && Array.isArray(g.arcPts) && g.arcPts.length >= 2) {
+                            arcPts = g.arcPts
+                                .map(pt => opts.latLngFromMetric(pt.x, pt.y))
+                                .filter(p => p && isPos(p[0], p[1]))
+                                .map(p => ({ lng: Number(p[1]), lat: Number(p[0]), h: 0 }));
+                            if (typeof opts.dimLabelText === 'function') {
+                                labelText = opts.dimLabelText(ann, g, false);
+                            }
+                        }
+                    }
+                    if (!arcPts || arcPts.length < 2) break;
+                    out.push({
+                        kind: 'line',
+                        name: labelText || 'Góc',
+                        note: labelText,
+                        crs: 'wgs84',
+                        rings: [arcPts],
+                        properties: {
+                            cad_layer: 'GHI_CHU',
+                            annotation_type: 'dim_angle',
+                            color,
+                            stroke: color,
+                            'stroke-width': 1.5,
+                            weight: 1.5,
+                            fontSize: Number(ann.fontSize) || 12
+                        }
+                    });
+                    break;
+                }
+
+                case 'text': {
+                    if (!isPos(ann.lat, ann.lng)) break;
+                    const color = ann.color || '#f8fafc';
+                    const text = ann.text || 'Ghi chú';
+                    out.push({
+                        kind: 'point',
+                        name: text,
+                        note: text,
+                        crs: 'wgs84',
+                        rings: [[{ lng: Number(ann.lng), lat: Number(ann.lat), h: 0 }]],
+                        properties: {
+                            cad_layer: 'GHI_CHU',
+                            annotation_type: 'text',
+                            text,
+                            color,
+                            bgColor: ann.bgColor || '',
+                            point_color: color,
+                            label_color: color,
+                            fontSize: Number(ann.fontSize) || 12,
+                            labelRotationDeg: Number.isFinite(Number(ann.labelRotationDeg)) ? Number(ann.labelRotationDeg) : 0,
+                            isLabelOnly: true
+                        }
+                    });
+                    break;
+                }
+            }
         });
         return out;
     }
@@ -20864,7 +21266,11 @@ const appCadTool = {
 
     // Gộp bảng lớp cố định của khung bản vẽ với các lớp người dùng đang dùng (Layer Manager)
     collectExportLayers(baseLayers, selectedShapes) {
-        const layers = (baseLayers || []).map(l => ({ name: l.name, color: l.color }));
+        const layers = (baseLayers || []).map(l => {
+            const src = (this.layersTable || []).find(ly => this.sanitizeLayerId(ly.id) === l.name);
+            const resolvedColor = (src && src.color) ? this.cadLayerColorToAci(src.color) : l.color;
+            return { name: l.name, color: resolvedColor };
+        });
         const used = new Set((selectedShapes || []).map(s => this.sanitizeLayerId(this.getShapeLayerId(s))));
         used.forEach(layerId => {
             if (layers.some(ly => ly.name === layerId)) return;
@@ -20877,11 +21283,16 @@ const appCadTool = {
     setLayerColor(layerId, hex) {
         const ly = this.getLayerById(layerId);
         if (!ly || !/^#[0-9a-f]{6}$/i.test(String(hex || ''))) return;
+        const oldColor = String(ly.color || '').toLowerCase();
         // Màu lớp là thuộc tính hiển thị (như ẩn/khóa lớp), không ghi vào lịch sử vẽ
         ly.color = hex;
         this.saveLayersTable();
         (this.savedShapes || []).forEach(s => {
-            if (s.layer === ly.id) s.color = hex;
+            if (s.layer !== ly.id) return;
+            const sCol = String(s.color || '').toLowerCase();
+            if (!sCol || (!s.customColor && sCol === oldColor)) {
+                s.color = hex;
+            }
         });
         this.saveShapesForProject(AppState.currentProject);
         this.persistSession();
@@ -21115,42 +21526,52 @@ const appCadTool = {
 
         const baseName = targetShape.name || 'Thửa';
         const baseShort = targetShape.shortName || 'T';
+        const inheritMeta = (src) => {
+            const out = {};
+            ['symbol', 'note', 'vertexStyle', 'style', 'vertexColor', 'vertexSize', 'vSize',
+                'lPos', 'lSize', 'lColor', 'labelRotationDeg', 'fillOpacity', 'dashArray'].forEach(k => {
+                if (src[k] !== undefined) out[k] = src[k];
+            });
+            return out;
+        };
+        const inheritedFromTarget = inheritMeta(targetShape);
+        const buildStats = (verts, areaVal, perimVal) => {
+            const computed = (typeof this.calculateAreaAndPerimeter === 'function')
+                ? this.calculateAreaAndPerimeter(verts, 'polygon')
+                : null;
+            if (computed && Array.isArray(computed.edges) && computed.edges.length > 0) return computed;
+            return {
+                area: areaVal,
+                areaFormatted: areaVal.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+                ha: areaVal / 10000.0,
+                haFormatted: (areaVal / 10000.0).toFixed(4),
+                perimeter: perimVal,
+                perimeterFormatted: perimVal.toFixed(2),
+                edges: []
+            };
+        };
 
         const s1 = {
+            ...inheritedFromTarget,
             id: 'shape_' + Date.now() + '_1',
             name: `${baseName}/1`,
             shortName: `${baseShort}.1`,
             mode: 'polygon',
             vertices: result.polygonA,
-            stats: {
-                area: result.areaA,
-                areaFormatted: result.areaA.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                ha: result.areaA / 10000.0,
-                haFormatted: (result.areaA / 10000.0).toFixed(4),
-                perimeter: result.perimA,
-                perimeterFormatted: result.perimA.toFixed(2),
-                edges: []
-            },
-            color: '#10b981',
+            stats: buildStats(result.polygonA, result.areaA, result.perimA),
+            color: targetShape.color || '#10b981',
             layer: targetShape.layer || 'RANH_THUA',
             selected: true
         };
 
         const s2 = {
+            ...inheritedFromTarget,
             id: 'shape_' + Date.now() + '_2',
             name: `${baseName}/2`,
             shortName: `${baseShort}.2`,
             mode: 'polygon',
             vertices: result.polygonB,
-            stats: {
-                area: result.areaB,
-                areaFormatted: result.areaB.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-                ha: result.areaB / 10000.0,
-                haFormatted: (result.areaB / 10000.0).toFixed(4),
-                perimeter: result.perimB,
-                perimeterFormatted: result.perimB.toFixed(2),
-                edges: []
-            },
+            stats: buildStats(result.polygonB, result.areaB, result.perimB),
             color: '#38bdf8',
             layer: targetShape.layer || 'RANH_THUA',
             selected: true
@@ -21205,6 +21626,13 @@ const appCadTool = {
         const s1 = this.savedShapes[idx1];
         const s2 = this.savedShapes[idx2];
         if (!s1 || !s2) return;
+        if (this.isShapeLayerLocked(s1) || this.isShapeLayerLocked(s2)) {
+            const lockedName = this.isShapeLayerLocked(s2) ? s2.name : s1.name;
+            showToast(`🔒 Khối "${lockedName}" thuộc lớp đang khóa — mở khóa lớp trước khi hợp thửa!`, true);
+            this.toolAction = null;
+            this.mergeFirstShapeIdx = -1;
+            return;
+        }
 
         const result = CadGeometryEngine.mergePolygons(s1.vertices, s2.vertices, 0.25);
         if (!result || !result.success) {
@@ -21223,14 +21651,17 @@ const appCadTool = {
 
         const mergedName = `${s1.name}+${s2.name}`;
         const mergedShort = `${s1.shortName || 'T'}+${s2.shortName || 'T'}`;
-
-        const mergedShape = {
-            id: 'shape_' + Date.now(),
-            name: mergedName,
-            shortName: mergedShort,
-            mode: 'polygon',
-            vertices: result.mergedPolygon,
-            stats: {
+        const inheritedFromS1 = {};
+        ['symbol', 'note', 'vertexStyle', 'style', 'vertexColor', 'vertexSize', 'vSize',
+            'lPos', 'lSize', 'lColor', 'labelRotationDeg', 'fillOpacity', 'dashArray'].forEach(k => {
+            if (s1[k] !== undefined) inheritedFromS1[k] = s1[k];
+        });
+        const computedStats = (typeof this.calculateAreaAndPerimeter === 'function')
+            ? this.calculateAreaAndPerimeter(result.mergedPolygon, 'polygon')
+            : null;
+        const mergedStats = (computedStats && Array.isArray(computedStats.edges) && computedStats.edges.length > 0)
+            ? computedStats
+            : {
                 area: result.totalArea,
                 areaFormatted: result.totalArea.toLocaleString('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
                 ha: result.totalArea / 10000.0,
@@ -21238,7 +21669,16 @@ const appCadTool = {
                 perimeter: result.perimeter,
                 perimeterFormatted: result.perimeter.toFixed(2),
                 edges: []
-            },
+            };
+
+        const mergedShape = {
+            ...inheritedFromS1,
+            id: 'shape_' + Date.now(),
+            name: mergedName,
+            shortName: mergedShort,
+            mode: 'polygon',
+            vertices: result.mergedPolygon,
+            stats: mergedStats,
             color: s1.color || '#10b981',
             layer: s1.layer || 'RANH_THUA',
             selected: true
@@ -21270,10 +21710,19 @@ const appCadTool = {
         if (!this.savedShapes || this.savedShapes.length === 0) return -1;
         const curVn = convertWgsToVn2k(lat, lng, AppState.kttVal, AppState.scaleFactor);
         const cx = curVn.X, cy = curVn.Y;
+        const isVisibleShape = (s) => {
+            if (!s || s.selected === false) return false;
+            if (typeof this.getLayerById === 'function' && typeof this.getShapeLayerId === 'function') {
+                const ly = this.getLayerById(this.getShapeLayerId(s));
+                if (ly && ly.visible === false) return false;
+            }
+            return true;
+        };
 
         for (let i = 0; i < this.savedShapes.length; i++) {
             if (i === excludeIdx) continue;
             const s = this.savedShapes[i];
+            if (!isVisibleShape(s)) continue;
             const pts = s.vertices || [];
             if (pts.length < 3) continue;
 
@@ -21291,6 +21740,7 @@ const appCadTool = {
         let minDist = 10.0;
         this.savedShapes.forEach((s, idx) => {
             if (idx === excludeIdx) return;
+            if (!isVisibleShape(s)) return;
             (s.vertices || []).forEach(v => {
                 const d = Math.hypot(v.x - cx, v.y - cy);
                 if (d < minDist) {
@@ -22209,11 +22659,16 @@ const appCadTool = {
             savedShapes: (this.savedShapes || []).map(s => ({
                 ...s,
                 vertices: (s.vertices || []).map(v => ({ ...v })),
-                stats: s.stats ? { ...s.stats } : null
+                customEdges: Array.isArray(s.customEdges) ? s.customEdges.map(e => (e && typeof e === 'object') ? { ...e } : e) : s.customEdges,
+                stats: s.stats ? {
+                    ...s.stats,
+                    edges: Array.isArray(s.stats.edges) ? s.stats.edges.map(e => (e && typeof e === 'object') ? { ...e } : e) : s.stats.edges
+                } : null
             })),
             annotations: (this.annotations || []).map(a => ({
                 ...a,
-                corners: a.corners ? a.corners.map(c => [...c]) : undefined
+                corners: a.corners ? a.corners.map(c => [...c]) : undefined,
+                fields: Array.isArray(a.fields) ? a.fields.map(f => ({ ...f })) : undefined
             })),
             mode: this.mode,
             pointLayerId: this.pointLayerId,
@@ -25284,7 +25739,7 @@ const appCadTool = {
     },
 
 
-    _getAllExportShapes() {
+    _getAllExportShapes(opts) {
         // Tự động kiểm tra: nếu savedShapes rỗng mà dự án hiện tại có mốc, tự động nạp hoặc tái tạo
         if ((!this.savedShapes || this.savedShapes.length === 0) && AppState.currentProject) {
             try {
@@ -25293,11 +25748,16 @@ const appCadTool = {
                 }
             } catch (_) {}
         }
+        const includeHidden = Boolean(opts && opts.includeHidden);
         const allShapes = [];
         (this.savedShapes || []).forEach((s, idx) => {
+            const layerId = this.getShapeLayerId ? this.getShapeLayerId(s) : (s.layer || 'RANH_THUA');
+            const layerObj = this.getLayerById ? this.getLayerById(layerId) : null;
+            if (!includeHidden && layerObj && layerObj.visible === false) return;
             const rawVerts = s.vertices || [];
             const vertices = rawVerts.map((v, i) => this._normalizeVertex(v, i)).filter(Boolean);
             const stats = this.getEffectiveStats(s);
+            const resolvedColor = s.color || (layerObj && layerObj.color) || '#10b981';
             allShapes.push({
                 id: s.id,
                 name: s.name,
@@ -25309,26 +25769,50 @@ const appCadTool = {
                 customArea: s.customArea,
                 customPerimeter: s.customPerimeter,
                 customEdges: s.customEdges,
-                color: s.color || '#10b981',
-                layer: s.layer || 'RANH_THUA',
-                selected: s.selected !== false
+                color: resolvedColor,
+                layer: s.layer || layerId,
+                layer_color: (layerObj && layerObj.color) || resolvedColor,
+                selected: s.selected !== false,
+                note: s.note || '',
+                vertexStyle: s.vertexStyle,
+                style: s.style,
+                vertexColor: s.vertexColor,
+                vertexSize: s.vertexSize,
+                vSize: s.vSize,
+                lPos: s.lPos,
+                lSize: s.lSize,
+                lColor: s.lColor,
+                labelRotationDeg: s.labelRotationDeg,
+                locked: s.locked,
+                visible: s.visible !== false,
+                fillColor: s.fillColor,
+                fillOpacity: s.fillOpacity,
+                weight: s.weight,
+                dashArray: s.dashArray
             });
         });
         if (this.vertices && this.vertices.length >= 2) {
-            const actIdx = allShapes.length + 1;
-            const vertices = this.vertices.map((v, i) => this._normalizeVertex(v, i)).filter(Boolean);
-            allShapes.push({
-                id: 'active_draft',
-                name: `Cấu trúc ${actIdx} (Đang vẽ)`,
-                shortName: `Thửa ${actIdx}`,
-                symbol: String(actIdx),
-                mode: this.mode,
-                vertices: vertices,
-                stats: this.calculateAreaAndPerimeter(vertices, this.mode),
-                color: '#06b6d4',
-                layer: this.currentLayer || 'RANH_THUA',
-                selected: this._draftSelected !== false
-            });
+            const draftLayerId = this.currentLayer || 'RANH_THUA';
+            const draftLayerObj = this.getLayerById ? this.getLayerById(draftLayerId) : null;
+            if (includeHidden || !draftLayerObj || draftLayerObj.visible !== false) {
+                const actIdx = allShapes.length + 1;
+                const vertices = this.vertices.map((v, i) => this._normalizeVertex(v, i)).filter(Boolean);
+                allShapes.push({
+                    id: 'active_draft',
+                    name: `Cấu trúc ${actIdx} (Đang vẽ)`,
+                    shortName: `Thửa ${actIdx}`,
+                    symbol: String(actIdx),
+                    mode: this.mode,
+                    vertices: vertices,
+                    stats: this.calculateAreaAndPerimeter(vertices, this.mode),
+                    color: '#06b6d4',
+                    layer: this.currentLayer || draftLayerId,
+                    layer_color: (draftLayerObj && draftLayerObj.color) || '#06b6d4',
+                    selected: this._draftSelected !== false,
+                    note: '',
+                    visible: true
+                });
+            }
         }
         return allShapes;
     },
@@ -27274,7 +27758,7 @@ const appCadTool = {
 
                     const labelHtml = `<div class="cad-arrow-label-marker" style="background: rgba(15,23,42,0.94); border: 1.5px solid ${annColor}; color: #f8fafc; font-size: ${ann.fontSize || 12}px; font-weight: 700; padding: 2.5px 7px; border-radius: 5px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.6); cursor: move; user-select: none; display: inline-flex; align-items: center; gap: 4px; transform: rotate(${textRot.toFixed(1)}deg); transform-origin: center center; transition: transform 0.1s ease; ${isSelected ? 'box-shadow: 0 0 10px #facc15;' : ''}">
                         <span style="color: ${annColor}; font-size: 11px;">${isDouble ? '↔️' : '🏹'}</span>
-                        <span>${ann.arrowText || (isDouble ? 'Kích thước' : 'Ghi chú')}</span>
+                        <span>${escapeHtml(ann.arrowText || (isDouble ? 'Kích thước' : 'Ghi chú'))}</span>
                     </div>`;
                     const labelIcon = L.divIcon({
                         className: 'cad-arrow-label-icon',
@@ -27345,7 +27829,7 @@ const appCadTool = {
                     const labelRot = (typeof ann.labelRotationDeg !== 'undefined') ? ann.labelRotationDeg : (ann.rotationDeg || 0);
                     const rotInfo = labelRot ? ` • ${labelRot}°` : '';
                     const rectLabelHtml = `<div class="cad-rect-label-box" style="background: rgba(15,23,42,0.92); border: 1.5px solid ${annColor}; color: #fce7f3; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; text-align: center; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,0.6); cursor: move; user-select: none; transform: rotate(${labelRot}deg); transform-origin: center center; transition: transform 0.1s ease; ${isSelected ? 'box-shadow: 0 0 10px #facc15;' : ''}">
-                        <div>🏠 ${ann.rectName || 'Khối nhà'}</div>
+                        <div>🏠 ${escapeHtml(ann.rectName || 'Khối nhà')}</div>
                         <div style="color: #f472b6; font-size: 11px; font-weight: 600;">${ann.widthM || 0}x${ann.lengthM || 0}m (${ann.rectArea || 0}m²)${rotInfo}</div>
                     </div>`;
                     const labelIcon = L.divIcon({
@@ -27412,12 +27896,16 @@ const appCadTool = {
                     const title = ann.title || 'THÔNG TIN BẢN VẼ';
                     let fieldsHtml = '';
                     if (ann.fields && ann.fields.length > 0) {
-                        fieldsHtml = ann.fields.map(f => `
+                        fieldsHtml = ann.fields.map(f => {
+                            if (!f || typeof f !== 'object') return '';
+                            const hasVal = !(f.val === undefined || f.val === null || f.val === '');
+                            return `
                             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.06);">
-                                <span style="color:#94a3b8; font-weight:600; font-size:11px; white-space:nowrap;">${f.key}:</span>
-                                <b style="color:#f8fafc; font-size:11px; text-align:right; word-break:break-word;">${f.val || '--'}</b>
+                                <span style="color:#94a3b8; font-weight:600; font-size:11px; white-space:nowrap;">${escapeHtml(f.key)}:</span>
+                                <b style="color:#f8fafc; font-size:11px; text-align:right; word-break:break-word;">${hasVal ? escapeHtml(f.val) : '--'}</b>
                             </div>
-                        `).join('');
+                        `;
+                        }).join('');
                     } else {
                         fieldsHtml = `<div style="color:#94a3b8; font-style:italic; font-size:11px;">(Nhấp vào để thêm các dòng thông tin)</div>`;
                     }
@@ -27426,7 +27914,7 @@ const appCadTool = {
                     const stampHtml = `
                         <div class="cad-drawing-stamp-card" style="background: rgba(15,23,42,0.96); border: 2px solid ${annColor}; border-radius: 8px; padding: 7px 12px; font-family: -apple-system, sans-serif; font-size: 11px; color: #f8fafc; box-shadow: 0 6px 18px rgba(0,0,0,0.65); min-width: 175px; max-width: 280px; cursor: move; user-select: none; text-align: left; transform: rotate(${stampRot}deg); transform-origin: center center; transition: transform 0.1s ease; ${isSelected ? 'box-shadow: 0 0 12px #facc15;' : ''}">
                             <div style="font-weight: 800; color: ${annColor}; border-bottom: 1.5px solid rgba(255,255,255,0.2); padding-bottom: 4px; margin-bottom: 5px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; justify-content: space-between;">
-                                <span>📋 ${title}</span>
+                                <span>📋 ${escapeHtml(title)}</span>
                                 <span style="font-size: 11px; opacity: 0.7; color: #38bdf8;">CAD 2D</span>
                             </div>
                             <div style="display: flex; flex-direction: column; gap: 2px;">
@@ -27470,8 +27958,9 @@ const appCadTool = {
                 }
 
                 case 'circle': {
+                    const rM = (ann.radiusM !== undefined && ann.radiusM !== null && isFinite(Number(ann.radiusM))) ? Number(ann.radiusM) : 10;
                     const circ = L.circle([ann.lat, ann.lng], {
-                        radius: ann.radiusM || 10,
+                        radius: rM,
                         color: annColor,
                         weight: isSelected ? 3.5 : 2,
                         dashArray: '5,5',
@@ -27490,8 +27979,8 @@ const appCadTool = {
                     this.layers.annotationsGroup.addLayer(circ);
 
                     const circLabelHtml = `<div style="background: rgba(15,23,42,0.9); border: 1.5px solid ${annColor}; color: #a7f3d0; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 4px; text-align: center; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.5); cursor: move; ${isSelected ? 'box-shadow: 0 0 10px #facc15;' : ''}">
-                        <div>⭕ ${ann.circleName || 'Vùng bảo vệ'}</div>
-                        <div style="color: #6ee7b7; font-size: 11px;">R = ${ann.radiusM}m</div>
+                        <div>⭕ ${escapeHtml(ann.circleName || 'Vùng bảo vệ')}</div>
+                        <div style="color: #6ee7b7; font-size: 11px;">R = ${rM}m</div>
                     </div>`;
                     const labelIcon = L.divIcon({
                         className: 'cad-circle-label-marker',
@@ -27684,7 +28173,7 @@ const appCadTool = {
                 case 'text': {
                     const textRot = ann.labelRotationDeg || 0;
                     const textHtml = `<div style="background: ${ann.bgColor || 'rgba(15, 23, 42, 0.9)'}; border: 1.5px solid ${annColor}; border-radius: 6px; padding: 3px 8px; color: ${ann.color || '#f8fafc'}; font-size: ${ann.fontSize || 12}px; font-weight: 700; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.5); cursor: move; user-select: none; transform: rotate(${textRot}deg); transform-origin: center center; transition: transform 0.1s ease; ${isSelected ? 'box-shadow: 0 0 10px #facc15;' : ''}">
-                        ${ann.text || 'Ghi chú'}
+                        ${escapeHtml(ann.text || 'Ghi chú')}
                     </div>`;
                     const textIcon = L.divIcon({
                         className: 'cad-text-note-marker',
@@ -27726,7 +28215,8 @@ const appCadTool = {
     saveAnnotations() {
         try {
             const proj = AppState.currentProject || 'default';
-            const key = 'vn2k_cad_annotations_' + proj;
+            const normProj = (typeof this.getProjectStorageKey === 'function') ? this.getProjectStorageKey(proj) : proj;
+            const key = 'vn2k_cad_annotations_' + normProj;
             localStorage.setItem(key, JSON.stringify(this.annotations || []));
         } catch (e) {
             console.warn("Lỗi lưu annotations:", e);
@@ -27736,8 +28226,10 @@ const appCadTool = {
     loadAnnotations() {
         try {
             const proj = AppState.currentProject || 'default';
-            const key = 'vn2k_cad_annotations_' + proj;
-            const raw = localStorage.getItem(key);
+            const normProj = (typeof this.getProjectStorageKey === 'function') ? this.getProjectStorageKey(proj) : proj;
+            const key = 'vn2k_cad_annotations_' + normProj;
+            const legacyKey = 'vn2k_cad_annotations_' + proj;
+            const raw = localStorage.getItem(key) || (legacyKey !== key ? localStorage.getItem(legacyKey) : null);
             if (raw) {
                 this.annotations = (JSON.parse(raw) || []).map(sanitizeUserFields);
             } else {
@@ -28195,16 +28687,17 @@ const appCadTool = {
             };
         }
 
-        // Chuẩn hóa 100% tọa độ các đỉnh trước khi tính toán để chống sai số khoảng cách
+        // Chuẩn hóa tọa độ trên bản sao để không tự ý sửa đổi mảng đỉnh đầu vào của nơi gọi (đặc biệt khi khác KTT)
+        const shouldMutate = !customPts && !!forceSyncVn2k;
         const pts = rawPts.map((p, idx) => {
             const norm = this._normalizeVertex(p, idx, forceSyncVn2k);
-            if (norm) {
+            if (norm && shouldMutate) {
                 p.x = norm.x;
                 p.y = norm.y;
                 p.lat = norm.lat;
                 p.lng = norm.lng;
             }
-            return norm || p;
+            return norm ? { ...norm } : { ...p };
         });
 
         const n = pts.length;
@@ -28230,8 +28723,8 @@ const appCadTool = {
                 } else if (typeof calcGeoDistanceAndAzimuth === 'function') {
                     geoDist = calcGeoDistanceAndAzimuth(cur.lat, cur.lng, next.lat, next.lng).distance;
                 }
-                // Nếu khoảng cách phẳng Gauss lệch quá xa so với thực địa trên bản đồ (> 20m và lệch > 30%), tự động đồng bộ lại từ WGS84
-                if (geoDist > 0 && Math.abs(length - geoDist) > Math.max(20, geoDist * 0.3)) {
+                // Nếu khoảng cách phẳng Gauss lệch quá xa so với thực địa (> 20m và > 30%), chỉ tính tạm trên bản sao (trừ khi forceSyncVn2k)
+                if (forceSyncVn2k && geoDist > 0 && Math.abs(length - geoDist) > Math.max(20, geoDist * 0.3)) {
                     try {
                         const curVn = convertWgsToVn2k(cur.lat, cur.lng, AppState.kttVal, AppState.scaleFactor);
                         const nextVn = convertWgsToVn2k(next.lat, next.lng, AppState.kttVal, AppState.scaleFactor);
@@ -28374,12 +28867,19 @@ const appCadTool = {
                         h: parseFloat(parseFloat(v.h || 0).toFixed(3)),
                         mui: AppState.muiVal || 3,
                         ktt: `${AppState.kttDeg}°${String(AppState.kttMin).padStart(2, '0')}'`,
-                        note: v.snapSource || (v.isSnapped ? 'Hít mốc' : (shape.mode === 'point' ? `Điểm ${sName}` : (isPoly ? `Đỉnh ranh ${sName}` : `Đỉnh tuyến ${sName}`))),
+                        note: (v.note !== undefined && v.note !== null && String(v.note).trim() !== '') ? v.note : (v.snapSource || (v.isSnapped ? 'Hít mốc' : (shape.mode === 'point' ? `Điểm ${sName}` : (isPoly ? `Đỉnh ranh ${sName}` : `Đỉnh tuyến ${sName}`)))),
                         project: curProj,
                         shapeId: shape.id,
                         shapeName: sName,
                         shapeMode: shape.mode || 'polygon',
                         shapeColor: sColor,
+                        layer: shape.layer || undefined,
+                        symbol: shape.symbol || undefined,
+                        lPos: v.lPos || shape.lPos || undefined,
+                        lSize: (v.lSize !== undefined ? v.lSize : shape.lSize) || undefined,
+                        lColor: v.lColor || shape.lColor || undefined,
+                        vertexSize: (v.size || shape.vertexSize || shape.vSize) || undefined,
+                        labelRotationDeg: (shape.labelRotationDeg !== undefined && shape.labelRotationDeg !== null) ? shape.labelRotationDeg : undefined,
                         pointStyle: v.style || (shape.mode === 'point' ? (shape.style || '') : ''),
                         pointColor: v.color || '',
                         shapeOrder: vIdx + 1
@@ -28404,7 +28904,28 @@ const appCadTool = {
             if (!sName) return;
             const key = (p.shapeId || '') + '|' + sName;
             if (!shapeMap.has(key)) {
-                shapeMap.set(key, { name: sName, mode: p.shapeMode || 'polygon', color: p.shapeColor || null, items: [] });
+                shapeMap.set(key, {
+                    name: sName,
+                    mode: p.shapeMode || 'polygon',
+                    color: p.shapeColor || null,
+                    layer: p.layer || null,
+                    symbol: p.symbol || null,
+                    lPos: p.lPos || null,
+                    lSize: (p.lSize !== undefined && p.lSize !== null) ? p.lSize : null,
+                    lColor: p.lColor || null,
+                    vertexSize: (p.vertexSize !== undefined && p.vertexSize !== null) ? p.vertexSize : null,
+                    labelRotationDeg: (p.labelRotationDeg !== undefined && p.labelRotationDeg !== null) ? p.labelRotationDeg : null,
+                    items: []
+                });
+            } else {
+                const entry = shapeMap.get(key);
+                if (!entry.layer && p.layer) entry.layer = p.layer;
+                if (!entry.symbol && p.symbol) entry.symbol = p.symbol;
+                if (!entry.lPos && p.lPos) entry.lPos = p.lPos;
+                if (entry.lSize === null && p.lSize !== undefined && p.lSize !== null) entry.lSize = p.lSize;
+                if (!entry.lColor && p.lColor) entry.lColor = p.lColor;
+                if (entry.vertexSize === null && p.vertexSize !== undefined && p.vertexSize !== null) entry.vertexSize = p.vertexSize;
+                if (entry.labelRotationDeg === null && p.labelRotationDeg !== undefined && p.labelRotationDeg !== null) entry.labelRotationDeg = p.labelRotationDeg;
             }
             shapeMap.get(key).items.push({ p, idx, order: Number(p.shapeOrder) || 0 });
         });
@@ -28426,9 +28947,14 @@ const appCadTool = {
                     snapSource: `Dự án: ${curProj}`,
                     shapeName: sName,
                     shapeMode: sObj.mode,
+                    note: (v.note !== undefined && v.note !== null && String(v.note).trim() !== '') ? v.note : (norm.note || ''),
                     // Kiểu & màu ký hiệu điểm rời được lưu ngược từ pointStyle/pointColor của mốc dự án
                     style: v.pointStyle || undefined,
                     color: v.pointColor || undefined,
+                    lPos: v.lPos || undefined,
+                    lSize: v.lSize || undefined,
+                    lColor: v.lColor || undefined,
+                    size: v.vertexSize || v.size || undefined,
                     shapeOrder: i + 1
                 };
             }).filter(v => v && isFinite(v.lat) && isFinite(v.lng));
@@ -28438,7 +28964,7 @@ const appCadTool = {
                 const sColor = sObj.color || colorPalette[cIdx % colorPalette.length];
                 cIdx++;
                 const sMode = (validVerts.length < 3 && sObj.mode === 'polygon') ? 'polyline' : sObj.mode;
-                reconstructed.push({
+                const rec = {
                     id: 'recon_shape_' + Date.now() + '_' + cIdx,
                     name: sName,
                     shortName: sName,
@@ -28447,7 +28973,15 @@ const appCadTool = {
                     vertices: validVerts,
                     selected: true,
                     stats: this.calculateAreaAndPerimeter(validVerts, sMode)
-                });
+                };
+                if (sObj.layer !== null) rec.layer = sObj.layer;
+                if (sObj.symbol !== null) rec.symbol = sObj.symbol;
+                if (sObj.lPos !== null) rec.lPos = sObj.lPos;
+                if (sObj.lSize !== null) rec.lSize = sObj.lSize;
+                if (sObj.lColor !== null) rec.lColor = sObj.lColor;
+                if (sObj.vertexSize !== null) rec.vertexSize = sObj.vertexSize;
+                if (sObj.labelRotationDeg !== null) rec.labelRotationDeg = sObj.labelRotationDeg;
+                reconstructed.push(rec);
             }
         });
 
@@ -28954,22 +29488,22 @@ const appCadTool = {
                     if (safeInnerDiam < 45) {
                         // Khối rất nhỏ hoặc nhánh chữ L hẹp: Hiển thị chấm tròn ký hiệu cực gọn, lọt thỏm trong lòng khối
                         const bDim = Math.min(22, Math.max(16, safeInnerDiam));
-                        badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.94); border:1.5px solid ${sColor}; color:${sColor}; width:${bDim}px; height:${bDim}px; min-width:${bDim}px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11px; box-shadow:0 1px 6px rgba(0,0,0,0.5); cursor:pointer; ${rotStyle}" title="${shape.name} (${shape.stats?.areaFormatted || 0} m²)">${blockSymbol}</div>`;
+                        badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.94); border:1.5px solid ${sColor}; color:${sColor}; width:${bDim}px; height:${bDim}px; min-width:${bDim}px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:11px; box-shadow:0 1px 6px rgba(0,0,0,0.5); cursor:pointer; ${rotStyle}" title="${escapeHtml(shape.name || '')} (${shape.stats?.areaFormatted || 0} m²)">${escapeHtml(blockSymbol)}</div>`;
                     } else if (safeInnerDiam < 85) {
                         // Khối trung bình: Hiển thị ký hiệu + diện tích làm tròn
-                        badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.92); border:1.5px solid ${sColor}; color:#ffffff; padding:1px 4px; border-radius:4px; text-align:center; max-width:${maxW}px; max-height:${maxH}px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,0.4); cursor:pointer; ${rotStyle}" title="${shape.name}">
-                            <div style="font-weight:800; font-size:11px; color:${sColor}; line-height:1.1;">${blockSymbol}</div>
+                        badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.92); border:1.5px solid ${sColor}; color:#ffffff; padding:1px 4px; border-radius:4px; text-align:center; max-width:${maxW}px; max-height:${maxH}px; overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,0.4); cursor:pointer; ${rotStyle}" title="${escapeHtml(shape.name || '')}">
+                            <div style="font-weight:800; font-size:11px; color:${sColor}; line-height:1.1;">${escapeHtml(blockSymbol)}</div>
                             <div class="cad-center-area-val" style="font-weight:700; font-size:11px; color:#f8fafc; white-space:nowrap;">${Math.round(shape.stats?.area || 0)} m²</div>
                         </div>`;
                     } else {
                         // Khối lớn: Hiển thị đầy đủ
-                        badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.90); border:1.5px solid ${sColor}; color:#ffffff; padding:2px 6px; border-radius:5px; text-align:center; max-width:${maxW}px; max-height:${maxH}px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.45); cursor:pointer; ${rotStyle}" title="${shape.name}">
-                            <div style="font-weight:800; font-size:13px; color:${sColor}; line-height:1.15;">${blockSymbol}</div>
+                        badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.90); border:1.5px solid ${sColor}; color:#ffffff; padding:2px 6px; border-radius:5px; text-align:center; max-width:${maxW}px; max-height:${maxH}px; overflow:hidden; box-shadow:0 2px 8px rgba(0,0,0,0.45); cursor:pointer; ${rotStyle}" title="${escapeHtml(shape.name || '')}">
+                            <div style="font-weight:800; font-size:13px; color:${sColor}; line-height:1.15;">${escapeHtml(blockSymbol)}</div>
                             <div class="cad-center-area-val" style="font-weight:700; font-size:11px; color:#f8fafc; white-space:nowrap;">${shape.stats?.areaFormatted || 0} m²</div>
                         </div>`;
                     }
                 } else {
-                    badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.9); border:1.5px solid ${sColor}; color:#ffffff; padding:2px 6px; border-radius:4px; cursor:pointer; ${rotStyle}"><div style="font-weight:800; font-size:12px; color:${sColor};">${blockSymbol}</div></div>`;
+                    badgeHtml = `<div class="cad-center-badge" style="background:rgba(15,23,42,0.9); border:1.5px solid ${sColor}; color:#ffffff; padding:2px 6px; border-radius:4px; cursor:pointer; ${rotStyle}"><div style="font-weight:800; font-size:12px; color:${sColor};">${escapeHtml(blockSymbol)}</div></div>`;
                 }
 
                 // iconAnchor [0, 0] kết hợp transform: translate(-50%, -50%) định tâm hoàn hảo, không bị trôi offset
@@ -30730,11 +31264,19 @@ const appCadTool = {
                 ? `${(s.stats?.area || 0).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} m²` 
                 : (s.mode === 'point' ? `${vCount} điểm` : `${(s.stats?.perimeter || 0).toFixed(1)} m`);
 
+            const shapeIdStr = s.id !== undefined && s.id !== null ? String(s.id) : '';
+            const escapedShapeId = shapeIdStr.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const toggleArg = shapeIdStr ? `'${escapedShapeId}'` : idx;
+
+            const safeName = (typeof escapeHtml === 'function')
+                ? escapeHtml(s.name || '')
+                : String(s.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
             html += `
                 <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: rgba(30,41,59,0.7); border-radius: 5px; border-left: 3px solid ${s.color || '#38bdf8'}; font-size: 11px;">
                     <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; user-select: none;">
-                        <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="appCadTool.toggleExportBlock(${idx}, this.checked)" style="accent-color: #38bdf8; width: 14px; height: 14px;">
-                        <span style="font-weight: 700; color: #f8fafc;">${s.name}</span>
+                        <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="appCadTool.toggleExportBlock(${toggleArg}, this.checked)" style="accent-color: #38bdf8; width: 14px; height: 14px;">
+                        <span style="font-weight: 700; color: #f8fafc;">${safeName}</span>
                         <span style="color: #94a3b8; font-size: 11px;">[${modeText} • ${vCount} đỉnh]</span>
                     </label>
                     <span style="color: #4ade80; font-weight: 700; font-size: 11px;">${areaText}</span>
@@ -30755,12 +31297,13 @@ const appCadTool = {
     toggleSelectAllExportBlocks(selectAll) {
         const filter = this._exportBlockFilter || '';
         const allShapes = this._getAllExportShapes();
-        allShapes.forEach((s, idx) => {
+        allShapes.forEach((s) => {
             if (!filter || s.name.toLowerCase().includes(filter) || (s.shortName && s.shortName.toLowerCase().includes(filter))) {
-                if (idx < this.savedShapes.length) {
-                    this.savedShapes[idx].selected = selectAll;
-                } else {
+                if (s.id === 'active_draft') {
                     this._draftSelected = selectAll;
+                } else if (s.id !== undefined && s.id !== null) {
+                    const target = (this.savedShapes || []).find(x => x && x.id !== undefined && x.id !== null && String(x.id) === String(s.id));
+                    if (target) target.selected = selectAll;
                 }
             }
         });
@@ -30769,11 +31312,20 @@ const appCadTool = {
         this.renderBlockList(this._getAllExportShapes());
     },
 
-    toggleExportBlock(idx, checked) {
-        if (idx < this.savedShapes.length) {
-            this.savedShapes[idx].selected = checked;
-        } else {
+    toggleExportBlock(idOrIdx, checked) {
+        if (idOrIdx === 'active_draft') {
             this._draftSelected = checked;
+        } else {
+            const target = (idOrIdx !== undefined && idOrIdx !== null)
+                ? (this.savedShapes || []).find(s => s && s.id !== undefined && s.id !== null && String(s.id) === String(idOrIdx))
+                : null;
+            if (target) {
+                target.selected = checked;
+            } else if (typeof idOrIdx === 'number' && idOrIdx >= 0 && idOrIdx < (this.savedShapes || []).length) {
+                this.savedShapes[idOrIdx].selected = checked;
+            } else if (typeof idOrIdx === 'number') {
+                this._draftSelected = checked;
+            }
         }
         this.renderExportBlockPicker();
         this.checkScalePaperFit();
@@ -37836,15 +38388,42 @@ const appCadTool = {
         // ENTITIES SECTION - Chuẩn 100% Autodesk AC1015 (Handles, 330 Model Space Pointers, Subclass Markers)
         dwg += "0\r\nSECTION\r\n2\r\nENTITIES\r\n";
 
-        const addLine = (layer, x1, y1, x2, y2, z1 = 0, z2 = 0) => {
-            dwg += `0\r\nLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbLine\r\n10\r\n${x1.toFixed(3)}\r\n20\r\n${y1.toFixed(3)}\r\n30\r\n${z1.toFixed(3)}\r\n11\r\n${x2.toFixed(3)}\r\n21\r\n${y2.toFixed(3)}\r\n31\r\n${z2.toFixed(3)}\r\n`;
+        const hexToTrueColor = (hex) => {
+            const raw = String(hex || '').trim();
+            let h = '';
+            const m6 = /^#?([0-9a-f]{6})$/i.exec(raw);
+            if (m6) h = m6[1];
+            else {
+                const m3 = /^#?([0-9a-f]{3})$/i.exec(raw);
+                if (m3) h = m3[1][0] + m3[1][0] + m3[1][1] + m3[1][1] + m3[1][2] + m3[1][2];
+            }
+            if (!h) return null;
+            return parseInt(h, 16);
+        };
+        let currentEntityColor = null;
+        const dxfStyleTags = (colorHex = null, linetype = null) => {
+            let tags = '';
+            if (linetype) tags += `6\r\n${linetype}\r\n`;
+            const effColor = colorHex || currentEntityColor;
+            if (effColor) {
+                const tc = hexToTrueColor(effColor);
+                if (tc !== null) {
+                    const aci = this.cadLayerColorToAci(effColor);
+                    tags += `62\r\n${aci}\r\n420\r\n${tc}\r\n`;
+                }
+            }
+            return tags;
+        };
+
+        const addLine = (layer, x1, y1, x2, y2, z1 = 0, z2 = 0, colorHex = null, linetype = null) => {
+            dwg += `0\r\nLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, linetype)}100\r\nAcDbLine\r\n10\r\n${x1.toFixed(3)}\r\n20\r\n${y1.toFixed(3)}\r\n30\r\n${z1.toFixed(3)}\r\n11\r\n${x2.toFixed(3)}\r\n21\r\n${y2.toFixed(3)}\r\n31\r\n${z2.toFixed(3)}\r\n`;
         };
 
         // Chữ tiếng Việt giữ nguyên dấu: NFC, "°" → %%d, ký tự ngoài ASCII → \U+XXXX (chuẩn DXF R2000, AutoCAD tự giải mã)
         const dxfText = (typeof DxfR2000 !== 'undefined') ? DxfR2000.toDxfText : (t => this.toCadAscii(t));
         const vnText = (t) => (t === null || t === undefined) ? '' : String(t).replace(/[\r\n\t]+/g, ' ').trim();
-        const addText = (layer, x, y, h, str, rotDeg = 0, style = "VN_ARIAL", z = 0, align = null) => {
-            dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbText\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n40\r\n${h.toFixed(4)}\r\n1\r\n${dxfText(str)}\r\n`;
+        const addText = (layer, x, y, h, str, rotDeg = 0, style = "VN_ARIAL", z = 0, align = null, colorHex = null) => {
+            dwg += `0\r\nTEXT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, null)}100\r\nAcDbText\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n40\r\n${h.toFixed(4)}\r\n1\r\n${dxfText(str)}\r\n`;
             if (rotDeg !== 0) {
                 dwg += `50\r\n${rotDeg.toFixed(2)}\r\n`;
             }
@@ -37857,27 +38436,27 @@ const appCadTool = {
             }
         };
 
-        const addCircle = (layer, x, y, r, z = 0) => {
-            dwg += `0\r\nCIRCLE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbCircle\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n40\r\n${r.toFixed(4)}\r\n`;
+        const addCircle = (layer, x, y, r, z = 0, colorHex = null, linetype = null) => {
+            dwg += `0\r\nCIRCLE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, linetype)}100\r\nAcDbCircle\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n40\r\n${r.toFixed(4)}\r\n`;
         };
 
-        const addPoint = (layer, x, y, z = 0) => {
-            dwg += `0\r\nPOINT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbPoint\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n`;
+        const addPoint = (layer, x, y, z = 0, colorHex = null) => {
+            dwg += `0\r\nPOINT\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, null)}100\r\nAcDbPoint\r\n10\r\n${x.toFixed(3)}\r\n20\r\n${y.toFixed(3)}\r\n30\r\n${z.toFixed(3)}\r\n`;
         };
 
-        const addLwPolyline = (layer, pts, isClosed = true) => {
-            dwg += `0\r\nLWPOLYLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbPolyline\r\n90\r\n${pts.length}\r\n70\r\n${isClosed ? 1 : 0}\r\n43\r\n0.0\r\n`;
+        const addLwPolyline = (layer, pts, isClosed = true, colorHex = null, linetype = null) => {
+            dwg += `0\r\nLWPOLYLINE\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, linetype)}100\r\nAcDbPolyline\r\n90\r\n${pts.length}\r\n70\r\n${isClosed ? 1 : 0}\r\n43\r\n0.0\r\n`;
             pts.forEach(p => {
                 dwg += `10\r\n${p.x.toFixed(3)}\r\n20\r\n${p.y.toFixed(3)}\r\n`;
             });
         };
 
-        const addSolid = (layer, x1, y1, x2, y2, x3, y3, x4, y4) => {
-            dwg += `0\r\nSOLID\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbTrace\r\n10\r\n${x1.toFixed(3)}\r\n20\r\n${y1.toFixed(3)}\r\n30\r\n0.0\r\n11\r\n${x2.toFixed(3)}\r\n21\r\n${y2.toFixed(3)}\r\n31\r\n0.0\r\n12\r\n${x3.toFixed(3)}\r\n22\r\n${y3.toFixed(3)}\r\n32\r\n0.0\r\n13\r\n${x4.toFixed(3)}\r\n23\r\n${y4.toFixed(3)}\r\n33\r\n0.0\r\n`;
+        const addSolid = (layer, x1, y1, x2, y2, x3, y3, x4, y4, colorHex = null) => {
+            dwg += `0\r\nSOLID\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, null)}100\r\nAcDbTrace\r\n10\r\n${x1.toFixed(3)}\r\n20\r\n${y1.toFixed(3)}\r\n30\r\n0.0\r\n11\r\n${x2.toFixed(3)}\r\n21\r\n${y2.toFixed(3)}\r\n31\r\n0.0\r\n12\r\n${x3.toFixed(3)}\r\n22\r\n${y3.toFixed(3)}\r\n32\r\n0.0\r\n13\r\n${x4.toFixed(3)}\r\n23\r\n${y4.toFixed(3)}\r\n33\r\n0.0\r\n`;
         };
 
-        const addArc = (layer, cx, cy, r, startDeg, endDeg) => {
-            dwg += `0\r\nARC\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n100\r\nAcDbCircle\r\n10\r\n${cx.toFixed(3)}\r\n20\r\n${cy.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n${r.toFixed(3)}\r\n100\r\nAcDbArc\r\n50\r\n${startDeg.toFixed(2)}\r\n51\r\n${endDeg.toFixed(2)}\r\n`;
+        const addArc = (layer, cx, cy, r, startDeg, endDeg, colorHex = null) => {
+            dwg += `0\r\nARC\r\n5\r\n${nextH()}\r\n330\r\n1B\r\n100\r\nAcDbEntity\r\n8\r\n${layer}\r\n${dxfStyleTags(colorHex, null)}100\r\nAcDbCircle\r\n10\r\n${cx.toFixed(3)}\r\n20\r\n${cy.toFixed(3)}\r\n30\r\n0.0\r\n40\r\n${r.toFixed(3)}\r\n100\r\nAcDbArc\r\n50\r\n${startDeg.toFixed(2)}\r\n51\r\n${endDeg.toFixed(2)}\r\n`;
         };
 
         // === A. KHUNG BẢN VẼ CHUẨN XÁC THEO KHỔ GIẤY (A3/A4) DÙNG LWPOLYLINE CHUẨN AC1015 ===
@@ -37971,8 +38550,12 @@ const appCadTool = {
             const stats = shape.stats || this.calculateAreaAndPerimeter(pts, shape.mode);
 
             // Đường ranh thửa nét đậm 0.50mm bằng LWPOLYLINE chuẩn AC1015 (lớp điểm rời không có đường ranh)
+            const shapeLayerId = this.sanitizeLayerId(this.getShapeLayerId(shape));
+            const shapeLayerDef = (this.layersTable || []).find(ly => this.sanitizeLayerId(ly.id) === shapeLayerId);
+            const shapeColorHex = shape.color || (shapeLayerDef && shapeLayerDef.color) || null;
+            const shapeLtype = (!isClosed || !!shape.dashArray || shape.mode === 'polyline') ? 'DASHED' : null;
             if (meta.showBoundaries !== false && !isPointLayer) {
-                addLwPolyline(this.sanitizeLayerId(this.getShapeLayerId(shape)), pts.map(p => ({ x: p.y, y: p.x })), isClosed);
+                addLwPolyline(this.sanitizeLayerId(this.getShapeLayerId(shape)), pts.map(p => ({ x: p.y, y: p.x })), isClosed, shapeColorHex, shapeLtype);
             }
 
             // Điểm đỉnh mốc & Nhãn tên mốc: điểm rời theo cờ "Điểm rời", đỉnh khối theo cờ "Đỉnh"
@@ -37986,40 +38569,42 @@ const appCadTool = {
                     drawnMarks.add(markKey);
                     const hVal = Number(p.h) || 0;
                     const glyph = this.getPointStyleFor(shape, p);
+                    const vColorHex = this.getPointColorFor ? this.getPointColorFor(shape, p) : (p.color || shapeColorHex);
                     const r = mRadius;
                     if (glyph === 'square') {
                         addLwPolyline("DINH_MOC", [
                             { x: cadX - r, y: cadY - r }, { x: cadX + r, y: cadY - r },
                             { x: cadX + r, y: cadY + r }, { x: cadX - r, y: cadY + r }
-                        ], true);
+                        ], true, vColorHex);
                     } else if (glyph === 'diamond') {
                         addLwPolyline("DINH_MOC", [
                             { x: cadX, y: cadY + r }, { x: cadX + r, y: cadY },
                             { x: cadX, y: cadY - r }, { x: cadX - r, y: cadY }
-                        ], true);
+                        ], true, vColorHex);
                     } else if (glyph === 'triangle') {
                         addLwPolyline("DINH_MOC", [
                             { x: cadX, y: cadY + r }, { x: cadX + r, y: cadY - r }, { x: cadX - r, y: cadY - r }
-                        ], true);
+                        ], true, vColorHex);
                     } else if (glyph === 'cross') {
-                        addLine("DINH_MOC", cadX - r, cadY, cadX + r, cadY);
-                        addLine("DINH_MOC", cadX, cadY - r, cadX, cadY + r);
+                        addLine("DINH_MOC", cadX - r, cadY, cadX + r, cadY, 0, 0, vColorHex);
+                        addLine("DINH_MOC", cadX, cadY - r, cadX, cadY + r, 0, 0, vColorHex);
                     } else if (glyph === 'x') {
-                        addLine("DINH_MOC", cadX - r, cadY - r, cadX + r, cadY + r);
-                        addLine("DINH_MOC", cadX + r, cadY - r, cadX - r, cadY + r);
+                        addLine("DINH_MOC", cadX - r, cadY - r, cadX + r, cadY + r, 0, 0, vColorHex);
+                        addLine("DINH_MOC", cadX + r, cadY - r, cadX - r, cadY + r, 0, 0, vColorHex);
                     } else if (glyph === 'ring') {
-                        addCircle("DINH_MOC", cadX, cadY, r);
+                        addCircle("DINH_MOC", cadX, cadY, r, 0, vColorHex);
                     } else {
-                        addCircle("DINH_MOC", cadX, cadY, mRadius);
+                        addCircle("DINH_MOC", cadX, cadY, mRadius, 0, vColorHex);
                     }
                     // POINT tại tâm mốc mang cao độ H (Z) — giữ số liệu độ cao khi mở bằng CAD / Civil 3D
-                    addPoint("DINH_MOC", cadX, cadY, hVal);
+                    addPoint("DINH_MOC", cadX, cadY, hVal, vColorHex);
 
                     if (meta.showLabels !== false) {
                         const cleanName = vnText(p.name || `D${idx + 1}`);
                         const la = this.exportLabelAnchor(shape, p, cadX, cadY, r, 2.0 * S, true);
-                        if (la && la.legacy) addText("TEN_MOC", cadX + 1.5 * S, cadY + 1.2 * S, la.h, cleanName);
-                        else if (la) addText("TEN_MOC", la.x, la.y, la.h, cleanName, 0, "VN_ARIAL", 0, la);
+                        const lblColor = p.lColor || shape.lColor || null;
+                        if (la && la.legacy) addText("TEN_MOC", cadX + 1.5 * S, cadY + 1.2 * S, la.h, cleanName, 0, "VN_ARIAL", 0, null, lblColor);
+                        else if (la) addText("TEN_MOC", la.x, la.y, la.h, cleanName, 0, "VN_ARIAL", 0, la, lblColor);
                         // Nhãn cao độ (lớp CAO_DO) đặt dưới mốc; nếu tên mốc đang nằm dưới thì đặt lên trên
                         if (hVal !== 0) {
                             const below = !(la && !la.legacy && la.base === 'top');
@@ -38046,6 +38631,7 @@ const appCadTool = {
                 const center = this.calculatePolygonVisualCenter(pts.map(p => ({ x: p.y, y: p.x })));
                 const cX = center.x;
                 const cY = center.y;
+                const centerRot = (Number(shape.labelRotationDeg) || 0) ? -(Number(shape.labelRotationDeg) || 0) : 0;
 
                 const blockSymbol = shape.symbol ? shape.symbol : String(shapeIdx + 1);
                 const cleanSymbol = vnText(blockSymbol);
@@ -38055,18 +38641,19 @@ const appCadTool = {
                     if (showPercent && baseProjectArea > 0) {
                         pctStr = ` (${((stats.area / baseProjectArea) * 100).toFixed(2)}%)`;
                     }
-                    addText("DIEN_TICH", cX - 8 * S, cY + 3.0 * S, 2.8 * S, `[${cleanSymbol}] ${vnText(shape.name || '')}${pctStr}`);
-                    addText("DIEN_TICH", cX - 8 * S, cY, 2.4 * S, `S=${cadArea01(stats.area)}m² (${stats.haFormatted}ha)`);   // 0.1 m² (TT 26/2024)
-                    addText("DIEN_TICH", cX - 8 * S, cY - 2.8 * S, 1.8 * S, `P=${stats.perimeterFormatted}m`);
+                    addText("DIEN_TICH", cX - 8 * S, cY + 3.0 * S, 2.8 * S, `[${cleanSymbol}] ${vnText(shape.name || '')}${pctStr}`, centerRot, "VN_ARIAL", 0, null, shapeColorHex);
+                    addText("DIEN_TICH", cX - 8 * S, cY, 2.4 * S, `S=${cadArea01(stats.area)}m² (${stats.haFormatted}ha)`, centerRot, "VN_ARIAL", 0, null, shapeColorHex);   // 0.1 m² (TT 26/2024)
+                    addText("DIEN_TICH", cX - 8 * S, cY - 2.8 * S, 1.8 * S, `P=${stats.perimeterFormatted}m`, centerRot, "VN_ARIAL", 0, null, shapeColorHex);
                 } else {
                     // Chế độ mặc định: CHỈ HIỂN THỊ SỐ THỨ TỰ HOẶC KÝ HIỆU KHỐI TẠI TÂM
-                    addText("DIEN_TICH", cX - 2.5 * S, cY - 1.2 * S, 3.5 * S, cleanSymbol);
+                    addText("DIEN_TICH", cX - 2.5 * S, cY - 1.2 * S, 3.5 * S, cleanSymbol, centerRot, "VN_ARIAL", 0, null, shapeColorHex);
                 }
             } else if (!isClosed && !isPointLayer && shape.mode !== 'polygon') {
                 if (!showBlockInfo) {
                     const midIdx = Math.floor(pts.length / 2);
                     const mp = pts[midIdx] || pts[0];
-                    addText("DIEN_TICH", mp.y + 1.5 * S, mp.x + 1.5 * S, 2.6 * S, vnText(shape.name));
+                    const polyRot = (Number(shape.labelRotationDeg) || 0) ? -(Number(shape.labelRotationDeg) || 0) : 0;
+                    addText("DIEN_TICH", mp.y + 1.5 * S, mp.x + 1.5 * S, 2.6 * S, vnText(shape.name), polyRot, "VN_ARIAL", 0, null, shapeColorHex);
                 }
             }
         });
@@ -38074,14 +38661,17 @@ const appCadTool = {
         // === E. CÁC ĐỐI TƯỢNG CHÚ THÍCH & HÌNH KHỐI (MINICAD ANNOTATIONS) ===
         if (meta.showAnnotations !== false && this.annotations && this.annotations.length > 0) {
             this.annotations.forEach(ann => {
+                const aCol = ann.color || null;
+                currentEntityColor = aCol;
                 switch (ann.type) {
                     case 'arrow': {
                         const vnStart = convertWgsToVn2k(ann.startLat, ann.startLng, AppState.kttVal, AppState.scaleFactor);
                         const vnEnd = convertWgsToVn2k(ann.endLat, ann.endLng, AppState.kttVal, AppState.scaleFactor);
                         const x1 = vnStart.Y, y1 = vnStart.X;
                         const x2 = vnEnd.Y, y2 = vnEnd.X;
+                        const isDouble = ann.arrowType === 'double';
 
-                        addLine("CAD_MUITEN", x1, y1, x2, y2);
+                        addLine("CAD_MUITEN", x1, y1, x2, y2, 0, 0, aCol);
 
                         const dx = x1 - x2, dy = y1 - y2;
                         const len = Math.hypot(dx, dy) || 1;
@@ -38092,10 +38682,35 @@ const appCadTool = {
                         const px1 = ax - uy * aWid, py1 = ay + ux * aWid;
                         const px2 = ax + uy * aWid, py2 = ay - ux * aWid;
 
-                        addSolid("CAD_MUITEN", x1, y1, px1, py1, px2, py2, x1, y1);
+                        addSolid("CAD_MUITEN", x1, y1, px1, py1, px2, py2, x1, y1, aCol);
+                        if (isDouble) {
+                            const bx = x2 + ux * aLen, by = y2 + uy * aLen;
+                            const qx1 = bx - uy * aWid, qy1 = by + ux * aWid;
+                            const qx2 = bx + uy * aWid, qy2 = by - ux * aWid;
+                            addSolid("CAD_MUITEN", x2, y2, qx1, qy1, qx2, qy2, x2, y2, aCol);
+                        }
 
-                        const textStr = vnText(ann.arrowText || 'Ghi chú');
-                        addText("CAD_TEXT", x2 + 1.2 * S, y2 + 0.8 * S, (ann.fontSize || 12) * 0.22 * S, textStr);
+                        let lblX = x2 + 1.2 * S;
+                        let lblY = y2 + 0.8 * S;
+                        if (isFinite(ann.labelLat) && isFinite(ann.labelLng)) {
+                            const vnLbl = convertWgsToVn2k(ann.labelLat, ann.labelLng, AppState.kttVal, AppState.scaleFactor);
+                            lblX = vnLbl.Y;
+                            lblY = vnLbl.X;
+                        } else if (isDouble) {
+                            lblX = (x1 + x2) / 2;
+                            lblY = (y1 + y2) / 2;
+                        }
+                        let arrowRotDeg = 0;
+                        if (typeof ann.labelRotationDeg === 'number' && isFinite(ann.labelRotationDeg)) {
+                            arrowRotDeg = -ann.labelRotationDeg;
+                        } else if (isDouble) {
+                            let autoDeg = Math.atan2(y1 - y2, x1 - x2) * 180 / Math.PI;
+                            while (autoDeg > 90) autoDeg -= 180;
+                            while (autoDeg < -90) autoDeg += 180;
+                            arrowRotDeg = autoDeg;
+                        }
+                        const textStr = vnText(ann.arrowText || (isDouble ? 'Kích thước' : 'Ghi chú'));
+                        addText("CAD_TEXT", lblX, lblY, (ann.fontSize || 12) * 0.22 * S, textStr, arrowRotDeg, "VN_ARIAL", 0, isDouble ? { align: 'center', base: 'middle' } : null, aCol);
                         break;
                     }
 
@@ -38104,24 +38719,25 @@ const appCadTool = {
                         const cX = vn.Y, cY = vn.X;
                         const nR = 4.0 * S;
                         const nH = 12.0 * S;
-                        addCircle("HUONG_BAC", cX, cY, nR);
-                        addLine("HUONG_BAC", cX, cY - nR, cX, cY + nH);
-                        addLine("HUONG_BAC", cX - nR * 0.7, cY, cX, cY + nH);
-                        addLine("HUONG_BAC", cX + nR * 0.7, cY, cX, cY + nH);
-                        addText("HUONG_BAC", cX - 1.0 * S, cY + nH + 1.2 * S, 2.8 * S, "B");
+                        addCircle("HUONG_BAC", cX, cY, nR, 0, aCol);
+                        addLine("HUONG_BAC", cX, cY - nR, cX, cY + nH, 0, 0, aCol);
+                        addLine("HUONG_BAC", cX - nR * 0.7, cY, cX, cY + nH, 0, 0, aCol);
+                        addLine("HUONG_BAC", cX + nR * 0.7, cY, cX, cY + nH, 0, 0, aCol);
+                        addText("HUONG_BAC", cX - 1.0 * S, cY + nH + 1.2 * S, 2.8 * S, "B", 0, "VN_ARIAL", 0, null, aCol);
                         break;
                     }
 
                     case 'rect': {
                         if (ann.corners && ann.corners.length >= 4) {
                             const vnPts = ann.corners.map(c => convertWgsToVn2k(c[0], c[1], AppState.kttVal, AppState.scaleFactor));
-                            addLwPolyline("CAD_HINHKHOI", vnPts.map(p => ({ x: p.Y, y: p.X })), true);
+                            addLwPolyline("CAD_HINHKHOI", vnPts.map(p => ({ x: p.Y, y: p.X })), true, aCol);
 
                             const vnCenter = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                             const nameStr = vnText(ann.rectName || 'Khối nhà');
                             const dimStr = ann.widthM + "x" + ann.lengthM + "m (" + ann.rectArea + "m²)";
-                            addText("CAD_TEXT", vnCenter.Y - 5 * S, vnCenter.X + 1 * S, 2.0 * S, nameStr);
-                            addText("CAD_TEXT", vnCenter.Y - 5 * S, vnCenter.X - 2 * S, 1.6 * S, dimStr);
+                            const rectRot = -((typeof ann.labelRotationDeg !== 'undefined' && ann.labelRotationDeg !== null) ? Number(ann.labelRotationDeg) : (Number(ann.rotationDeg) || 0));
+                            addText("CAD_TEXT", vnCenter.Y - 5 * S, vnCenter.X + 1 * S, 2.0 * S, nameStr, rectRot, "VN_ARIAL", 0, null, aCol);
+                            addText("CAD_TEXT", vnCenter.Y - 5 * S, vnCenter.X - 2 * S, 1.6 * S, dimStr, rectRot, "VN_ARIAL", 0, null, aCol);
                         }
                         break;
                     }
@@ -38130,35 +38746,53 @@ const appCadTool = {
                         const vn = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                         const cX = vn.Y, cY = vn.X;
                         const r = ann.radiusM || 10;
-                        addCircle("CAD_HINHKHOI", cX, cY, r);
+                        addCircle("CAD_HINHKHOI", cX, cY, r, 0, aCol);
                         const nameStr = vnText(ann.circleName || 'Vùng bảo vệ');
-                        addText("CAD_TEXT", cX - 6 * S, cY, 1.8 * S, `${nameStr} (R=${r}m)`);
+                        addText("CAD_TEXT", cX - 6 * S, cY, 1.8 * S, `${nameStr} (R=${r}m)`, 0, "VN_ARIAL", 0, null, aCol);
                         break;
                     }
 
                     case 'stamp': {
                         const vn = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                         const cX = vn.Y, cY = vn.X;
+                        const stTitle = vnText(ann.title || ann.drawTitle || ("Tờ: " + (ann.sheetNo || '01') + " - Thửa: " + (ann.parcelNo || '01')));
+                        const stFields = Array.isArray(ann.fields) && ann.fields.length > 0
+                            ? ann.fields
+                            : [
+                                { key: 'DT', val: ann.area || '--' },
+                                { key: 'Chủ', val: ann.owner || '--' },
+                                { key: 'Loại', val: ann.landType || '--' }
+                            ];
                         const stampW = 24.0 * S;
-                        const stampH = 14.0 * S;
+                        const rowH = 3.0 * S;
+                        const headerH = 4.0 * S;
+                        const stampH = headerH + Math.max(3, stFields.length) * rowH + 1.5 * S;
+                        const stRotDeg = -(Number(ann.labelRotationDeg) || 0);
+                        const stRotRad = stRotDeg * Math.PI / 180;
+                        const rotPt = (lx, ly) => ({
+                            x: cX + lx * Math.cos(stRotRad) - ly * Math.sin(stRotRad),
+                            y: cY + lx * Math.sin(stRotRad) + ly * Math.cos(stRotRad)
+                        });
                         addLwPolyline("CAD_TEMNHAN", [
-                            { x: cX - stampW / 2, y: cY - stampH / 2 },
-                            { x: cX + stampW / 2, y: cY - stampH / 2 },
-                            { x: cX + stampW / 2, y: cY + stampH / 2 },
-                            { x: cX - stampW / 2, y: cY + stampH / 2 }
-                        ], true);
+                            rotPt(-stampW / 2, -stampH / 2),
+                            rotPt(stampW / 2, -stampH / 2),
+                            rotPt(stampW / 2, stampH / 2),
+                            rotPt(-stampW / 2, stampH / 2)
+                        ], true, aCol);
 
-                        addLine("CAD_TEMNHAN", cX - stampW / 2, cY + stampH / 2 - 4 * S, cX + stampW / 2, cY + stampH / 2 - 4 * S);
+                        const sepL = rotPt(-stampW / 2, stampH / 2 - headerH);
+                        const sepR = rotPt(stampW / 2, stampH / 2 - headerH);
+                        addLine("CAD_TEMNHAN", sepL.x, sepL.y, sepR.x, sepR.y, 0, 0, aCol);
 
-                        const h1 = "Tờ: " + vnText(ann.sheetNo || '01') + " - Thửa: " + vnText(ann.parcelNo || '01');
-                        const h2 = "DT: " + vnText(ann.area || '--');
-                        const h3 = "Chủ: " + vnText(ann.owner || '--');
-                        const h4 = "Loại: " + vnText(ann.landType || '--');
-
-                        addText("CAD_TEXT", cX - stampW / 2 + 1.2 * S, cY + stampH / 2 - 3.0 * S, 1.8 * S, h1);
-                        addText("CAD_TEXT", cX - stampW / 2 + 1.2 * S, cY + stampH / 2 - 6.5 * S, 1.5 * S, h2);
-                        addText("CAD_TEXT", cX - stampW / 2 + 1.2 * S, cY + stampH / 2 - 9.5 * S, 1.5 * S, h3);
-                        addText("CAD_TEXT", cX - stampW / 2 + 1.2 * S, cY + stampH / 2 - 12.5 * S, 1.5 * S, h4);
+                        const tPos = rotPt(-stampW / 2 + 1.2 * S, stampH / 2 - 2.8 * S);
+                        addText("CAD_TEXT", tPos.x, tPos.y, 1.8 * S, stTitle, stRotDeg, "VN_ARIAL", 0, null, aCol);
+                        stFields.forEach((f, idx) => {
+                            if (!f || typeof f !== 'object') return;
+                            const valStr = (f.val === undefined || f.val === null || f.val === '') ? '--' : f.val;
+                            const fLine = vnText(`${f.key ? f.key + ': ' : ''}${valStr}`);
+                            const fPos = rotPt(-stampW / 2 + 1.2 * S, stampH / 2 - headerH - (idx + 0.85) * rowH);
+                            addText("CAD_TEXT", fPos.x, fPos.y, 1.5 * S, fLine, stRotDeg, "VN_ARIAL", 0, null, aCol);
+                        });
                         break;
                     }
 
@@ -38176,7 +38810,7 @@ const appCadTool = {
                             const aLen = 2.5 * S, aWid = 0.9 * S;
                             const bx = tipX - eD * aLen, by = tipY - nD * aLen;
                             const wX = -nD * aWid, wY = eD * aWid;
-                            addSolid("KICH_THUOC", tipX, tipY, bx - wX, by - wY, bx + wX, by + wY, tipX, tipY);
+                            addSolid("KICH_THUOC", tipX, tipY, bx - wX, by - wY, bx + wX, by + wY, tipX, tipY, aCol);
                         };
                         if (g.isRadius) {
                             addHead(g.t2, g.azDeg);
@@ -38200,10 +38834,13 @@ const appCadTool = {
                         addLine("KICH_THUOC", g.v.y, g.v.x, g.a.y, g.a.x);
                         addLine("KICH_THUOC", g.v.y, g.v.x, g.b.y, g.b.x);
 
-                        const cadStart = 90 - g.azA;
-                        const cadEnd = 90 - (g.azA + g.dir * g.interiorDeg);
-                        const a0 = ((Math.min(cadStart, cadEnd) % 360) + 360) % 360;
-                        const a1 = ((Math.max(cadStart, cadEnd) % 360) + 360) % 360;
+                        // DXF ARC vẽ ngược chiều kim đồng hồ (CCW) từ startAngle đến endAngle.
+                        // Góc toán học CAD = 90 - azimuth; hướng g.dir = +1 (CW trên bản đồ) tương đương CCW từ cadEnd→cadStart.
+                        const norm360 = (deg) => ((deg % 360) + 360) % 360;
+                        const cadStart = norm360(90 - g.azA);
+                        const cadEnd = norm360(90 - (g.azA + g.dir * g.interiorDeg));
+                        const a0 = g.dir >= 0 ? cadEnd : cadStart;
+                        const a1 = g.dir >= 0 ? cadStart : cadEnd;
                         addArc("KICH_THUOC", g.v.y, g.v.x, g.r, a0, a1);
 
                         const addArcHead = (pt, azDeg) => {
@@ -38213,7 +38850,7 @@ const appCadTool = {
                             const aLen = 2.5 * S, aWid = 0.9 * S;
                             const bx = tipX - eD * aLen, by = tipY - nD * aLen;
                             const wX = -nD * aWid, wY = eD * aWid;
-                            addSolid("KICH_THUOC", tipX, tipY, bx - wX, by - wY, bx + wX, by + wY, tipX, tipY);
+                            addSolid("KICH_THUOC", tipX, tipY, bx - wX, by - wY, bx + wX, by + wY, tipX, tipY, aCol);
                         };
                         addArcHead(g.arcStart, g.startTanDeg);
                         addArcHead(g.arcEnd, g.endTanDeg);
@@ -38229,11 +38866,13 @@ const appCadTool = {
                         const cX = vn.Y, cY = vn.X;
                         const txt = vnText(ann.text || 'Ghi chú');
                         const fSize = (ann.fontSize || 12) * 0.22 * S;
-                        addText("CAD_TEXT", cX, cY, fSize, txt);
+                        const textRot = -(Number(ann.labelRotationDeg) || 0);
+                        addText("CAD_TEXT", cX, cY, fSize, txt, textRot, "VN_ARIAL", 0, null, aCol);
                         break;
                     }
                 }
             });
+            currentEntityColor = null;
         }
 
         // === E. BẢNG BIỂU & KHUNG TÊN CỘT BÊN PHẢI (RIGHT PANEL - CHUẨN TCVN 7285) ===
@@ -38747,6 +39386,20 @@ const appCadTool = {
         ctx.beginPath();
         ctx.rect(inX0, inY0, panelLineX - inX0, inH);
         ctx.clip();
+        const hexToRgba = (hex, alpha = 0.18) => {
+            const raw = String(hex || '').trim();
+            const m6 = /^#?([0-9a-f]{6})$/i.exec(raw);
+            if (m6) {
+                const h = m6[1];
+                return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${alpha})`;
+            }
+            const m3 = /^#?([0-9a-f]{3})$/i.exec(raw);
+            if (m3) {
+                const h = m3[1];
+                return `rgba(${parseInt(h[0] + h[0], 16)}, ${parseInt(h[1] + h[1], 16)}, ${parseInt(h[2] + h[2], 16)}, ${alpha})`;
+            }
+            return raw || `rgba(16, 185, 129, ${alpha})`;
+        };
         selectedShapes.forEach((shape, shapeIdx) => {
             const rawPts = shape.vertices || [];
             const pts = rawPts.map((p, i) => this._normalizeVertex(p, i)).filter(p => isFinite(p.x) && isFinite(p.y) && p.x > 1000);
@@ -38755,10 +39408,13 @@ const appCadTool = {
             if (n < (isPointLayer ? 1 : 2)) return;
             const isClosed = (shape.mode === 'polygon' && n >= 3);
             const stats = shape.stats || this.calculateAreaAndPerimeter(pts, shape.mode);
+            const sLayer = this.getLayerById ? this.getLayerById(this.getShapeLayerId(shape)) : null;
+            const sColor = shape.color || (sLayer && sLayer.color) || '#0284c7';
+            const sFillOpacity = (typeof shape.fillOpacity === 'number' && isFinite(shape.fillOpacity)) ? shape.fillOpacity : 0.18;
 
-            // Nền đa giác mờ trang nhã
+            // Nền đa giác đồng bộ màu MiniCAD (fillOpacity 0.18)
             if (isClosed) {
-                ctx.fillStyle = 'rgba(14, 165, 233, 0.12)';
+                ctx.fillStyle = hexToRgba(sColor, sFillOpacity);
                 ctx.beginPath();
                 ctx.moveTo(toCvX(pts[0].y), toCvY(pts[0].x));
                 for (let i = 1; i < n; i++) ctx.lineTo(toCvX(pts[i].y), toCvY(pts[i].x));
@@ -38768,13 +39424,21 @@ const appCadTool = {
 
             // Đường viền ranh thửa đất (lớp điểm rời chỉ có mốc, không có đường viền)
             if (!isPointLayer) {
-                ctx.strokeStyle = '#0284c7';
+                const dashSpec = shape.dashArray
+                    ? String(shape.dashArray).split(/[,\s]+/).map(Number).filter(v => isFinite(v) && v > 0)
+                    : (shape.mode === 'polyline' || !isClosed ? [4, 4] : []);
+                ctx.save();
+                ctx.strokeStyle = sColor;
                 ctx.lineWidth = Math.round(0.5 * pxPerMm);
+                if (typeof ctx.setLineDash === 'function') {
+                    ctx.setLineDash(dashSpec.length > 0 ? dashSpec.map(d => Math.max(1, Math.round(d * 0.45 * pxPerMm))) : []);
+                }
                 ctx.beginPath();
                 ctx.moveTo(toCvX(pts[0].y), toCvY(pts[0].x));
                 for (let i = 1; i < n; i++) ctx.lineTo(toCvX(pts[i].y), toCvY(pts[i].x));
                 if (isClosed) ctx.closePath();
                 ctx.stroke();
+                ctx.restore();
             }
 
             // Điểm đỉnh mốc ranh & Tên đỉnh (điểm rời / đỉnh khối tách cờ riêng)
@@ -38792,7 +39456,7 @@ const appCadTool = {
                         if (la) {
                             ctx.save();
                             ctx.font = `bold ${Math.round(la.h)}px Arial`;
-                            ctx.fillStyle = '#0f172a';
+                            ctx.fillStyle = p.lColor || shape.lColor || '#0f172a';
                             if (la.legacy) ctx.fillText(p.name || `Đ${idx+1}`, px + Math.round(2 * pxPerMm), py - Math.round(2 * pxPerMm));
                             else { ctx.textAlign = la.align; ctx.textBaseline = la.base; ctx.fillText(p.name || `Đ${idx+1}`, la.x, la.y); }
                             ctx.restore();
@@ -38820,35 +39484,46 @@ const appCadTool = {
                 const cvCenter = this.calculatePolygonVisualCenter(pts.map(p => ({ x: toCvX(p.y), y: toCvY(p.x) })));
                 const cX = cvCenter.x;
                 const cY = cvCenter.y;
+                const labelRotRad = ((Number(shape.labelRotationDeg) || 0) * Math.PI) / 180;
 
                 const blockSymbol = cadParcelNumber(shape, shapeIdx);   // số thửa (ký hiệu khối hoặc số trong tên), không phải số thứ tự
+                ctx.save();
+                ctx.translate(cX, cY);
+                if (labelRotRad !== 0) ctx.rotate(labelRotRad);
                 if (showBlockInfo) {
                     ctx.font = `bold ${Math.round(3.2 * pxPerMm)}px Arial`;
-                    ctx.fillStyle = '#0369a1';
+                    ctx.fillStyle = sColor;
                     ctx.textAlign = 'center';
-                    ctx.fillText(`[${blockSymbol}] ${shape.name}`, cX, cY - Math.round(3 * pxPerMm));
+                    ctx.fillText(`[${blockSymbol}] ${shape.name}`, 0, -Math.round(3 * pxPerMm));
                     ctx.font = `bold ${Math.round(2.6 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#047857';
-                    ctx.fillText(`S = ${cadArea01(stats.area)} m² (${stats.haFormatted} ha)`, cX, cY + Math.round(1.5 * pxPerMm));
+                    ctx.fillText(`S = ${cadArea01(stats.area)} m² (${stats.haFormatted} ha)`, 0, Math.round(1.5 * pxPerMm));
                     ctx.font = `${Math.round(2.0 * pxPerMm)}px Arial`;
                     ctx.fillStyle = '#475569';
-                    ctx.fillText(`Chu vi P = ${stats.perimeterFormatted} m`, cX, cY + Math.round(5.5 * pxPerMm));
-                    ctx.textAlign = 'left';
+                    ctx.fillText(`Chu vi P = ${stats.perimeterFormatted} m`, 0, Math.round(5.5 * pxPerMm));
                 } else {
                     // Chế độ mặc định (Bắt buộc theo yêu cầu): CHỈ HIỂN THỊ SỐ THỨ TỰ HOẶC KÝ HIỆU KHỐI
                     ctx.font = `bold ${Math.round(4.2 * pxPerMm)}px Arial`;
-                    ctx.fillStyle = '#0369a1';
+                    ctx.fillStyle = sColor;
                     ctx.textAlign = 'center';
-                    ctx.fillText(blockSymbol, cX, cY + Math.round(1.5 * pxPerMm));
-                    ctx.textAlign = 'left';
+                    ctx.fillText(blockSymbol, 0, Math.round(1.5 * pxPerMm));
                 }
+                ctx.restore();
+                ctx.textAlign = 'left';
             } else if (!isClosed && !isPointLayer && shape.mode !== 'polygon') {
                 if (!showBlockInfo) {
                     const midIdx = Math.floor(pts.length / 2);
                     const mp = pts[midIdx] || pts[0];
+                    const lx = toCvX(mp.y) + Math.round(2 * pxPerMm);
+                    const ly = toCvY(mp.x) - Math.round(2 * pxPerMm);
+                    const pRotRad = ((Number(shape.labelRotationDeg) || 0) * Math.PI) / 180;
+                    ctx.save();
+                    ctx.translate(lx, ly);
+                    if (pRotRad !== 0) ctx.rotate(pRotRad);
                     ctx.font = `bold ${Math.round(3.2 * pxPerMm)}px Arial`;
-                    ctx.fillStyle = '#0369a1';
-                    ctx.fillText(shape.name, toCvX(mp.y) + Math.round(2 * pxPerMm), toCvY(mp.x) - Math.round(2 * pxPerMm));
+                    ctx.fillStyle = sColor;
+                    ctx.fillText(shape.name, 0, 0);
+                    ctx.restore();
                 }
             }
         });
@@ -38877,8 +39552,10 @@ const appCadTool = {
                         const vnEnd = convertWgsToVn2k(ann.endLat, ann.endLng, AppState.kttVal, AppState.scaleFactor);
                         const x1 = toCvX(vnStart.Y), y1 = toCvY(vnStart.X);
                         const x2 = toCvX(vnEnd.Y), y2 = toCvY(vnEnd.X);
+                        const isDouble = ann.arrowType === 'double';
+                        const aCol = ann.color || '#f59e0b';
 
-                        ctx.strokeStyle = ann.color || '#f59e0b';
+                        ctx.strokeStyle = aCol;
                         ctx.lineWidth = Math.round(0.35 * pxPerMm);
                         ctx.beginPath();
                         ctx.moveTo(x2, y2);
@@ -38892,7 +39569,7 @@ const appCadTool = {
                         const aWid = Math.round(1.2 * pxPerMm);
                         const ax = x1 - ux * aLen, ay = y1 - uy * aLen;
 
-                        ctx.fillStyle = ann.color || '#f59e0b';
+                        ctx.fillStyle = aCol;
                         ctx.beginPath();
                         ctx.moveTo(x1, y1);
                         ctx.lineTo(ax - uy * aWid, ay + ux * aWid);
@@ -38900,9 +39577,44 @@ const appCadTool = {
                         ctx.closePath();
                         ctx.fill();
 
-                        ctx.font = 'bold ' + Math.round(2.2 * pxPerMm) + 'px Arial';
-                        ctx.fillStyle = '#0f172a';
-                        ctx.fillText(ann.arrowText || 'Ghi chú', x2 + Math.round(1.5 * pxPerMm), y2 - Math.round(1.0 * pxPerMm));
+                        if (isDouble) {
+                            const bx = x2 + ux * aLen, by = y2 + uy * aLen;
+                            ctx.beginPath();
+                            ctx.moveTo(x2, y2);
+                            ctx.lineTo(bx - uy * aWid, by + ux * aWid);
+                            ctx.lineTo(bx + uy * aWid, by - ux * aWid);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+
+                        let lblX = x2 + Math.round(1.5 * pxPerMm);
+                        let lblY = y2 - Math.round(1.0 * pxPerMm);
+                        if (isFinite(ann.labelLat) && isFinite(ann.labelLng)) {
+                            const vnLbl = convertWgsToVn2k(ann.labelLat, ann.labelLng, AppState.kttVal, AppState.scaleFactor);
+                            lblX = toCvX(vnLbl.Y);
+                            lblY = toCvY(vnLbl.X);
+                        } else if (isDouble) {
+                            lblX = (x1 + x2) / 2;
+                            lblY = (y1 + y2) / 2;
+                        }
+                        let arrowRotRad = 0;
+                        if (typeof ann.labelRotationDeg === 'number' && isFinite(ann.labelRotationDeg)) {
+                            arrowRotRad = ann.labelRotationDeg * Math.PI / 180;
+                        } else if (isDouble) {
+                            let autoDeg = Math.atan2(y1 - y2, x1 - x2) * 180 / Math.PI;
+                            while (autoDeg > 90) autoDeg -= 180;
+                            while (autoDeg < -90) autoDeg += 180;
+                            arrowRotRad = autoDeg * Math.PI / 180;
+                        }
+                        ctx.save();
+                        ctx.translate(lblX, lblY);
+                        if (arrowRotRad !== 0) ctx.rotate(arrowRotRad);
+                        ctx.font = 'bold ' + Math.round(((ann.fontSize || 12) / 5.4) * pxPerMm) + 'px Arial';
+                        ctx.fillStyle = aCol;
+                        ctx.textAlign = isDouble ? 'center' : 'left';
+                        ctx.fillText(ann.arrowText || (isDouble ? 'Kích thước' : 'Ghi chú'), 0, 0);
+                        ctx.restore();
+                        ctx.textAlign = 'left';
                         break;
                     }
 
@@ -38934,6 +39646,7 @@ const appCadTool = {
 
                     case 'rect': {
                         if (ann.corners && ann.corners.length >= 4) {
+                            const rCol = ann.color || '#ec4899';
                             const cvPts = ann.corners.map(c => {
                                 const vn = convertWgsToVn2k(c[0], c[1], AppState.kttVal, AppState.scaleFactor);
                                 return { x: toCvX(vn.Y), y: toCvY(vn.X) };
@@ -38942,20 +39655,25 @@ const appCadTool = {
                             ctx.moveTo(cvPts[0].x, cvPts[0].y);
                             for (let i = 1; i < cvPts.length; i++) ctx.lineTo(cvPts[i].x, cvPts[i].y);
                             ctx.closePath();
-                            ctx.fillStyle = 'rgba(236, 72, 153, 0.15)';
+                            ctx.fillStyle = hexToRgba(rCol, 0.25);
                             ctx.fill();
-                            ctx.strokeStyle = ann.color || '#ec4899';
+                            ctx.strokeStyle = rCol;
                             ctx.lineWidth = Math.round(0.4 * pxPerMm);
                             ctx.stroke();
 
                             const vnC = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                             const cx = toCvX(vnC.Y), cy = toCvY(vnC.X);
+                            const rLabelRot = ((typeof ann.labelRotationDeg !== 'undefined' && ann.labelRotationDeg !== null) ? Number(ann.labelRotationDeg) : (Number(ann.rotationDeg) || 0)) * Math.PI / 180;
+                            ctx.save();
+                            ctx.translate(cx, cy);
+                            if (rLabelRot !== 0) ctx.rotate(rLabelRot);
                             ctx.font = 'bold ' + Math.round(2.0 * pxPerMm) + 'px Arial';
-                            ctx.fillStyle = '#831843';
+                            ctx.fillStyle = rCol;
                             ctx.textAlign = 'center';
-                            ctx.fillText(ann.rectName || 'Khối nhà', cx, cy - Math.round(1 * pxPerMm));
+                            ctx.fillText(ann.rectName || 'Khối nhà', 0, -Math.round(1 * pxPerMm));
                             ctx.font = Math.round(1.6 * pxPerMm) + 'px Arial';
-                            ctx.fillText(ann.widthM + 'x' + ann.lengthM + 'm (' + ann.rectArea + 'm²)', cx, cy + Math.round(2 * pxPerMm));
+                            ctx.fillText(ann.widthM + 'x' + ann.lengthM + 'm (' + ann.rectArea + 'm²)', 0, Math.round(2 * pxPerMm));
+                            ctx.restore();
                             ctx.textAlign = 'left';
                         }
                         break;
@@ -38964,19 +39682,21 @@ const appCadTool = {
                     case 'circle': {
                         const vn = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                         const cx = toCvX(vn.Y), cy = toCvY(vn.X);
-                        const r_px = toCvDist(ann.radiusM || 10);
+                        const rM = (ann.radiusM !== undefined && ann.radiusM !== null && isFinite(Number(ann.radiusM))) ? Number(ann.radiusM) : 10;
+                        const r_px = toCvDist(rM);
+                        const cCol = ann.color || '#10b981';
                         ctx.beginPath();
                         ctx.arc(cx, cy, r_px, 0, Math.PI * 2);
-                        ctx.fillStyle = 'rgba(16, 185, 129, 0.1)';
+                        ctx.fillStyle = hexToRgba(cCol, 0.15);
                         ctx.fill();
-                        ctx.strokeStyle = ann.color || '#10b981';
+                        ctx.strokeStyle = cCol;
                         ctx.lineWidth = Math.round(0.35 * pxPerMm);
                         ctx.stroke();
 
                         ctx.font = 'bold ' + Math.round(1.8 * pxPerMm) + 'px Arial';
-                        ctx.fillStyle = '#065f46';
+                        ctx.fillStyle = cCol;
                         ctx.textAlign = 'center';
-                        ctx.fillText((ann.circleName || 'Vùng bảo vệ') + ' (R=' + ann.radiusM + 'm)', cx, cy);
+                        ctx.fillText((ann.circleName || 'Vùng bảo vệ') + ' (R=' + rM + 'm)', cx, cy);
                         ctx.textAlign = 'left';
                         break;
                     }
@@ -38984,31 +39704,50 @@ const appCadTool = {
                     case 'stamp': {
                         const vn = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                         const cx = toCvX(vn.Y), cy = toCvY(vn.X);
+                        const stCol = ann.color || '#0284c7';
+                        const stTitle = ann.title || ann.drawTitle || ('TỜ: ' + (ann.sheetNo || '01') + '  -  THỬA: ' + (ann.parcelNo || '01'));
+                        const stFields = Array.isArray(ann.fields) && ann.fields.length > 0
+                            ? ann.fields
+                            : [
+                                { key: 'DT', val: ann.area || '--' },
+                                { key: 'Chủ', val: ann.owner || '--' },
+                                { key: 'Loại', val: ann.landType || '--' }
+                            ];
                         const stW = Math.round(28 * pxPerMm);
-                        const stH = Math.round(18 * pxPerMm);
-                        const left = cx - stW / 2;
-                        const top = cy - stH / 2;
+                        const headerH = Math.round(5 * pxPerMm);
+                        const rowH = Math.round(3.5 * pxPerMm);
+                        const stH = headerH + Math.max(3, stFields.length) * rowH + Math.round(2 * pxPerMm);
+                        const left = -stW / 2;
+                        const top = -stH / 2;
+                        const stRotRad = ((Number(ann.labelRotationDeg) || 0) * Math.PI) / 180;
 
+                        ctx.save();
+                        ctx.translate(cx, cy);
+                        if (stRotRad !== 0) ctx.rotate(stRotRad);
                         ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
                         ctx.fillRect(left, top, stW, stH);
-                        ctx.strokeStyle = ann.color || '#0284c7';
+                        ctx.strokeStyle = stCol;
                         ctx.lineWidth = Math.round(0.4 * pxPerMm);
                         ctx.strokeRect(left, top, stW, stH);
 
                         ctx.font = 'bold ' + Math.round(2.0 * pxPerMm) + 'px Arial';
-                        ctx.fillStyle = '#0369a1';
-                        ctx.fillText('TỜ: ' + (ann.sheetNo || '01') + '  -  THỬA: ' + (ann.parcelNo || '01'), left + Math.round(1.5 * pxPerMm), top + Math.round(3.5 * pxPerMm));
+                        ctx.fillStyle = stCol;
+                        ctx.fillText(stTitle, left + Math.round(1.5 * pxPerMm), top + Math.round(3.5 * pxPerMm));
                         ctx.strokeStyle = '#cbd5e1';
                         ctx.beginPath();
-                        ctx.moveTo(left, top + Math.round(5 * pxPerMm));
-                        ctx.lineTo(left + stW, top + Math.round(5 * pxPerMm));
+                        ctx.moveTo(left, top + headerH);
+                        ctx.lineTo(left + stW, top + headerH);
                         ctx.stroke();
 
                         ctx.font = Math.round(1.7 * pxPerMm) + 'px Arial';
                         ctx.fillStyle = '#0f172a';
-                        ctx.fillText('DT: ' + (ann.area || '--'), left + Math.round(1.5 * pxPerMm), top + Math.round(8.5 * pxPerMm));
-                        ctx.fillText('Chủ: ' + (ann.owner || '--'), left + Math.round(1.5 * pxPerMm), top + Math.round(12.0 * pxPerMm));
-                        ctx.fillText('Loại: ' + (ann.landType || '--'), left + Math.round(1.5 * pxPerMm), top + Math.round(15.5 * pxPerMm));
+                        stFields.forEach((f, idx) => {
+                            if (!f || typeof f !== 'object') return;
+                            const valStr = (f.val === undefined || f.val === null || f.val === '') ? '--' : f.val;
+                            const fLine = `${f.key ? f.key + ': ' : ''}${valStr}`;
+                            ctx.fillText(fLine, left + Math.round(1.5 * pxPerMm), top + headerH + (idx + 1) * rowH);
+                        });
+                        ctx.restore();
                         break;
                     }
 
@@ -39092,9 +39831,14 @@ const appCadTool = {
                     case 'text': {
                         const vn = convertWgsToVn2k(ann.lat, ann.lng, AppState.kttVal, AppState.scaleFactor);
                         const cx = toCvX(vn.Y), cy = toCvY(vn.X);
+                        const tRotRad = ((Number(ann.labelRotationDeg) || 0) * Math.PI) / 180;
+                        ctx.save();
+                        ctx.translate(cx, cy);
+                        if (tRotRad !== 0) ctx.rotate(tRotRad);
                         ctx.font = 'bold ' + Math.round(((ann.fontSize || 12) / 4.5) * pxPerMm) + 'px Arial';
                         ctx.fillStyle = ann.color || '#0f172a';
-                        ctx.fillText(ann.text || 'Ghi chú', cx, cy);
+                        ctx.fillText(ann.text || 'Ghi chú', 0, 0);
+                        ctx.restore();
                         break;
                     }
                 }
@@ -39548,7 +40292,9 @@ const appCadTool = {
             const lid = this.sanitizeLayerId(this.getShapeLayerId(sh));
             usedLevels[lid] = usedLevels[lid] || [];
             if (!usedLevels[lid].includes(level)) usedLevels[lid].push(level);
-            items.push({ kind: isPoly ? 'shape' : 'line', level, color, weight: isPoly ? 2 : 1, pts });
+            const isDashed = !isPoly || !!sh.dashArray;
+            const lineStyle = isDashed ? 2 : 0;
+            items.push({ kind: isPoly ? 'shape' : 'line', level, color, weight: isPoly ? 2 : 1, style: lineStyle, pts });
             sh.vertices.forEach(v => {
                 const key = `${E(v).toFixed(3)},${N(v).toFixed(3)}`;
                 if (!v.name || named.has(key)) return;
@@ -39589,6 +40335,29 @@ const appCadTool = {
         showToast(`✓ Đã xuất số liệu Famis: ${base}_Famis.dat (${i - 1} điểm)`);
     },
 
+    _annotationExportFeatures() {
+        if (this.displaySettings && this.displaySettings.showAnnotations === false) return [];
+        if (typeof appGis === 'undefined' || typeof appGis.featuresFromAnnotations !== 'function') return [];
+        const anns = this.annotations || [];
+        if (!anns.length) return [];
+        return appGis.featuresFromAnnotations(anns, {
+            computeDimLinearGeom: this.computeDimLinearGeom ? (a) => this.computeDimLinearGeom(a) : null,
+            computeDimAngleGeom: this.computeDimAngleGeom ? (a) => this.computeDimAngleGeom(a) : null,
+            latLngFromMetric: this.latLngFromMetric ? (x, y) => this.latLngFromMetric(x, y) : null,
+            dimLabelText: this.dimLabelText ? (a, g, f) => this.dimLabelText(a, g, f) : null
+        });
+    },
+
+    _enrichCadKmlFeatures(features) {
+        return features.map(f => {
+            const noteSuffix = f.note ? ` · Ghi chú: ${f.note}` : '';
+            const desc = f.kind === 'polygon'
+                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m${noteSuffix}`
+                : (f.kind === 'line' ? `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m${noteSuffix}` : (f.note || (f.properties || {}).block || ''));
+            return Object.assign({}, f, { description: desc });
+        }).concat(this._annotationExportFeatures());
+    },
+
     // KML Google Earth: đúng kiểu hình học từng khối (ranh → Polygon khép vòng, tuyến → LineString, điểm rời → Point),
     // mọi chữ được thoát ký tự XML (tên có "&" hoặc "<" không làm vỡ tệp); không dùng <extrude> (vô nghĩa khi clampToGround).
     exportKml() {
@@ -39596,40 +40365,24 @@ const appCadTool = {
         if (!selectedShapes) return;
         if (typeof GisIO === 'undefined' || !GisIO.toKmlText) return showToast('❌ Chưa nạp động cơ GIS (src/core/gis_io.js)!', true);
         const projName = this._cadBaseName();
-        const feats = appGis.featuresFromShapes(selectedShapes).map(f => {
-            const noteSuffix = f.note ? ` · Ghi chú: ${f.note}` : '';
-            const desc = f.kind === 'polygon'
-                ? `Diện tích: ${(f.properties || {}).area_m2 || 0} m² · Chu vi: ${(f.properties || {}).perimeter_m || 0} m${noteSuffix}`
-                : (f.kind === 'line' ? `Chiều dài: ${(f.properties || {}).perimeter_m || 0} m${noteSuffix}` : (f.note || (f.properties || {}).block || ''));
-            return Object.assign({}, f, { description: desc });
-        });
+        const feats = this._enrichCadKmlFeatures(appGis.featuresFromShapes(selectedShapes));
         this._downloadText(GisIO.toKmlText(feats, { name: `${projName} - Bản đồ ranh thửa VN-2000` }), `${projName}_GoogleEarth.kml`, 'application/vnd.google-earth.kml+xml;charset=utf-8');
         showToast(`✓ Đã xuất tệp Google Earth (.kml): ${feats.length} đối tượng`);
     },
 
     exportKmz() {
-        const allShapes = this._getAllExportShapes();
-        const selectedShapes = allShapes.filter(s => s.selected !== false);
-        if (selectedShapes.length === 0) {
-            showToast("⚠️ Vui lòng chọn ít nhất 1 khối để xuất Google Earth KMZ!", true);
-            return;
-        }
-        if (typeof GisIO === 'undefined' || typeof GisIO.writeKmz !== 'function') {
+        const selectedShapes = this._selectedExportShapes('Google Earth KMZ');
+        if (!selectedShapes) return;
+        if (typeof GisIO === 'undefined' || typeof GisIO.writeKmz !== 'function' || typeof GisIO.toKmlText !== 'function') {
             showToast('❌ Thiếu bộ đóng gói KMZ (src/core/gis_io.js)!', true);
             return;
         }
-        const projName = AppState.currentProject ? AppState.currentProject.replace(/\.[^/.]+$/, "") : "MiniCAD";
-        let kml = `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n  <Document>\n    <name>${escapeXml(projName)} - Bản Đồ Ranh Thửa VN2000</name>\n    <Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>`;
-        selectedShapes.forEach((s, idx) => {
-            const coordsKml = (s.vertices || []).map(v => `${(v.lng || 0).toFixed(7)},${(v.lat || 0).toFixed(7)},0`).join(' ');
-            const first = (s.vertices && s.vertices[0]) ? `${(s.vertices[0].lng || 0).toFixed(7)},${(s.vertices[0].lat || 0).toFixed(7)},0` : '';
-            const noteLine = s.note ? `<br>Ghi chú: ${escapeXml(s.note)}` : '';
-            kml += `\n    <Placemark><name>${escapeXml(s.name || ('Khối ' + (idx + 1)))}</name><description><![CDATA[Diện tích: ${(s.stats?.area || 0).toFixed(2)} m²<br>Chu vi: ${(s.stats?.perimeter || 0).toFixed(2)} m${noteLine}]]></description><styleUrl>#polyStyle</styleUrl><Polygon><extrude>1</extrude><altitudeMode>clampToGround</altitudeMode><outerBoundaryIs><LinearRing><coordinates>${coordsKml} ${first}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
-        });
-        kml += `\n  </Document>\n</kml>`;
+        const projName = this._cadBaseName();
+        const feats = this._enrichCadKmlFeatures(appGis.featuresFromShapes(selectedShapes));
+        const kml = GisIO.toKmlText(feats, { name: `${projName} - Bản đồ ranh thửa VN-2000` });
         const bytes = GisIO.writeKmz(kml, { entryName: 'doc.kml' });
         saveBlobFile(bytes, `${projName}_GoogleEarth.kmz`, 'application/vnd.google-earth.kmz');
-        showToast("✓ Đã xuất gói Google Earth 3D (.kmz)");
+        showToast(`✓ Đã xuất gói Google Earth (.kmz): ${feats.length} đối tượng`);
     },
 
     // Khối đang được chọn để xuất (các exporter vector GIS dùng chung bộ lọc này)
@@ -39665,7 +40418,8 @@ const appCadTool = {
             return;
         }
         const projName = this._cadBaseName();
-        const text = GisIO.toGeoJsonText(appGis.featuresFromShapes(selected), { name: projName });
+        const feats = appGis.featuresFromShapes(selected).concat(this._annotationExportFeatures());
+        const text = GisIO.toGeoJsonText(feats, { name: projName });
         this._downloadText(text, `${projName}_Vector.geojson`, 'application/geo+json;charset=utf-8');
         showToast("✓ Đã xuất GeoJSON RFC 7946 — kèm diện tích, lớp CAD và kiểu/màu điểm rời");
     },
@@ -39678,7 +40432,7 @@ const appCadTool = {
             return;
         }
         const projName = this._cadBaseName();
-        const feats = appGis.featuresFromShapes(selected);
+        const feats = appGis.featuresFromShapes(selected).concat(this._annotationExportFeatures());
         this._downloadText(GisIO.toGpxText(feats, { creator: 'VN2000-PWA MiniCAD' }), `${projName}.gpx`, 'application/gpx+xml;charset=utf-8');
         showToast(`✓ Đã xuất GPX: ${projName}.gpx (${feats.length} đối tượng)`);
     },
@@ -39691,7 +40445,7 @@ const appCadTool = {
             return;
         }
         const projName = this._cadBaseName();
-        const feats = appGis.featuresFromShapes(selected);
+        const feats = appGis.featuresFromShapes(selected).concat(this._annotationExportFeatures());
         // WKT không có cú pháp chú thích: chỉ ghi hình học, mỗi đối tượng một dòng (kinh độ trước, vĩ độ sau, WGS84)
         this._downloadText(GisIO.toWktText(feats, { precision: 7, names: false }), `${projName}.wkt`, 'text/plain;charset=utf-8');
         showToast(`✓ Đã xuất WKT: ${projName}.wkt (${feats.length} đối tượng)`);
@@ -39718,15 +40472,7 @@ const appCadTool = {
             txt += `${i + 1},${(Number(v.x) || 0).toFixed(3)},${(Number(v.y) || 0).toFixed(3)},${(Number(v.h) || 0).toFixed(3)},${cell(v.name || ('D' + (i + 1)))},${v.lk},${cell(v.lkNames)}\r\n`;
         });
 
-        const blob = new Blob([txt], { type: "text/plain;charset=utf-8;" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `${projName}_ToaDo_ToanDac.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+        this._downloadText(txt, `${projName}_ToaDo_ToanDac.txt`, 'text/plain;charset=utf-8;');
         showToast("✓ Đã xuất tệp tọa độ máy toàn đạc (.txt)");
     },
 

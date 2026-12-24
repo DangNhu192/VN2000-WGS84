@@ -761,17 +761,17 @@ test('T1.10 [F-SW-BYPASS] sw.js bypasses /api/* & dynamic auth hosts early witho
   assert.match(swJs, /return\s*;/, 'sw.js bypass must return early before caching strategy');
 });
 
-test('T1.11 [F-WIRING-VERSION] Version 2.9.0 synchronized across package, feature_list, sw, index, server', () => {
+test('T1.11 [F-WIRING-VERSION] Version 2.9.1 synchronized across package, feature_list, sw, index, server', () => {
   const pkg = JSON.parse(readText('package.json'));
   const feat = JSON.parse(readText('feature_list.json'));
   const swJs = readText('sw.js');
   const html = readText('index.html');
   const serverJs = readText('server.js');
 
-  assert.equal(pkg.version, '2.9.0', 'package.json version must be 2.9.0');
-  assert.equal(feat.version, '2.9.0', 'feature_list.json version must be 2.9.0');
-  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.0['"]/, 'sw.js CACHE_NAME must be vn2000-pro-v2.9.0');
-  assert.ok(html.includes('?v=2.9.0'), 'index.html must reference ?v=2.9.0');
+  assert.equal(pkg.version, '2.9.1', 'package.json version must be 2.9.1');
+  assert.equal(feat.version, '2.9.1', 'feature_list.json version must be 2.9.1');
+  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.1['"]/, 'sw.js CACHE_NAME must be vn2000-pro-v2.9.1');
+  assert.ok(html.includes('?v=2.9.1'), 'index.html must reference ?v=2.9.1');
 
   const expectedAssets = [
     'src/core/auth_service.js',
@@ -1351,7 +1351,7 @@ test('T4.4 [Journey 4] Attacker privilege-escalation suite all rejected with 401
 
 test('T4.5 [Journey 5] Offline PWA mode operates truthfully with zero fake numbers & SW bypass', async () => {
   const swJs = readText('sw.js');
-  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.0['"]/);
+  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.1['"]/);
   assert.match(swJs, /\/api\//);
 
   // Fully offline browser sandbox (fetch always throws)

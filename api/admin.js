@@ -11,7 +11,7 @@
 const auth = require('./auth.js');
 const analytics = require('./analytics.js');
 
-const APP_VERSION = '2.9.0';
+const APP_VERSION = '2.9.1';
 const REDIS_SETTINGS_KEY = 'vn2k:admin:settings';
 const ALLOWED_FLAG_KEYS = [
     'maintenanceMode',

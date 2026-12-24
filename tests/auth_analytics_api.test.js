@@ -454,7 +454,7 @@ test('/api/admin: chặn 401/403 và cho phép admin dnpn.ttqt@gmail.com xem ove
         assert.equal(rOverview.statusCode, 200);
         const ov = rOverview.json();
         assert.equal(ov.ok, true);
-        assert.equal(ov.config.version, '2.9.0');
+        assert.equal(ov.config.version, '2.9.1');
         assert.equal(ov.config.adminEmail, 'dnpn.ttqt@gmail.com');
         assert.equal(ov.config.googleConfigured, true);
         assert.equal(ov.config.redisConfigured, false);

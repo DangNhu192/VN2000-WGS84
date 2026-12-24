@@ -17,7 +17,7 @@ body[data-theme="light"] #fieldWorkspace {
 #fieldWorkspace #fwField { display: inline-flex; align-items: center; gap: 8px; background: transparent; border: 1px solid var(--fw-line); color: var(--fw-ink); }
 #fieldWorkspace #fwField[aria-pressed="true"] { background: var(--fw-accent); color: var(--fw-on-accent); border-color: transparent; }
 #fwQuick { padding: 28px; background: var(--fw-surface); border-radius: 14px; }
-#fwQuick h1 { margin: 0 0 12px; font-size: 24px; line-height: 1.35; letter-spacing: -.02em; font-weight: 700; }
+#fwQuick :is(h1, h2) { margin: 0 0 12px; font-size: 24px; line-height: 1.35; letter-spacing: -.02em; font-weight: 700; }
 #fwContextRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; color: var(--fw-muted); font-size: 13px; }
 #fieldWorkspace #fwKtt { background: transparent; color: var(--fw-accent); border: 0; padding: 8px 4px; }
 #fwForm { display: grid; gap: 20px; }
@@ -78,7 +78,7 @@ body.field-mode :is(button, input, select):focus-visible { outline: 3px solid #f
   #fieldWorkspace #fwField { padding: 10px; gap: 6px; }
   #fieldWorkspace #fwField span { white-space: nowrap; }
   #fwQuick { padding: 20px 16px; }
-  #fwQuick h1 { font-size: 22px; }
+  #fwQuick :is(h1, h2) { font-size: 22px; }
   #fwContextRow { margin-bottom: 16px; }
   #fwInputs { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   #fwForm { gap: 16px; }

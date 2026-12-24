@@ -122,14 +122,26 @@ const CadGeometryEngine = {
         dwg += `12\r\n${cx.toFixed(3)}\r\n22\r\n${cy.toFixed(3)}\r\n40\r\n${viewSize.toFixed(3)}\r\n41\r\n1.4142\r\n`;
         dwg += "0\r\nENDTAB\r\n";
 
-        // 2. Table LTYPE (Kiểu đường)
+        // 2. Table LTYPE (Kiểu đường) — khai báo theo mm giấy; AutoCAD tự nhân với $LTSCALE (= S), không nhân S lần nữa
         dwg += "0\r\nTABLE\r\n2\r\nLTYPE\r\n5\r\n5\r\n330\r\n0\r\n100\r\nAcDbSymbolTable\r\n70\r\n5\r\n";
         dwg += "0\r\nLTYPE\r\n5\r\n14\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nBYBLOCK\r\n70\r\n0\r\n3\r\n\r\n72\r\n65\r\n73\r\n0\r\n40\r\n0.0\r\n";
         dwg += "0\r\nLTYPE\r\n5\r\n15\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nBYLAYER\r\n70\r\n0\r\n3\r\n\r\n72\r\n65\r\n73\r\n0\r\n40\r\n0.0\r\n";
         dwg += "0\r\nLTYPE\r\n5\r\n16\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nCONTINUOUS\r\n70\r\n0\r\n3\r\nSolid line\r\n72\r\n65\r\n73\r\n0\r\n40\r\n0.0\r\n";
-        dwg += "0\r\nLTYPE\r\n5\r\n17\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nDASHED\r\n70\r\n0\r\n3\r\nDashed\r\n72\r\n65\r\n73\r\n2\r\n40\r\n" + (1.0 * S).toFixed(4) + "\r\n49\r\n" + (0.6 * S).toFixed(4) + "\r\n49\r\n" + (-0.4 * S).toFixed(4) + "\r\n";
-        dwg += "0\r\nLTYPE\r\n5\r\n18\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nCENTER\r\n70\r\n0\r\n3\r\nCenter\r\n72\r\n65\r\n73\r\n4\r\n40\r\n" + (2.0 * S).toFixed(4) + "\r\n49\r\n" + (1.0 * S).toFixed(4) + "\r\n49\r\n" + (-0.3 * S).toFixed(4) + "\r\n49\r\n" + (0.3 * S).toFixed(4) + "\r\n49\r\n" + (-0.3 * S).toFixed(4) + "\r\n";
+        dwg += "0\r\nLTYPE\r\n5\r\n17\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nDASHED\r\n70\r\n0\r\n3\r\nDashed\r\n72\r\n65\r\n73\r\n2\r\n40\r\n8.0\r\n49\r\n6.0\r\n49\r\n-2.0\r\n";
+        dwg += "0\r\nLTYPE\r\n5\r\n18\r\n330\r\n5\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLinetypeTableRecord\r\n2\r\nCENTER\r\n70\r\n0\r\n3\r\nCenter\r\n72\r\n65\r\n73\r\n4\r\n40\r\n18.0\r\n49\r\n12.0\r\n49\r\n-2.0\r\n49\r\n2.0\r\n49\r\n-2.0\r\n";
         dwg += "0\r\nENDTAB\r\n";
+
+        const sanitizeLayer = (raw) => {
+            const clean = String(raw || '')
+                .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .toUpperCase()
+                .replace(/[^A-Z0-9_]+/g, '_')
+                .replace(/_+/g, '_')
+                .replace(/^_+|_+$/g, '');
+            return clean || 'RANH_DAT';
+        };
+        const safeDefaultLayer = sanitizeLayer(layerName);
 
         // 3. Table LAYER (Hệ thống lớp theo TCVN 7285 & Thông tư 25/2014/TT-BTNMT)
         const layersList = [
@@ -145,6 +157,13 @@ const CadGeometryEngine = {
             { name: "KHUNG_TEN", color: 4 },
             { name: "HUONG_BAC", color: 2 }
         ];
+        normalizedShapes.forEach(shape => {
+            if ((shape.points || []).length < 2) return;
+            const customLayer = sanitizeLayer(shape.layer || shape.name || safeDefaultLayer);
+            if (!layersList.some(ly => ly.name === customLayer)) {
+                layersList.push({ name: customLayer, color: 7 });
+            }
+        });
         dwg += `0\r\nTABLE\r\n2\r\nLAYER\r\n5\r\n2\r\n330\r\n0\r\n100\r\nAcDbSymbolTable\r\n70\r\n${layersList.length}\r\n`;
         layersList.forEach(ly => {
             dwg += `0\r\nLAYER\r\n5\r\n${nextH()}\r\n330\r\n2\r\n100\r\nAcDbSymbolTableRecord\r\n100\r\nAcDbLayerTableRecord\r\n2\r\n${ly.name}\r\n70\r\n0\r\n62\r\n${ly.color}\r\n6\r\nCONTINUOUS\r\n`;
@@ -189,7 +208,7 @@ const CadGeometryEngine = {
         normalizedShapes.forEach((shape) => {
             const pts = shape.points || [];
             if (pts.length < 2) return;
-            const targetLayer = shape.name || layerName;
+            const targetLayer = sanitizeLayer(shape.layer || shape.name || safeDefaultLayer);
 
             // Đường ranh đa giác: Dùng LWPOLYLINE chuẩn AC1015 với đầy đủ 5 & 330 pointers
             if (layersOpt.lines !== false) {
@@ -494,56 +513,91 @@ const CadGeometryEngine = {
             return { success: false, error: 'Cả hai thửa đất phải có tối thiểu 3 đỉnh khép kín' };
         }
 
+        const nA = polyA.length;
+        const nB = polyB.length;
         const isPtMatch = (p1, p2) => Math.hypot(p1.x - p2.x, p1.y - p2.y) <= tolerance;
 
-        // Tìm các cặp đỉnh tiếp xúc giữa PolyA và PolyB
-        const contactPairs = [];
-        polyA.forEach((pa, idxA) => {
-            polyB.forEach((pb, idxB) => {
-                if (isPtMatch(pa, pb)) {
-                    contactPairs.push({ idxA, idxB });
+        // Tìm các cặp đỉnh tiếp xúc giữa PolyA và PolyB (mỗi đỉnh lấy cặp gần nhất)
+        const matchAtoB = new Map();
+        for (let idxA = 0; idxA < nA; idxA++) {
+            let bestB = -1;
+            let bestDist = Infinity;
+            for (let idxB = 0; idxB < nB; idxB++) {
+                const d = Math.hypot(polyA[idxA].x - polyB[idxB].x, polyA[idxA].y - polyB[idxB].y);
+                if (d <= tolerance && d < bestDist) {
+                    bestDist = d;
+                    bestB = idxB;
                 }
-            });
-        });
+            }
+            if (bestB >= 0) matchAtoB.set(idxA, bestB);
+        }
 
-        if (contactPairs.length < 2) {
+        if (matchAtoB.size < 2) {
             return {
                 success: false,
                 error: 'Hai thửa đất không có cạnh tiếp giáp liền kề (cần tối thiểu 2 đỉnh chung ranh giới để hợp thửa)!'
             };
         }
 
-        // Tìm đoạn cạnh chung liên tiếp trên polyA và polyB
-        const c1 = contactPairs[0];
-        const c2 = contactPairs[1];
-
-        let startA = c1.idxA;
-        let endA = c2.idxA;
-        let startB = c1.idxB;
-        let endB = c2.idxB;
-
-        if ((endA - startA + polyA.length) % polyA.length > polyA.length / 2) {
-            const tmp = startA; startA = endA; endA = tmp;
-            const tmpB = startB; startB = endB; endB = tmpB;
+        // Tìm chuỗi đỉnh chung LIÊN TIẾP dài nhất trên polyA (có vòng modulo)
+        let bestRun = [];
+        for (let i = 0; i < nA; i++) {
+            if (!matchAtoB.has(i)) continue;
+            const prev = (i - 1 + nA) % nA;
+            // Bắt đầu từ đầu chuỗi (hoặc toàn bộ vòng nếu mọi đỉnh đều khớp)
+            if (matchAtoB.has(prev) && matchAtoB.size < nA) continue;
+            const run = [];
+            let cur = i;
+            while (matchAtoB.has(cur) && run.length < nA) {
+                run.push(cur);
+                cur = (cur + 1) % nA;
+            }
+            if (run.length > bestRun.length) bestRun = run;
         }
 
-        // Đi theo viền ngoài polyA từ endA đến startA
+        if (bestRun.length < 2) {
+            return {
+                success: false,
+                error: 'Hai thửa đất không có cạnh tiếp giáp liền kề (cần tối thiểu 2 đỉnh chung liên tiếp để hợp thửa)!'
+            };
+        }
+
+        const startA = bestRun[0];
+        const endA = bestRun[bestRun.length - 1];
+        const sharedASet = new Set(bestRun);
+        const startB = matchAtoB.get(startA);
+        const endB = matchAtoB.get(endA);
+        const sharedBSet = new Set(bestRun.map(aIdx => matchAtoB.get(aIdx)));
+
+        // Xác định chiều đi dọc chuỗi chung trên polyB để đi ngược lại qua viền ngoài polyB
+        const secondB = matchAtoB.get(bestRun[1]);
+        let sharedStepB = 0;
+        if (secondB === (startB + 1) % nB) sharedStepB = 1;
+        else if (secondB === (startB - 1 + nB) % nB) sharedStepB = -1;
+        else {
+            // Fallback khi chuỗi chung dài 2 và bị chèn đỉnh phụ không liền kề
+            sharedStepB = (endB === (startB + 1) % nB) ? 1 : -1;
+        }
+        const outerStepB = -sharedStepB;
+
+        // Đi theo viền ngoài polyA từ endA tiến tới startA (bao gồm 2 đầu mút của chuỗi chung)
         const merged = [];
         let currA = endA;
-        while (true) {
+        let guardA = 0;
+        while (guardA++ <= nA) {
             merged.push({ ...polyA[currA] });
             if (currA === startA) break;
-            currA = (currA + 1) % polyA.length;
+            currA = (currA + 1) % nA;
         }
 
-        // Đi tiếp qua viền ngoài polyB từ startB đến endB (chọn chiều không trùng với cạnh chung)
-        const stepB = (endB === (startB + 1) % polyB.length) ? -1 : 1;
-        let currB = (startB + stepB + polyB.length) % polyB.length;
-        while (currB !== endB) {
-            if (!polyA.some(pa => isPtMatch(pa, polyB[currB]))) {
+        // Đi tiếp qua viền ngoài polyB từ startB theo outerStepB tới endB (loại bỏ đỉnh nội bộ trên chuỗi chung)
+        let currB = (startB + outerStepB + nB) % nB;
+        let guardB = 0;
+        while (currB !== endB && guardB++ <= nB) {
+            if (!sharedBSet.has(currB) && !polyA.some(pa => isPtMatch(pa, polyB[currB]))) {
                 merged.push({ ...polyB[currB] });
             }
-            currB = (currB + stepB + polyB.length) % polyB.length;
+            currB = (currB + outerStepB + nB) % nB;
         }
 
         // Khử các điểm trùng lặp liên tiếp
@@ -559,9 +613,33 @@ const CadGeometryEngine = {
             return { success: false, error: 'Lỗi hình học: Không tạo được đa giác bao ngoài hợp lệ' };
         }
 
+        // Kiểm tra tự cắt (đồng bộ với splitPolygon)
+        const badSelf = this.findSelfIntersection(cleaned);
+        if (badSelf) {
+            return {
+                success: false,
+                code: 'MERGED_SELF_INTERSECT',
+                error: `Đa giác sau hợp thửa tự cắt (cạnh ${badSelf[0] + 1} và cạnh ${badSelf[1] + 1}) — không thể hợp thửa.`
+            };
+        }
+
+        // Kiểm tra bảo toàn diện tích: S_merged ≈ S_A + S_B
+        const areaA = this.calculateArea(polyA);
+        const areaB = this.calculateArea(polyB);
+        const totalArea = this.calculateArea(cleaned);
+        const expectedArea = areaA + areaB;
+        const areaDiff = Math.abs(totalArea - expectedArea);
+        const areaTol = Math.max(0.05, expectedArea * 0.005);
+        if (areaDiff > areaTol) {
+            return {
+                success: false,
+                code: 'AREA_MISMATCH',
+                error: `Diện tích sau hợp thửa (${totalArea.toFixed(2)} m²) lệch tổng 2 thửa gốc (${expectedArea.toFixed(2)} m²) — kiểm tra ranh tiếp giáp.`
+            };
+        }
+
         // Đánh lại số hiệu đỉnh
         cleaned.forEach((pt, idx) => { pt.name = `Đ${idx + 1}`; });
-        const totalArea = this.calculateArea(cleaned);
         const perim = this.calculatePerimeter(cleaned, true);
 
         return {

@@ -816,16 +816,16 @@
   border-color: #16a34a;
   color: #14532d;
 }
-[data-theme="light"] .cad-ml-preset-card.active,
-[data-theme="light"] .cad-ml-north-card.active {
+body[data-theme="light"]:not(.field-mode) .cad-ml-preset-card.active,
+body[data-theme="light"]:not(.field-mode) .cad-ml-north-card.active {
   background: #dcfce7;
   border-color: #16a34a;
 }
-[data-theme="light"] .cad-ml-badge {
+body[data-theme="light"]:not(.field-mode) .cad-ml-badge {
   background: #dcfce7;
   color: #166534;
 }
-[data-theme="light"] .cad-ml-mini-btn {
+body[data-theme="light"]:not(.field-mode) .cad-ml-mini-btn {
   background: #dcfce7;
   color: #166534;
   border-color: #86efac;
@@ -856,10 +856,46 @@ body[data-theme="light"].field-mode .cad-ml-footer {
 body.field-mode .cad-ml-tab.active,
 body[data-theme="light"].field-mode .cad-ml-tab.active,
 body.field-mode .cad-ml-preset-card.active,
-body[data-theme="light"].field-mode .cad-ml-preset-card.active {
-  background: #272300;
-  border-color: #facc15;
-  color: #facc15;
+body[data-theme="light"].field-mode .cad-ml-preset-card.active,
+body.field-mode .cad-ml-north-card.active,
+body[data-theme="light"].field-mode .cad-ml-north-card.active {
+  background: #272300 !important;
+  border-color: #facc15 !important;
+  color: #facc15 !important;
+}
+body.field-mode .cad-ml-chip.active,
+body[data-theme="light"].field-mode .cad-ml-chip.active {
+  background: #facc15 !important;
+  color: #000000 !important;
+  border-color: #facc15 !important;
+}
+body.field-mode .cad-ml-badge,
+body[data-theme="light"].field-mode .cad-ml-badge {
+  background: #272300 !important;
+  color: #facc15 !important;
+  border: 1px solid #facc15 !important;
+}
+body.field-mode .cad-ml-mini-btn,
+body[data-theme="light"].field-mode .cad-ml-mini-btn {
+  background: #141414 !important;
+  color: #facc15 !important;
+  border-color: #facc15 !important;
+}
+body.field-mode .cad-ml-btn-primary,
+body[data-theme="light"].field-mode .cad-ml-btn-primary {
+  background: #facc15 !important;
+  color: #000000 !important;
+  border-color: #facc15 !important;
+}
+body.field-mode .cad-ml-btn-pdf,
+body[data-theme="light"].field-mode .cad-ml-btn-pdf {
+  background: #000000 !important;
+  color: #facc15 !important;
+  border: 1.5px solid #facc15 !important;
+}
+body.field-mode .cad-ml-drag-pill,
+body[data-theme="light"].field-mode .cad-ml-drag-pill {
+  background: #facc15 !important;
 }
 body.field-mode .cad-ml-sidebar .cad-ml-input,
 body.field-mode .cad-ml-sidebar .cad-ml-select,

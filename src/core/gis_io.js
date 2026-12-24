@@ -210,47 +210,224 @@ const GisIO = {
         return gpx;
     },
 
+    // Chuyển mã màu CSS (#rgb, #rgba, #rrggbb, #rrggbbaa) + alpha [0..1] sang định dạng KML 8 ký tự thường aabbggrr.
+    hexToKmlColor(hex, alpha) {
+        let s = String(hex == null ? '' : hex).trim().replace(/^#/, '');
+        if (/^[0-9a-fA-F]{3}$/.test(s)) {
+            s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+        } else if (/^[0-9a-fA-F]{4}$/.test(s)) {
+            s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+        }
+        let r = '00', g = 'ff', b = 'ff', embeddedA = null;
+        if (/^[0-9a-fA-F]{6}$/.test(s)) {
+            r = s.slice(0, 2);
+            g = s.slice(2, 4);
+            b = s.slice(4, 6);
+        } else if (/^[0-9a-fA-F]{8}$/.test(s)) {
+            r = s.slice(0, 2);
+            g = s.slice(2, 4);
+            b = s.slice(4, 6);
+            embeddedA = parseInt(s.slice(6, 8), 16) / 255;
+        }
+        let rawA;
+        if (alpha === -Infinity) {
+            rawA = 0;
+        } else if (alpha === Infinity) {
+            rawA = 1;
+        } else if (alpha !== undefined && alpha !== null && typeof alpha !== 'boolean' && String(alpha).trim() !== '' && Number.isFinite(Number(alpha))) {
+            rawA = Number(alpha);
+        } else {
+            rawA = embeddedA !== null ? embeddedA : 1;
+        }
+        const clamped = Math.max(0, Math.min(1, rawA));
+        const aHex = Math.round(clamped * 255).toString(16).padStart(2, '0');
+        return (aHex + b + g + r).toLowerCase();
+    },
+
     // KML 2.2: điểm → Point, tuyến → LineString, ranh → Polygon (vòng khép, vòng ngoài + lỗ). Mọi chữ qua escapeXml.
+    // Tự sinh <Style> động (khử trùng lặp) ở ĐẦU <Document> TRƯỚC <Folder>/<Placemark>, gom <Folder> theo cad_layer nếu có.
     toKmlText(features, options = {}) {
+        const list = Array.isArray(features) ? features : [];
+        const styleDefs = [];
+        const styleIdByKey = new Map();
+        const registerStyle = (key, xmlBody) => {
+            if (styleIdByKey.has(key)) return styleIdByKey.get(key);
+            const id = `cadStyle_${styleDefs.length + 1}`;
+            styleIdByKey.set(key, id);
+            styleDefs.push(`<Style id="${id}">${xmlBody}</Style>`);
+            return id;
+        };
+
+        const pointSizeToScale = (sz) => {
+            if (sz === 'sm') return 0.8;
+            if (sz === 'lg') return 1.4;
+            if (sz === 'xl') return 1.7;
+            if (typeof sz === 'number' && Number.isFinite(sz) && sz > 0) return Math.max(0.4, Math.min(3, sz));
+            return 1.1;
+        };
+        const labelSizeToScale = (sz) => {
+            const n = Number(sz);
+            if (Number.isFinite(n) && n > 0) return Number(Math.max(0.6, Math.min(2.2, n / 12)).toFixed(2));
+            return 0.95;
+        };
+        const firstFinite = (...vals) => {
+            for (const v of vals) {
+                if (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v))) return Number(v);
+            }
+            return null;
+        };
+
+        const styleForFeature = (f) => {
+            const p = f.properties || {};
+            if (f.kind === 'polygon') {
+                const strokeHex = p.stroke || p.color || p.layer_color || '#00ffff';
+                const strokeW = firstFinite(p['stroke-width'], p.weight);
+                const width = strokeW !== null && strokeW > 0 ? strokeW : 2.5;
+                const fillHex = p.fill || p.fillColor || strokeHex;
+                const fillOpVal = firstFinite(p['fill-opacity'], p.fillOpacity);
+                const fillOp = fillOpVal !== null ? fillOpVal : 0.18;
+                const lineCol = this.hexToKmlColor(strokeHex, 1);
+                const fillCol = this.hexToKmlColor(fillHex, fillOp);
+                const key = `poly|${lineCol}|${width}|${fillCol}`;
+                return '#' + registerStyle(key, `<LineStyle><color>${lineCol}</color><width>${width}</width></LineStyle><PolyStyle><color>${fillCol}</color></PolyStyle>`);
+            }
+            if (f.kind === 'line') {
+                const strokeHex = p.stroke || p.color || p.layer_color || '#00ffff';
+                const strokeW = firstFinite(p['stroke-width'], p.weight);
+                const width = strokeW !== null && strokeW > 0 ? strokeW : 3;
+                const lineCol = this.hexToKmlColor(strokeHex, 1);
+                const key = `line|${lineCol}|${width}`;
+                return '#' + registerStyle(key, `<LineStyle><color>${lineCol}</color><width>${width}</width></LineStyle>`);
+            }
+            // point
+            const isLabelOnly = Boolean(p.isLabelOnly);
+            const ptHex = p.point_color || p.color || p.stroke || p.layer_color || '#00ff00';
+            const lblHex = p.label_color || p.lColor || (isLabelOnly ? (p.color || '#ffffff') : ptHex);
+            const ptCol = this.hexToKmlColor(ptHex, isLabelOnly ? 0 : 1);
+            const lblCol = this.hexToKmlColor(lblHex, 1);
+            const ptScale = isLabelOnly ? 0 : pointSizeToScale(p.point_size || p.vertexSize || p.vSize);
+            const lblScale = labelSizeToScale(p.fontSize || p.lSize);
+            const key = `pt|${isLabelOnly ? 1 : 0}|${ptCol}|${ptScale}|${lblCol}|${lblScale}`;
+            const iconXml = isLabelOnly
+                ? '<IconStyle><scale>0</scale></IconStyle>'
+                : `<IconStyle><color>${ptCol}</color><scale>${ptScale}</scale></IconStyle>`;
+            const labelXml = `<LabelStyle><color>${lblCol}</color><scale>${lblScale}</scale></LabelStyle>`;
+            return '#' + registerStyle(key, iconXml + labelXml);
+        };
+
+        const labelStyleForFeature = (f) => {
+            const p = f.properties || {};
+            const lblHex = p.lColor || p.label_color || p.color || p.stroke || p.layer_color || '#ffffff';
+            const lblCol = this.hexToKmlColor(lblHex, 1);
+            const lblScale = labelSizeToScale(p.lSize || p.fontSize || 12);
+            const key = `lbl|${lblCol}|${lblScale}`;
+            return '#' + registerStyle(key, `<IconStyle><scale>0</scale></IconStyle><LabelStyle><color>${lblCol}</color><scale>${lblScale}</scale></LabelStyle>`);
+        };
+
+        // Pre-compute style references so ALL <Style> tags are emitted BEFORE any <Folder>/<Placemark>.
+        const styleMap = new Map();
+        const labelStyleMap = new Map();
+        list.forEach((f, idx) => {
+            styleMap.set(idx, styleForFeature(f));
+            if (f.kind === 'polygon' && f.properties && String(f.properties.symbol || '').trim()) {
+                labelStyleMap.set(idx, labelStyleForFeature(f));
+            }
+        });
+
         let kml = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n';
         kml += `<name>${escapeXml(options.name || 'VN2000-PWA')}</name>\n`;
-        kml += '<Style id="pointStyle"><IconStyle><color>ff00ff00</color><scale>1.1</scale><Icon><href>https://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>\n';
-        kml += '<Style id="lineStyle"><LineStyle><color>ff00ffff</color><width>3</width></LineStyle></Style>\n';
-        kml += '<Style id="polyStyle"><LineStyle><color>ff00ffff</color><width>2.5</width></LineStyle><PolyStyle><color>4d00aaff</color></PolyStyle></Style>\n';
-        kml += this.toKmlPlacemarks(features);
+        styleDefs.forEach(s => { kml += s + '\n'; });
+
+        const hasLayers = options.groupByLayer !== false && list.some(f => f && f.properties && String(f.properties.cad_layer || '').trim());
+        const renderOpts = {
+            styleResolver: (f, idx) => styleMap.get(idx) || (f.kind === 'polygon' ? '#polyStyle' : (f.kind === 'line' ? '#lineStyle' : '#pointStyle')),
+            labelStyleResolver: (f, idx) => labelStyleMap.get(idx) || null,
+            emitSymbolLabels: options.emitSymbolLabels !== false
+        };
+
+        if (!hasLayers) {
+            kml += this.toKmlPlacemarks(list, renderOpts);
+        } else {
+            const folderOrder = [];
+            const folders = new Map();
+            list.forEach((f, idx) => {
+                const layerName = (f && f.properties && String(f.properties.cad_layer || '').trim()) || 'Mặc định';
+                if (!folders.has(layerName)) {
+                    folders.set(layerName, []);
+                    folderOrder.push(layerName);
+                }
+                folders.get(layerName).push({ f, idx });
+            });
+            folderOrder.forEach(layerName => {
+                const items = folders.get(layerName);
+                kml += `<Folder>\n<name>${escapeXml(layerName)}</name>\n`;
+                kml += this.toKmlPlacemarks(items.map(it => it.f), {
+                    styleResolver: (f, localIdx) => renderOpts.styleResolver(f, items[localIdx].idx),
+                    labelStyleResolver: (f, localIdx) => renderOpts.labelStyleResolver(f, items[localIdx].idx),
+                    emitSymbolLabels: renderOpts.emitSymbolLabels
+                });
+                kml += '</Folder>\n';
+            });
+        }
+
         kml += '</Document>\n</kml>\n';
         return kml;
     },
 
     toKmlPlacemarks(features, options = {}) {
         const c = p => `${round(p.lng, 8)},${round(p.lat, 8)},${round(p.h || 0, 3)}`;
-        let out = '';
-        (features || []).forEach(f => {
-            const name = escapeXml(f.name || '');
+        const fmtDesc = (f) => {
             const desc = f.description != null ? f.description : f.note;
-            const head = `<Placemark>\n<name>${name}</name>\n` + (desc ? `<description>${escapeXml(desc)}</description>\n` : '');
+            if (!desc) return '';
+            if (f.descriptionIsHtml) {
+                return `<description><![CDATA[${String(desc).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/\]\]>/g, ']]]]><![CDATA[>')}]]></description>\n`;
+            }
+            return `<description>${escapeXml(desc)}</description>\n`;
+        };
+        let out = '';
+        (features || []).forEach((f, idx) => {
+            const name = escapeXml(f.name || '');
+            const head = `<Placemark>\n<name>${name}</name>\n` + fmtDesc(f);
+            const resolvedStyle = typeof options.styleResolver === 'function' ? options.styleResolver(f, idx) : null;
             if (f.kind === 'point') {
+                const styleUrl = resolvedStyle || options.pointStyle || '#pointStyle';
                 flatRings(f).forEach(p => {
-                    out += head + `<styleUrl>${options.pointStyle || '#pointStyle'}</styleUrl>\n<Point><coordinates>${c(p)}</coordinates></Point>\n</Placemark>\n`;
+                    out += head + `<styleUrl>${styleUrl}</styleUrl>\n<Point><coordinates>${c(p)}</coordinates></Point>\n</Placemark>\n`;
                 });
                 return;
             }
             const rings = (f.rings || []).filter(r => r && r.length);
             if (!rings.length) return;
             if (f.kind === 'polygon') {
+                const styleUrl = resolvedStyle || options.polyStyle || '#polyStyle';
                 const lr = ring => {
                     const pts = ring.slice();
                     if (!samePos(pts[0], pts[pts.length - 1])) pts.push(pts[0]);
                     return `<LinearRing><coordinates>${pts.map(c).join(' ')}</coordinates></LinearRing>`;
                 };
-                out += head + `<styleUrl>${options.polyStyle || '#polyStyle'}</styleUrl>\n<Polygon><altitudeMode>clampToGround</altitudeMode>`
+                out += head + `<styleUrl>${styleUrl}</styleUrl>\n<Polygon><altitudeMode>clampToGround</altitudeMode>`
                     + `<outerBoundaryIs>${lr(rings[0])}</outerBoundaryIs>`
                     + rings.slice(1).map(r => `<innerBoundaryIs>${lr(r)}</innerBoundaryIs>`).join('')
                     + '</Polygon>\n</Placemark>\n';
+                if (options.emitSymbolLabels !== false && f.properties && String(f.properties.symbol || '').trim()) {
+                    const outer = rings[0];
+                    const n = (outer.length > 1 && samePos(outer[0], outer[outer.length - 1])) ? outer.length - 1 : outer.length;
+                    if (n > 0) {
+                        let sumLng = 0, sumLat = 0, sumH = 0;
+                        for (let i = 0; i < n; i++) {
+                            sumLng += Number(outer[i].lng) || 0;
+                            sumLat += Number(outer[i].lat) || 0;
+                            sumH += Number(outer[i].h) || 0;
+                        }
+                        const lblStyle = (typeof options.labelStyleResolver === 'function' && options.labelStyleResolver(f, idx)) || '#pointStyle';
+                        out += `<Placemark>\n<name>${escapeXml(String(f.properties.symbol).trim())}</name>\n<styleUrl>${lblStyle}</styleUrl>\n<Point><coordinates>${c({ lng: sumLng / n, lat: sumLat / n, h: sumH / n })}</coordinates></Point>\n</Placemark>\n`;
+                    }
+                }
                 return;
             }
+            const styleUrl = resolvedStyle || options.lineStyle || '#lineStyle';
             const ls = ring => `<LineString><altitudeMode>clampToGround</altitudeMode><coordinates>${ring.map(c).join(' ')}</coordinates></LineString>`;
-            out += head + `<styleUrl>${options.lineStyle || '#lineStyle'}</styleUrl>\n`
+            out += head + `<styleUrl>${styleUrl}</styleUrl>\n`
                 + (rings.length > 1 ? `<MultiGeometry>${rings.map(ls).join('')}</MultiGeometry>` : ls(rings[0]))
                 + '\n</Placemark>\n';
         });
@@ -266,12 +443,19 @@ const GisIO = {
                 : { type: 'name', properties: { name: 'urn:ogc:def:crs:OGC:1.3:CRS84' } },
             features: []
         };
+        const buildProps = (f) => {
+            const props = Object.assign({ name: f.name || '' }, f.properties || {});
+            if ((props.note === undefined || props.note === null || props.note === '') && f.note) {
+                props.note = f.note;
+            }
+            return props;
+        };
         (features || []).forEach(f => {
             if (f.kind === 'point') {
                 flatRings(f).forEach(p => out.features.push({
                     type: 'Feature',
                     geometry: { type: 'Point', coordinates: [p.lng, p.lat, p.h || 0] },
-                    properties: Object.assign({ name: f.name || '' }, f.properties || {})
+                    properties: buildProps(f)
                 }));
                 return;
             }
@@ -289,7 +473,7 @@ const GisIO = {
                     : (ringCoords.length === 1
                         ? { type: 'LineString', coordinates: ringCoords[0] }
                         : { type: 'MultiLineString', coordinates: ringCoords }),
-                properties: Object.assign({ name: f.name || '' }, f.properties || {})
+                properties: buildProps(f)
             });
         });
         return JSON.stringify(out, null, 2);
@@ -317,7 +501,9 @@ function pointFeature(h, lng, lat, name, note) {
     return { kind: 'point', name: name || 'Point', note: note || '', crs: 'wgs84', rings: [[pos(lng, lat, h)]] };
 }
 function escapeXml(s) {
-    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    return String(s == null ? '' : s)
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 }
 function stripTags(s) { return String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }

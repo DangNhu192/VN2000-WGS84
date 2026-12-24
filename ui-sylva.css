@@ -1074,7 +1074,7 @@ body[data-theme="light"]:not(.field-mode) #fieldWorkspace #fwQuick {
   background: #ffffff !important;
   border-color: rgba(24, 22, 20, 0.08) !important;
 }
-body:not(.field-mode) #fieldWorkspace #fwQuick h1 {
+body:not(.field-mode) #fieldWorkspace #fwQuick :is(h1, h2) {
   font-size: 19px !important;
   font-weight: 700 !important;
   letter-spacing: -0.02em !important;

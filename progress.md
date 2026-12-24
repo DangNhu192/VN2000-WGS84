@@ -3,11 +3,39 @@
 ## Thông tin dự án
 - **Dự án**: VN2000-PWA (WGS84 - VN2000 Pro Geodetic Survey App)
 - **Kiến trúc Harness**: Harness-Kit + Antigravity-Harness (L3 Architecture Factory)
-- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 875/875 bài test đạt 100%.
+- **Cơ chế xác thực**: `init.ps1` (`node --test tests/*.test.js`) - Hiện tại: 906/906 bài test đạt 100%.
 
 ---
 
 ## Nhật ký tiến độ gần nhất
+
+### [2026-12-24] WP-V291-MINICAD-EXPORT-FIDELITY: Đồng Bộ Hiển Thị MiniCAD & Xuất Tệp Đa Định Dạng, Bảo Mật XSS & Tương Phản Thực Địa (v2.9.1 — F-034)
+- **Yêu cầu từ người dùng**: Kiểm tra toàn diện ứng dụng, sửa lỗi liên quan đến MiniCAD và chức năng xuất tệp `.kml`, `.kmz`, `.geojson`, `.dxf`, `.dgn`, `.pdf`/`.svg`/`.png`, `.gpx`, `.wkt`, `.txt` để tệp xuất ra giữ nguyên hiển thị như đã tạo trên MiniCAD.
+- **Đã triển khai**:
+  1. **M1 — Cầu nối xuất & KML/KMZ/GeoJSON (`src/core/gis_io.js`, `app.js`, `tests/m1_export_bridge_fidelity.test.js`)**:
+     - `appCadTool._getAllExportShapes()` lọc bỏ lớp đang ẩn (`layer.visible === false`) và bảo toàn đủ metadata (`note`, `fillColor`, `weight`, `fillOpacity`, `dashArray`, `vertexStyle`/`style`, `vertexColor`, `vertexSize`/`vSize`, `lPos`/`lSize`/`lColor`, `labelRotationDeg`, `locked`, `visible`); sửa block picker tra theo `s.id`.
+     - `appGis.featuresFromShapes()` truyền đủ thuộc tính style + simplestyle GeoJSON (`stroke`, `stroke-width`, `fill`, `fill-opacity`); bổ sung `appGis.featuresFromAnnotations()` chuyển đổi cả 7 loại chú thích (`arrow`, `rect`, `stamp`, `circle`, `dim_linear`, `dim_angle`, `text`).
+     - `GisIO.hexToKmlColor()` hỗ trợ `#rgb`/`#rgba`/`#rrggbb`/`#rrggbbaa` + `alpha` sang `aabbggrr`; `GisIO.toKmlText()` khử trùng lặp `<Style>` động đặt TRƯỚC `<Folder>`/`<Placemark>`, gom `<Folder>` theo `cad_layer`, xuất nhãn tâm `symbol`, bỏ `<extrude>1</extrude>` và phụ thuộc PNG ngoài Google, lọc ký tự điều khiển XML 1.0; giữ `f.note` trong `GisIO.toGeoJsonText()`.
+     - Hợp nhất cả `appCadTool.exportKmz()` và `appData.exportKmzFile()` qua `_buildProjectKml()` / `GisIO.toKmlText()` + `GisIO.writeKmz()`; hoãn `URL.revokeObjectURL` 60s cho `exportTxt()` và `exportGeoJsonFile()`.
+  2. **M2 — Lõi MiniCAD, DXF/PDF/SVG/PNG/DGN, Bảo Mật XSS & Hardening (`src/core/cad_geometry.js`, `app.js`, `tests/m2_cad_export_parity.test.js`)**:
+     - `CadGeometryEngine.exportDwgString()` bỏ double-scale `$LTSCALE` (`S²`) trên `DASHED`/`CENTER`, chuẩn hóa & đăng ký layer tiếng Việt tùy chỉnh; `mergePolygons()` hỗ trợ ≥3 đỉnh chung liên tiếp, kiểm tra tự cắt & bảo toàn diện tích (đã dọn điều kiện lặp thừa).
+     - `collectExportLayers()` & `exportDwg()`: ưu tiên màu người dùng trong `layersTable` đè màu mặc định `cadLayers`, xuất ACI `62` + TrueColor `420` cho hình/đỉnh, linetype `DASHED` cho polyline, đảo dấu góc xoay CCW cho nhãn tâm & nhãn polyline khớp CSS/Canvas CW, sửa mũi tên 2 đầu + `labelLat/Lng`, tem động `title`/`fields` (chặn `null`, giữ giá trị số `0`), cung `dim_angle` đúng chiều CCW.
+     - `exportPdf()` (PDF/SVG/PNG): dùng `shape.color` + `fillOpacity` (mặc định `0.18`), `setLineDash` cho polyline, xoay nhãn tâm & nhãn polyline, màu `lColor` cho nhãn đỉnh, màu `ann.color` cho `rect`/`circle`, mũi tên 2 đầu, fallback `radiusM = 10` khi thiếu (tránh `R=undefinedm`), tem động an toàn `null`/giữ số `0`.
+     - `exportDgn()` truyền `style: 2` (nét đứt) / `0` (nét liền); thêm `escapeHtml()` chống XSS trong `renderAnnotations()`, `renderGeometry()`, `renderExportBlockPicker()`; `renderAnnotations()` chặn `null` + giữ số `0` trong tem & fallback `R = 10m` trên bản đồ; `executeSplit()`/`executeMerge()` giữ metadata/stats và khóa `s2`; đồng bộ khóa lưu `getProjectStorageKey()`; `syncShapesToProjectPoints()` ⇄ `shapesFromTaggedPoints()` giữ `note`/`layer`/`symbol`/`lPos`/`lSize`/`lColor`/`vertexSize`/`labelRotationDeg`; `appData.getExportGeometry()` & `appData._cadExportPayload()` lọc lớp ẩn và nạp chú thích MiniCAD; `findShapeAtLatLng()`, `_snapshotHistory()`, `calculateAreaAndPerimeter()`, `setLayerColor()`, `resetMapChrome()`.
+  3. **M3 — Giao Diện Thực Địa, HTML & Bộ Kiểm Thử Đối Chiếu Trực Quan (`ui-polish.css`, `src/ui/map_layout.css`, `field-workspace.css`, `ui-sylva.css`, `index.html`, `tests/export_visual_fidelity.test.js`)**:
+     - Thêm `:not(.field-mode)` cho 7 quy tắc Light Mode `#modalExportData`/`.export-format-tile` (sửa lỗi specificity trắng nền modal ở Light+Field), bổ sung override tương phản cao đen/vàng `#ffdf00` cho `#modalExportData`, `#modalCadExportConfig`, `.modal-footer`, `<details>/<summary>`, nội bộ `[style*="background"]`, `#mapCadToolbar`, `#cadProfileBridgeBanner`; giữ nền tối tương phản cao cho nhãn chú thích MiniCAD trên nền ảnh vệ tinh ở Light/Field.
+     - `src/ui/map_layout.css`: thêm `:not(.field-mode)` cho Light Mode và override `body.field-mode` cho `.cad-ml-chip.active` (chữ đen trên `#facc15`), `.cad-ml-north-card.active`, `.cad-ml-badge`, `.cad-ml-mini-btn`, `.cad-ml-btn-primary`, `.cad-ml-btn-pdf`, `.cad-ml-drag-pill`.
+     - `index.html`: thêm `<meta name="description">`, đổi `<h1 id="fwTitle">` sang `<h2>` (chuẩn duy nhất 1 `<h1>`: `#ctxScreenTitle`); đồng bộ selector `#fwQuick :is(h1, h2)` trong `field-workspace.css`, `ui-polish.css`, `ui-sylva.css` (giữ `:not(.field-mode)`).
+  4. **Đồng bộ phiên bản `v2.9.1` (`F-034`)**: `sw.js`, `package.json`, `feature_list.json`, `index.html`, `api/admin.js`, `src/ui/admin_dashboard.js`, cập nhật 4 file test version-sync (`full_app_audit_v2867`, `guest_gating_unit`, `e2e_v290_auth_ai_admin` gồm T1.11 & T4.5, `auth_analytics_api`).
+- **Kiểm thử & Xác thực thực tế**:
+  - `node --test tests/export_visual_fidelity.test.js`: **9/9 PASS** (`421 ms`) — đối chiếu KML/KMZ round-trip, GeoJSON, DXF live, PDF/Canvas2D mock live, DGN V7 binary round-trip, GPX/WKT, sync round-trip, CSS Thực địa & HTML.
+  - `node --test tests/m1_export_bridge_fidelity.test.js tests/m2_cad_export_parity.test.js`: **22/22 PASS**; `auditor_m2`: **CLEAN**.
+  - Kiểm tra cân bằng ngoặc CSS: `ui-polish.css` (`1044/1044`), `ui-sylva.css` (`396/396`), `field-workspace.css` (`121/121`), `src/ui/map_layout.css` (`140/140`).
+  - Playwright E2E thật (`verify_v291_minicad_export.py`): **0 lỗi trang, 0 lỗi console, 0 tràn ngang** (`1366×820` & `390×844`), `xssTriggered: false`, xác nhận đủ 100% xuất KML/KMZ/GeoJSON/DXF/DGN/PDF/GPX/WKT; đã xem trực quan 7 ảnh (Dark/Light/Light+Field), phát hiện và sửa dứt điểm lỗi crash `renderAnnotations()` khi trường tem `null`, mất giá trị số `0`, `R = undefinedm`, vệt trắng footer/`<details>`/`<summary>` trong Light+Field, nhãn chú thích trắng-trên-trắng và khối ẩn `QUY_HOACH` trong preview `#modalExportData`.
+  - **Full suite `node --test tests/*.test.js` (`task-4185`)**: **906/906 PASS (10 suites, 0 fail, 0 cancelled, 0 skipped, 0 todo, `141.3s`, exit code `0`)**.
+- **Trạng thái Git**: Chưa commit / chưa `git push` (chờ người dùng xác nhận; loại trừ `.agents/teamwork/`).
+
+---
 
 ### [2026-12-23] WP-V290-AI-AUTH-ADMIN: AI-First Landing, Google/Local Auth, Guest Gating, Thống Kê Truy Cập & Admin Dashboard (v2.9.0 — F-033)
 - **Yêu cầu từ người dùng**: Vào app là trò chuyện AI ngay; đăng nhập Google hoặc tạo tài khoản cục bộ; khách chưa đăng nhập chỉ dùng chuyển đổi đơn điểm; thanh thống kê lượt đã/đang truy cập & khu vực (VN / quốc gia khác); trang thống kê & quản lý chuyên nghiệp cho admin `dnpn.ttqt@gmail.com` (Google Sign-In).

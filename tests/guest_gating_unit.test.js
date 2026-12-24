@@ -12,7 +12,7 @@ const appShellJs = fs.readFileSync(path.join(ROOT, 'app-shell.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const feat = JSON.parse(fs.readFileSync(path.join(ROOT, 'feature_list.json'), 'utf8'));
 
-test('1. All 6 new JS/CSS assets wired in index.html (?v=2.9.0) before assistant.js and precached in sw.js', () => {
+test('1. All 6 new JS/CSS assets wired in index.html (?v=2.9.1) before assistant.js and precached in sw.js', () => {
   const cssAssets = [
     'src/ui/auth_admin.css',
     'src/ui/admin_dashboard.css'
@@ -23,34 +23,35 @@ test('1. All 6 new JS/CSS assets wired in index.html (?v=2.9.0) before assistant
     'src/ui/auth_admin_ui.js',
     'src/ui/admin_dashboard.js'
   ];
-  const assistantCssIdx = html.indexOf('href="ui-assistant.css?v=2.9.0"');
-  const assistantJsIdx = html.indexOf('src="assistant.js?v=2.9.0"');
-  assert.ok(assistantCssIdx > -1, 'ui-assistant.css?v=2.9.0 must exist in index.html');
-  assert.ok(assistantJsIdx > -1, 'assistant.js?v=2.9.0 must exist in index.html');
+  const assistantCssIdx = html.indexOf('href="ui-assistant.css?v=2.9.1"');
+  const assistantJsIdx = html.indexOf('src="assistant.js?v=2.9.1"');
+  assert.ok(assistantCssIdx > -1, 'ui-assistant.css?v=2.9.1 must exist in index.html');
+  assert.ok(assistantJsIdx > -1, 'assistant.js?v=2.9.1 must exist in index.html');
 
   for (const rel of cssAssets) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `${rel} must exist on disk`);
-    const tagIdx = html.indexOf(`href="${rel}?v=2.9.0"`);
-    assert.ok(tagIdx > assistantCssIdx, `${rel}?v=2.9.0 must be linked after ui-assistant.css?v=2.9.0`);
+    const tagIdx = html.indexOf(`href="${rel}?v=2.9.1"`);
+    assert.ok(tagIdx > assistantCssIdx, `${rel}?v=2.9.1 must be linked after ui-assistant.css?v=2.9.1`);
     assert.ok(swJs.includes(`'./${rel}'`), `${rel} must be precached in sw.js ASSETS_TO_CACHE`);
   }
   for (const rel of jsAssets) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `${rel} must exist on disk`);
-    const tagIdx = html.indexOf(`src="${rel}?v=2.9.0"`);
-    assert.ok(tagIdx > -1 && tagIdx < assistantJsIdx, `${rel}?v=2.9.0 must load before assistant.js?v=2.9.0`);
+    const tagIdx = html.indexOf(`src="${rel}?v=2.9.1"`);
+    assert.ok(tagIdx > -1 && tagIdx < assistantJsIdx, `${rel}?v=2.9.1 must load before assistant.js?v=2.9.1`);
     assert.ok(swJs.includes(`'./${rel}'`), `${rel} must be precached in sw.js ASSETS_TO_CACHE`);
   }
 });
 
-test('2. Version sync 2.9.0 across package.json, feature_list.json, sw.js, index.html', () => {
-  assert.equal(pkg.version, '2.9.0');
-  assert.equal(feat.version, '2.9.0');
-  assert.equal(feat.active_feature, 'F-033');
+test('2. Version sync 2.9.1 across package.json, feature_list.json, sw.js, index.html', () => {
+  assert.equal(pkg.version, '2.9.1');
+  assert.equal(feat.version, '2.9.1');
+  assert.equal(feat.active_feature, 'F-034');
   assert.ok(feat.features.some(f => f.id === 'F-033'), 'feature_list.json must contain F-033');
-  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.0['"]/);
-  assert.ok(!html.includes('?v=2.8.79'), 'No stale ?v=2.8.79 query strings allowed in index.html');
-  assert.ok(html.includes('v2.9.0 Pro'), '#screen-about must show v2.9.0 Pro');
-  assert.ok(html.includes('PRO v2.9.0'), 'Settings welcome badge must show PRO v2.9.0');
+  assert.ok(feat.features.some(f => f.id === 'F-034'), 'feature_list.json must contain F-034');
+  assert.match(swJs, /CACHE_NAME\s*=\s*['"]vn2000-pro-v2\.9\.1['"]/);
+  assert.ok(!html.includes('?v=2.9.0'), 'No stale ?v=2.9.0 query strings allowed in index.html');
+  assert.ok(html.includes('v2.9.1 Pro'), '#screen-about must show v2.9.1 Pro');
+  assert.ok(html.includes('PRO v2.9.1'), 'Settings welcome badge must show PRO v2.9.1');
 });
 
 test('3. canUseFeature / guardFeature behavior and central routing gating', () => {

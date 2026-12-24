@@ -216,13 +216,13 @@ body:not(.field-mode) :is(#screen-transform, #screen-datamgmt) .btn-red {
   padding: 18px 16px !important;
 }
 
-#fwQuick h1 {
+#fwQuick :is(h1, h2) {
   margin-bottom: 8px !important;
   font-size: 24px !important;
 }
 
 @media (max-width: 767px) {
-  #fwQuick h1 {
+  #fwQuick :is(h1, h2) {
     font-size: 22px !important;
   }
 }
@@ -833,36 +833,36 @@ body.field-mode #modalDonateCountdown :is(.support-primary-action, .support-app-
   box-shadow: 0 0 12px rgba(63, 138, 90, 0.25);
 }
 
-body[data-theme="light"] #modalExportData .modal-box {
+body[data-theme="light"]:not(.field-mode) #modalExportData .modal-box {
   background: #ffffff !important;
   color: #1c1a18 !important;
   border-color: #d6d3d1 !important;
 }
 
-body[data-theme="light"] #modalExportData .export-summary-card {
+body[data-theme="light"]:not(.field-mode) #modalExportData .export-summary-card {
   background: #faf9f6 !important;
   border-color: #e7e5e4 !important;
 }
 
-body[data-theme="light"] #modalExportData .export-summary-card #exportModalProjName {
+body[data-theme="light"]:not(.field-mode) #modalExportData .export-summary-card #exportModalProjName {
   color: #1c1a18 !important;
 }
 
-body[data-theme="light"] .export-format-tile {
+body[data-theme="light"]:not(.field-mode) .export-format-tile {
   background: #f3f1ed !important;
   border-color: #e7e5e4 !important;
 }
 
-body[data-theme="light"] .export-format-tile:hover {
+body[data-theme="light"]:not(.field-mode) .export-format-tile:hover {
   background: #e7e5e4 !important;
 }
 
-body[data-theme="light"] .export-format-tile.active {
+body[data-theme="light"]:not(.field-mode) .export-format-tile.active {
   background: #e6f2e3 !important;
   border-color: #3f8a5a !important;
 }
 
-body[data-theme="light"] .export-format-tile div > div:first-child {
+body[data-theme="light"]:not(.field-mode) .export-format-tile div > div:first-child {
   color: #1c1a18 !important;
 }
 
@@ -5873,9 +5873,196 @@ body.field-mode :is(.mn-quick-export-btn, .mn-routing-icon-box) {
   color: #ffdf00 !important;
 }
 
+/* ==========================================================================
+   FIELD MODE — EXPORT MODALS (#modalExportData, #modalCadExportConfig) & MINICAD TOOLBAR
+   ========================================================================== */
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-box,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-box {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 2px solid #ffdf00 !important;
+  box-shadow: 0 0 0 1px #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-header,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-header {
+  background: #0a0a0a !important;
+  border-bottom: 1.5px solid #ffdf00 !important;
+  color: #ffffff !important;
+}
+body.field-mode :is(#lblExportModalMainTitle, #lblCadExportModalMainTitle),
+body[data-theme="light"].field-mode :is(#lblExportModalMainTitle, #lblCadExportModalMainTitle) {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .badge-count,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .badge-count {
+  background: #272300 !important;
+  color: #ffdf00 !important;
+  border: 1px solid #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-body,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-body {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-body > div,
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .export-summary-card,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-body > div,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .export-summary-card {
+  background: #0c0c0c !important;
+  color: #ffffff !important;
+  border-color: #cccccc !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) #exportModalProjName,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) #exportModalProjName {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(#exportPreviewContainer, #cadExportPreviewContainer),
+body[data-theme="light"].field-mode :is(#exportPreviewContainer, #cadExportPreviewContainer) {
+  background: #000000 !important;
+  border: 1.5px solid #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea),
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="color"]), textarea) {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 1.5px solid #ffdf00 !important;
+}
+body.field-mode .export-format-tile,
+body[data-theme="light"].field-mode .export-format-tile {
+  background: #0e0e0e !important;
+  color: #ffffff !important;
+  border: 1.5px solid #aaaaaa !important;
+}
+body.field-mode .export-format-tile div,
+body[data-theme="light"].field-mode .export-format-tile div {
+  color: #ffffff !important;
+}
+body.field-mode .export-format-tile.active,
+body[data-theme="light"].field-mode .export-format-tile.active {
+  background: #272300 !important;
+  border-color: #ffdf00 !important;
+  color: #ffdf00 !important;
+}
+body.field-mode .export-format-tile.active div,
+body[data-theme="light"].field-mode .export-format-tile.active div {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .btn-modal-close,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .btn-modal-close {
+  background: #1a1a1a !important;
+  color: #ffdf00 !important;
+  border: 1.5px solid #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) :is(.btn-primary, .btn-export-primary, .btn-green),
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) :is(.btn-primary, .btn-export-primary, .btn-green) {
+  background: #ffdf00 !important;
+  color: #000000 !important;
+  border: 1.5px solid #ffdf00 !important;
+  font-weight: 800 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-footer button:not(.btn-primary):not(.btn-export-primary):not(.btn-green),
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-footer button:not(.btn-primary):not(.btn-export-primary):not(.btn-green) {
+  background: #141414 !important;
+  color: #ffffff !important;
+  border: 1.5px solid #ffdf00 !important;
+}
 
-
-
-
-
-
+body.field-mode #mapCadToolbar,
+body[data-theme="light"].field-mode #mapCadToolbar {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 1.5px solid #ffdf00 !important;
+  box-shadow: 0 0 0 1px #ffdf00 !important;
+}
+body.field-mode #mapCadToolbar .map-cad-toolbar-header,
+body[data-theme="light"].field-mode #mapCadToolbar .map-cad-toolbar-header {
+  background: #0a0a0a !important;
+  border-bottom: 1px solid #ffdf00 !important;
+}
+body.field-mode #mapCadToolbar .cad-tab-btn,
+body[data-theme="light"].field-mode #mapCadToolbar .cad-tab-btn {
+  background: #141414 !important;
+  color: #ffffff !important;
+  border: 1px solid #aaaaaa !important;
+}
+body.field-mode #mapCadToolbar .cad-tab-btn.active,
+body[data-theme="light"].field-mode #mapCadToolbar .cad-tab-btn.active {
+  background: #ffdf00 !important;
+  color: #000000 !important;
+  border-color: #ffdf00 !important;
+  font-weight: 800 !important;
+}
+body.field-mode #mapCadToolbar :is(.cad-btn-icon, .cad-tool-btn),
+body[data-theme="light"].field-mode #mapCadToolbar :is(.cad-btn-icon, .cad-tool-btn) {
+  background: #141414 !important;
+  color: #ffffff !important;
+  border: 1px solid #cccccc !important;
+}
+body.field-mode #mapCadToolbar :is(.cad-btn-icon, .cad-tool-btn).active,
+body[data-theme="light"].field-mode #mapCadToolbar :is(.cad-btn-icon, .cad-tool-btn).active {
+  background: #ffdf00 !important;
+  color: #000000 !important;
+  border-color: #ffdf00 !important;
+  font-weight: 800 !important;
+}
+body.field-mode #mapCadToolbar :is(.cad-mode-badge, .cad-proj-pill, .cad-stats-pill),
+body[data-theme="light"].field-mode #mapCadToolbar :is(.cad-mode-badge, .cad-proj-pill, .cad-stats-pill) {
+  background: #272300 !important;
+  color: #ffdf00 !important;
+  border: 1px solid #ffdf00 !important;
+}
+body.field-mode #cadProfileBridgeBanner,
+body[data-theme="light"].field-mode #cadProfileBridgeBanner {
+  background: #0e0e0e !important;
+  border: 1.5px solid #ffdf00 !important;
+  color: #ffdf00 !important;
+}
+body.field-mode #cadProfileBridgeBanner :is(#cadProfileBridgeTitle, #cadProfileBridgeStats),
+body[data-theme="light"].field-mode #cadProfileBridgeBanner :is(#cadProfileBridgeTitle, #cadProfileBridgeStats) {
+  color: #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-footer,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-footer {
+  background: #0a0a0a !important;
+  border-top: 1.5px solid #ffdf00 !important;
+  color: #ffffff !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) .modal-body div[style*="background"],
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) .modal-body div[style*="background"] {
+  background: #0c0c0c !important;
+  color: #ffffff !important;
+  border-color: #666666 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) :is(label, #cadExportModalSubTitle, #exportModalSubTitle),
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) :is(label, #cadExportModalSubTitle, #exportModalSubTitle) {
+  color: #ffffff !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) #exportPreviewContainer,
+body.field-mode :is(#modalExportData, #modalCadExportConfig) #cadExportPreviewContainer,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) #exportPreviewContainer,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) #cadExportPreviewContainer {
+  background: #000000 !important;
+  border: 1.5px solid #ffdf00 !important;
+}
+/* MiniCAD map annotations stay dark high-contrast pills over satellite imagery even in Light/Field modes */
+[data-theme="light"] :is(.cad-drawing-stamp-card, .cad-arrow-label-marker, .cad-rect-label-box, .cad-circle-label-marker > div, .cad-text-note-marker > div),
+body[data-theme="light"] :is(.cad-drawing-stamp-card, .cad-arrow-label-marker, .cad-rect-label-box, .cad-circle-label-marker > div, .cad-text-note-marker > div),
+body.field-mode :is(.cad-drawing-stamp-card, .cad-arrow-label-marker, .cad-rect-label-box, .cad-circle-label-marker > div, .cad-text-note-marker > div) {
+  background: rgba(15, 23, 42, 0.94) !important;
+  color: #f8fafc !important;
+}
+[data-theme="light"] .cad-drawing-stamp-card b,
+body[data-theme="light"] .cad-drawing-stamp-card b,
+body.field-mode .cad-drawing-stamp-card b {
+  color: #f8fafc !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) :is(details, summary),
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) :is(details, summary) {
+  background: #0c0c0c !important;
+  color: #ffffff !important;
+  border-color: #ffdf00 !important;
+}
+body.field-mode :is(#modalExportData, #modalCadExportConfig) summary span,
+body[data-theme="light"].field-mode :is(#modalExportData, #modalCadExportConfig) summary span {
+  color: #ffdf00 !important;
+}
